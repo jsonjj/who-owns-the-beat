@@ -271,6 +271,19 @@ it("runs mixed 4/5/6 studios through real sockets, persistent recovery, staged r
   expect(
     groups[0][0].state.studios.find((s) => s.id === studioIds[1])!.tracks,
   ).toBeUndefined();
+  // A recovered/expired server deadline is advisory: it neither advances nor locks work.
+  const expired = fixture.server.store.get(hostSession.roomId)!;
+  expired.clock.deadline = Date.now() - 15000;
+  fixture.server.store.save(expired);
+  const overtimeOriginator = holder(groups[0], "melody");
+  await accept(
+    overtimeOriginator,
+    "track.save",
+    { kind: "melody", track: music.tracks.melody, share: false },
+    0,
+  );
+  expect(overtimeOriginator.state.stage).toBe("origin");
+  expect(overtimeOriginator.state.clock.deadline).toBeLessThan(Date.now());
   await next("production_briefing");
   await next("production");
   await accept(host, "phase.pause");
