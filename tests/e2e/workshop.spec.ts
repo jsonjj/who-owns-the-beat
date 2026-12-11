@@ -11,6 +11,13 @@ import {
   type TrackKind,
 } from "../../src/shared/types";
 
+declare global {
+  interface Window {
+    classroomStarts: number;
+    classroomStops: number;
+  }
+}
+
 interface Observer {
   socket: Socket;
   session: Session;
@@ -379,12 +386,63 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       .locator(".audio-menu")
       .getByRole("button", { name: "Enable audio", exact: true })
       .click();
+    await hostPage.evaluate(() => {
+      const state = window as unknown as Window & {
+        classroomStarts: number;
+        classroomStops: number;
+      };
+      state.classroomStarts = 0;
+      state.classroomStops = 0;
+      const original = AudioContext.prototype.createBufferSource;
+      AudioContext.prototype.createBufferSource = function () {
+        const source = original.call(this);
+        const start = source.start.bind(source),
+          stop = source.stop.bind(source);
+        source.start = (
+          ...args: Parameters<AudioBufferSourceNode["start"]>
+        ) => {
+          state.classroomStarts++;
+          start(...args);
+        };
+        source.stop = (when = 0) => {
+          state.classroomStops++;
+          stop(when);
+        };
+        return source;
+      };
+    });
     await hostPage
       .getByRole("button", { name: "▶ Play in classroom", exact: true })
       .click();
     await expect(
       hostPage.getByText("Classroom transport: playing", { exact: true }),
     ).toBeVisible();
+    await expect
+      .poll(() =>
+        hostPage.evaluate(
+          () =>
+            (window as unknown as Window & { classroomStarts: number })
+              .classroomStarts,
+        ),
+      )
+      .toBeGreaterThan(0);
+    await hostPage
+      .getByLabel("Projector audio-output ID", { exact: true })
+      .fill("another-classroom-output");
+    await hostPage
+      .getByRole("button", { name: "Designate projector audio", exact: true })
+      .click();
+    await expect
+      .poll(
+        () =>
+          hostPage.evaluate(
+            () =>
+              (window as unknown as Window & { classroomStops: number })
+                .classroomStops,
+          ),
+        { timeout: 1000 },
+      )
+      .toBeGreaterThan(0);
     await hostPage.getByRole("button", { name: "Stop", exact: true }).click();
     const download = hostPage.waitForEvent("download");
     await hostPage
@@ -512,6 +570,10 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       ).toBeVisible();
       const required = Math.floor(members.length / 2) + 1;
       for (const member of members.slice(0, required)) {
+        // Approval must refer to the revision actually received and displayed on this device.
+        await expect(
+          member.page!.getByText("Revision 1 · In discussion", { exact: true }),
+        ).toBeVisible();
         await member
           .page!.getByRole("button", {
             name: "Approve shared proposal",

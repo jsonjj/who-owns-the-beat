@@ -91,11 +91,9 @@ export async function createGameServer(options: ServerOptions) {
     const origin = req.headers.origin;
     if (origin) {
       if (!validOrigin(origin, req.headers.host)) {
-        res
-          .status(403)
-          .json({
-            error: "This frontend origin is not allowed by the backend.",
-          });
+        res.status(403).json({
+          error: "This frontend origin is not allowed by the backend.",
+        });
         return;
       }
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -481,11 +479,14 @@ export async function createGameServer(options: ServerOptions) {
           }
         })();
         if (deleted) {
+          // Deliver the committed result before closing the initiating socket.
+          respond(ack!);
           for (const s of io.sockets.sockets.values())
             if (s.data.principal?.roomId === p.roomId) {
               s.emit("room:deleted");
               s.disconnect(true);
             }
+          return;
         } else {
           if (command.type === "invite.revoke") {
             for (const peer of io.sockets.sockets.values())

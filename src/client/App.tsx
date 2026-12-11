@@ -508,6 +508,7 @@ function Room({
   practice: boolean;
 }) {
   const engine = useRef<AudioEngine | null>(null);
+  const classroomTransport = useRef(false);
   const outputId = useRef(randomId()).current;
   const [audio, setAudio] = useState(false);
   const [volume, setVolume] = useState(0.65);
@@ -548,9 +549,13 @@ function Room({
       view.playback.status !== "playing" ||
       !music
     ) {
-      if (view.playback.outputId === outputId) engine.current?.stop();
+      if (classroomTransport.current || view.playback.outputId === outputId)
+        engine.current?.stop();
+      classroomTransport.current = false;
       return;
     }
+    // Remember pending renders too, so a handoff cancels them before they can start.
+    classroomTransport.current = true;
     const elapsed = Math.max(
       0,
       (view.serverNow - view.playback.startedAt) / 1000,
@@ -1198,6 +1203,7 @@ export default function App() {
         </div>
       )}
       <Home
+        key={route}
         route={route}
         onSession={setSession}
         onPractice={() => void startPractice()}

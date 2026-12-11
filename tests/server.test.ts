@@ -184,3 +184,21 @@ it("keeps participant join URLs fixed when an unauthenticated join forges the Ho
   await expect.poll(() => h.state.players.length).toBe(1);
   expect(h.state.joinUrl).toBe(initial);
 });
+
+it("acknowledges permanent deletion before disconnecting and revoking room sessions", async () => {
+  const f = await fixture();
+  const h = await connect(f.url, f.host);
+  const ack = await h.socket
+    .timeout(1000)
+    .emitWithAck("room:command", {
+      id: crypto.randomUUID(),
+      type: "room.delete",
+      phaseEpoch: h.state.phaseEpoch,
+      payload: { confirm: true },
+    });
+  expect(ack.ok).toBe(true);
+  expect(f.game.store.get(f.host.roomId)).toBeUndefined();
+  expect((await f.request("/api/resume", { token: f.host.token })).status).toBe(
+    401,
+  );
+});

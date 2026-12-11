@@ -227,3 +227,25 @@ test("explicit solo practice exercises real sequencer editing and audio controls
   await accessible(page);
   expect(errors).toEqual([]);
 });
+
+test("hash navigation refreshes join prefill and host form without a page reload", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    location.hash = "/join?code=ABC234";
+  });
+  await expect(page.getByLabel("Room code", { exact: true })).toHaveValue(
+    "ABC234",
+  );
+  await page.reload();
+  await expect(page.getByLabel("Room code", { exact: true })).toHaveValue(
+    "ABC234",
+  );
+  await page.evaluate(() => {
+    location.hash = "/host";
+  });
+  await expect(
+    page.getByLabel("Host setup secret", { exact: true }),
+  ).toBeVisible();
+});
