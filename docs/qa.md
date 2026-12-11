@@ -1,0 +1,37 @@
+# Verification record — December 10, 2026
+
+## Local release verification
+
+Environment: macOS, Node 24.22.0, npm 11.19.1, pinned dependencies/lockfile, actual SQLite 13.2.0 adapter and SQLite 3.54.1. Browser tests use real headless Chromium through Playwright 1.66.0. No participant records or external musical works were used.
+
+- `npm run lint`: pass.
+- `npm run typecheck`: pass.
+- `npm run build`: pass.
+- `npm test`: **51 tests passed across 8 files**, no skipped tests. Includes exact rational score/rounding math, exhaustive small team partitions, randomized invariants, real Socket.IO mixed 4/5/6 workshop, schema/authorization/privacy/foreign-room protections, co-host/projector revocation, token recovery, SQLite restart, real WebAudio synthesis/rendering/transport and launch diagnostics.
+- `npm run test:e2e`: **4 browser scenarios passed**. Desktop/360px phone/640px landscape, keyboardSpace/focus/native dialogEscape, reduced-motion and axe checks; actual host+player+QR/projector/reload; explicit local practice editing/audio; and **16 independent browser contexts (host plus 15 players)** completing a full mixed 4/5/6 game through ended.
+- Complete browser path authors all 12 source tracks using actual editors, including combined-role tabs and private drafts; exercises pause/extend/resume, three remixes, three publisher releases, normalized classroom playback and a downloaded RIFF/WAVE file,15 UI ballots, separate charts/ownership/history, three facilitator drafts with majority approvals, gallery/aggregate and conserved actual-person payout comparisons.
+- `npm run build:pages`: pass with repository base path and relative asset loading. Actual public Pages status is recorded by the deployment workflow, not inferred from a local build.
+- `npm audit --omit=dev`: **zero known vulnerabilities** at verification. A patched ws 8.23.0 override resolves the audit finding present during initial dependency installation.
+- Production startup on loopback test port 3200 and `PORT=3200 npm run check`: pass, compatible health protocol. Test instance stopped after verification. No public tunnel or firewall/router change.
+- Original specification remains unchanged, blob028ce3f3eccd8553b3c70d74a875eb6de8027e65.
+
+## Measured 60-client rehearsal
+
+`npm run test:load` uses independent real Socket.IO credentials/connections and a temporary SQLite DB. Both scenarios complete every phase, ballots, proposals and payout-conservation checks through ended. Latest local measurements:
+
+| Lineup | Commands | Total | Median ack | p95 ack | Maximum ack | Disconnects |
+|---|---:|---:|---:|---:|---:|---:|
+|10 studios × 6 players|313|2.26s|48.67ms|327.22ms|350.98ms|0|
+|15 studios × 4 players|368|3.12s|87.76ms|440.57ms|471.35ms|0|
+
+RSS is measured for a **combined server + 60 simulated-client Node process**, not isolated server memory: first scenario baseline 118.05MiB / peak 512.58MiB; second baseline 806.22MiB / peak 817.16MiB. Allocator memory from the first scenario may remain in the second baseline. These are local burst-load results, not a guarantee for every Mac or classroom network. Coalesced peer broadcasts 24 ms preserve immediate initiating-client state/acks and avoid redundant full-room fanout; phase/playback changes broadcast immediately.
+
+## Discovered and repaired issues
+
+Resolved dependency advisory, mismatched audio/editor instrument IDs and harmony validation, stale entity-revision overwrites, public read-only mutation loophole, immediate revocation/disconnection, mutable shareURL through a forged Host header, mobile overflow/artwork contrast and pattern ARIA, blocking toast, per-page audio-output isolation, StrictMode invite double redemption, comparison selection/test locator issues and source/render transport transitions. Regression tests cover security and state fixes. Audio tests wait on actual audio-clock progress and check precise scheduled frequencies/boundaries; native DSP rendering equality uses both a sub-¼ PCM16 quantum peak tolerance and 1e-7 RMS tolerance, not a false bit-identical rendering claim.
+
+## Manual checks still required
+
+No physical second-device, iPhone/iPad, actual Safari, Bluetooth, speaker output or institutional Wi-Fi rehearsal was performed by these automated tests. A 360px/landscape browser viewport is not a physical phone test. Perform the README venue checklist before class. Public HTTPS tunneling requires the presenter's explicit runtime choice; a stable event URL/account/domain is not provisioned automatically. Balancing above 12 participants is a tested deterministic heuristic, not a proven globally optimal assignment. Public source/specification can reveal the concept to deliberate readers. Browser-only practice does not promise a cold offline visit without loading the app. The separate future ChatGPT browser-extension review has not happened.
+
+Screenshots in `docs/qa-screenshots/` contain only explicit practice or synthetic test participants. A full-browser comparison screenshot is retained under ignored `test-results/` during local QA. CI runs fresh checkout/install, lint/types/unit/integration/audio/browser/load/build/Pages-build checks and retains failure evidence.

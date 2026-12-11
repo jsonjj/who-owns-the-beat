@@ -1,0 +1,337 @@
+/** Real loopback Socket.IO rehearsal, including 60 independent session credentials.
+ * No browser/audio hardware is simulated. Synthetic aliases and temporary DB only.
+ */
+import { io, type Socket } from "socket.io-client";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { createGameServer } from "../src/server/app";
+import { initialMusic, presetProposal } from "../src/shared/domain";
+import {
+  ROLES,
+  type Ack,
+  type RoomView,
+  type Session,
+  type TrackKind,
+} from "../src/shared/types";
+
+type Client = { socket: Socket; session: Session; view: () => RoomView };
+const mb = (bytes: number) => Math.round((bytes / 1048576) * 100) / 100;
+async function scenario(studioCount: number, studioSize: number) {
+  const directory = await mkdtemp(join(tmpdir(), "beat-load-"));
+  const game = await createGameServer({
+    dbPath: join(directory, "room.sqlite"),
+    setupSecret: "load-test-only-secret",
+  });
+  const clients: Client[] = [],
+    latencies: number[] = [];
+  const baseline = process.memoryUsage().rss;
+  let peak = baseline;
+  const sample = setInterval(() => {
+    peak = Math.max(peak, process.memoryUsage().rss);
+  }, 50);
+  const started = performance.now();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      game.http.once("error", reject);
+      game.http.listen(0, "127.0.0.1", resolve);
+    });
+    const address = game.http.address();
+    if (!address || typeof address === "string")
+      throw new Error("No test listening port");
+    const url = `http://127.0.0.1:${address.port}`;
+    const post = async (path: string, body: unknown, token?: string) => {
+      const response = await fetch(url + path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(`${path}: ${JSON.stringify(data)}`);
+      return data as Session;
+    };
+    const connect = async (session: Session) => {
+      const socket = io(url, {
+        auth: { token: session.token },
+        transports: ["websocket"],
+        forceNew: true,
+        autoConnect: false,
+        reconnection: false,
+      });
+      let current: RoomView;
+      const client: Client = { socket, session, view: () => current };
+      clients.push(client);
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error("Initial room snapshot timeout")),
+          15000,
+        );
+        socket.on("room:state", (value: RoomView) => {
+          current = value;
+          clearTimeout(timer);
+          resolve();
+        });
+        socket.once("connect_error", reject);
+        socket.connect();
+      });
+      return client;
+    };
+    const command = async (
+      client: Client,
+      type: string,
+      payload: Record<string, unknown> = {},
+      entityRevision?: number,
+    ) => {
+      const before = performance.now();
+      const ack = (await client.socket
+        .timeout(20000)
+        .emitWithAck("room:command", {
+          id: crypto.randomUUID(),
+          type,
+          phaseEpoch: client.view().phaseEpoch,
+          payload,
+          ...(entityRevision === undefined ? {} : { entityRevision }),
+        })) as Ack;
+      latencies.push(performance.now() - before);
+      if (!ack.ok) throw new Error(`${type}: ${ack.error}`);
+      return ack;
+    };
+    const session = await post(
+        "/api/rooms",
+        { name: `Load ${studioCount} x ${studioSize}`, maxPlayers: 80 },
+        "load-test-only-secret",
+      ),
+      host = await connect(session);
+    for (let i = 0; i < studioCount; i++)
+      await command(host, "studio.create", {
+        name: `Synthetic studio ${i + 1}`,
+      });
+    const studios = host.view().studios.map((s) => s.id);
+    const participants = await Promise.all(
+      Array.from({ length: studioCount * studioSize }, async (_, i) =>
+        connect(
+          await post("/api/join", {
+            code: session.code,
+            alias: `Synthetic ${i + 1}`,
+          }),
+        ),
+      ),
+    );
+    await Promise.all(
+      participants.map((client, i) =>
+        command(client, "studio.join", {
+          studioId: studios[Math.floor(i / studioSize)],
+        }),
+      ),
+    );
+    const phase = async () => {
+      await command(host, "phase.next");
+      const epoch = host.view().phaseEpoch;
+      await Promise.all(
+        participants.map(
+          (client) =>
+            new Promise<void>((resolve, reject) => {
+              if (client.view().phaseEpoch === epoch) {
+                resolve();
+                return;
+              }
+              const timer = setTimeout(() => {
+                client.socket.off("room:state", listener);
+                reject(new Error("Phase broadcast timeout"));
+              }, 15000);
+              const listener = (view: RoomView) => {
+                if (view.phaseEpoch === epoch) {
+                  clearTimeout(timer);
+                  client.socket.off("room:state", listener);
+                  resolve();
+                }
+              };
+              client.socket.on("room:state", listener);
+            }),
+        ),
+      );
+    };
+    await phase();
+    await phase();
+    await phase();
+    const group = (studioId: string) =>
+      participants.filter(
+        (c) =>
+          c.view().players.find((p) => p.id === c.session.playerId)
+            ?.studioId === studioId,
+      );
+    const holder = (studioId: string, role: string) =>
+      group(studioId).find((c) =>
+        c
+          .view()
+          .players.find((p) => p.id === c.session.playerId)
+          ?.roles.includes(role as (typeof ROLES)[number]),
+      )!;
+    const music = initialMusic(208);
+    await Promise.all(
+      studios.map((id) =>
+        command(
+          holder(id, "melody"),
+          "track.save",
+          { kind: "melody", track: music.tracks.melody, share: true },
+          0,
+        ),
+      ),
+    );
+    await phase();
+    await phase();
+    await Promise.all(
+      studios.flatMap((id) =>
+        (["melody", "drums", "bass", "harmony"] as TrackKind[]).map((kind) =>
+          command(
+            holder(id, kind),
+            "track.save",
+            { kind, track: music.tracks[kind], share: true },
+            kind === "melody" ? 1 : 0,
+          ),
+        ),
+      ),
+    );
+    await phase();
+    await phase();
+    await Promise.all(
+      studios.map((id) =>
+        command(
+          holder(id, "remix"),
+          "arrangement.save",
+          { candidate: 0, arrangement: music.arrangement },
+          0,
+        ),
+      ),
+    );
+    await phase();
+    await phase();
+    await Promise.all(
+      studios.map(async (id, i) => {
+        const publisher = holder(id, "publishing");
+        await command(publisher, "branding.save", {
+          title: `Original synthetic ${i + 1}`,
+          cover: i % 12,
+          mood: "Collaborative",
+          credit: "contributors",
+          acknowledgment: "",
+        });
+        await command(publisher, "release.publish");
+      }),
+    );
+    await phase();
+    await phase();
+    await phase();
+    await Promise.all(
+      participants.map((client) => {
+        const own = client
+          .view()
+          .players.find((p) => p.id === client.session.playerId)!.studioId;
+        const others = studios.filter((id) => id !== own);
+        return command(client, "vote.save", {
+          first: others[0],
+          second: others[1],
+        });
+      }),
+    );
+    await phase();
+    await phase();
+    await phase();
+    await phase();
+    await phase();
+    await phase();
+    await Promise.all(
+      studios.map((id) => {
+        const design = host.view().studios.find((s) => s.id === id)!.redesign!;
+        const facilitator = participants.find(
+          (c) => c.session.playerId === design.facilitatorId,
+        )!;
+        const members = host.view().players.filter((p) => p.studioId === id);
+        return command(
+          facilitator,
+          "redesign.save",
+          { proposal: presetProposal("equal-people", members) },
+          0,
+        );
+      }),
+    );
+    await Promise.all(
+      participants.map((client) =>
+        command(client, "redesign.approve", { approve: true }, 1),
+      ),
+    );
+    await Promise.all(
+      studios.map((id) => {
+        const facilitatorId = host.view().studios.find((s) => s.id === id)!
+          .redesign!.facilitatorId;
+        return command(
+          participants.find((c) => c.session.playerId === facilitatorId)!,
+          "redesign.submit",
+        );
+      }),
+    );
+    await phase();
+    await phase();
+    await phase();
+    await phase();
+    await phase();
+    if (host.view().stage !== "ended")
+      throw new Error(`Did not complete workshop: ${host.view().stage}`);
+    const allocations = host.view().allocations!;
+    for (const result of host.view().results!) {
+      if (
+        allocations[result.studioId].reduce(
+          (sum, p) => sum + p.afterCents,
+          0,
+        ) !== result.prizeCents
+      )
+        throw new Error("Payout conservation failed");
+    }
+    peak = Math.max(peak, process.memoryUsage().rss);
+    latencies.sort((a, b) => a - b);
+    const percentile = (p: number) =>
+      Math.round(
+        latencies[
+          Math.min(latencies.length - 1, Math.ceil(latencies.length * p) - 1)
+        ] * 100,
+      ) / 100;
+    return {
+      participants: participants.length,
+      studios: studioCount,
+      studioSize,
+      completedStage: host.view().stage,
+      commands: latencies.length,
+      seconds: Math.round((performance.now() - started) / 10) / 100,
+      ackMs: {
+        median: percentile(0.5),
+        p95: percentile(0.95),
+        max: percentile(1),
+      },
+      memoryMiB: {
+        baseline: mb(baseline),
+        peak: mb(peak),
+        increase: mb(peak - baseline),
+      },
+      disconnected: participants.filter((c) => !c.socket.connected).length,
+    };
+  } finally {
+    clearInterval(sample);
+    clients.forEach((c) => c.socket.disconnect());
+    await game.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+try {
+  for (const [count, size] of [
+    [10, 6],
+    [15, 4],
+  ])
+    console.log(JSON.stringify(await scenario(count, size)));
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+}
