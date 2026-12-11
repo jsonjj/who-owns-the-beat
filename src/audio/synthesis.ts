@@ -51,24 +51,30 @@ export class AudioGraph {
     feedback.connect(delay);
     delay.connect(this.echo);
     this.echo.connect(this.compressor);
-    const convolver = context.createConvolver();
-    convolver.normalize = false;
-    const impulse = context.createBuffer(
-      2,
-      Math.round(context.sampleRate * 0.9),
-      context.sampleRate,
-    );
-    const rng = random(seed ^ 0xface);
-    for (let c = 0; c < 2; c++) {
-      const data = impulse.getChannelData(c);
-      for (let i = 0; i < data.length; i++)
-        data[i] = (rng() * 2 - 1) * Math.exp((-i / data.length) * 7) * 0.035;
-    }
-    convolver.buffer = impulse;
+    // Sparse finite reflections avoid platform-dependent, worker-thread convolution.
+    // The same seeded tap graph is used for previews and offline WAV rendering.
     this.space = context.createGain();
     this.space.gain.value = 0;
-    this.bus.connect(convolver);
-    convolver.connect(this.space);
+    const damping = context.createBiquadFilter();
+    damping.type = "lowpass";
+    damping.frequency.value = 3800;
+    damping.Q.value = 0.45;
+    this.bus.connect(damping);
+    const rng = random(seed ^ 0xface);
+    const reflections: AudioNode[] = [damping];
+    for (const [index, seconds] of [
+      0.017, 0.029, 0.043, 0.061, 0.083, 0.113, 0.149, 0.199, 0.263, 0.347,
+      0.457, 0.601, 0.787,
+    ].entries()) {
+      const tap = context.createDelay(0.9);
+      tap.delayTime.value = seconds;
+      const level = context.createGain();
+      level.gain.value = (rng() < 0.5 ? -1 : 1) * 0.19 * Math.exp(-index * 0.2);
+      damping.connect(tap);
+      tap.connect(level);
+      level.connect(this.space);
+      reflections.push(tap, level);
+    }
     this.space.connect(this.compressor);
     this.permanent = [
       this.bus,
@@ -78,7 +84,7 @@ export class AudioGraph {
       delay,
       feedback,
       this.echo,
-      convolver,
+      ...reflections,
       this.space,
     ];
   }
