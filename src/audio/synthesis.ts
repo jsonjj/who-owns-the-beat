@@ -15,6 +15,7 @@ export class AudioGraph {
   private space: GainNode;
   private permanent: AudioNode[];
   private sources = new Set<AudioScheduledSourceNode>();
+  private voiceCleanups = new Set<() => void>();
   private closed = false;
   constructor(
     readonly context: Context,
@@ -160,10 +161,18 @@ export class AudioGraph {
     nodes: AudioNode[],
   ) {
     this.sources.add(source);
-    source.onended = () => {
+    const cleanup = () => {
       this.sources.delete(source);
+      this.voiceCleanups.delete(cleanup);
+      source.onended = null;
       source.disconnect();
       nodes.forEach((n) => n.disconnect());
+    };
+    this.voiceCleanups.add(cleanup);
+    source.onended = () => {
+      // Offline DSP can outrun main-thread ended events. Preserve filter/effect
+      // tails until rendering finishes so callback timing cannot alter samples.
+      if (!("startRendering" in this.context)) cleanup();
     };
     source.start(time);
     source.stop(end);
@@ -330,6 +339,7 @@ export class AudioGraph {
     }
     const disconnect = () => {
       this.permanent.forEach((node) => node.disconnect());
+      [...this.voiceCleanups].forEach((cleanup) => cleanup());
       this.sources.clear();
     };
     if (immediate) disconnect();

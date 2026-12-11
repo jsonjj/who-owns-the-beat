@@ -95,8 +95,35 @@ describe("real Chromium Web Audio", () => {
           revision: 0,
         },
       };
-      const a = await renderMusic(music as Music),
-        b = await renderMusic(music as Music);
+      // Yield the offline render so ended callbacks run before the effect tail is complete.
+      // Their main-thread timing must not disconnect the offline signal graph.
+      const disconnect = AudioNode.prototype.disconnect;
+      const startRendering = OfflineAudioContext.prototype.startRendering;
+      let prematureDisconnects = 0;
+      AudioNode.prototype.disconnect = function () {
+        if (
+          this.context instanceof OfflineAudioContext &&
+          this.context.currentTime <
+            this.context.length / this.context.sampleRate
+        )
+          prematureDisconnects++;
+        Reflect.apply(disconnect, this, []);
+      };
+      OfflineAudioContext.prototype.startRendering = function () {
+        void this.suspend(0.5).then(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          await this.resume();
+        });
+        return startRendering.call(this);
+      };
+      let a;
+      try {
+        a = await renderMusic(music as Music);
+      } finally {
+        AudioNode.prototype.disconnect = disconnect;
+        OfflineAudioContext.prototype.startRendering = startRendering;
+      }
+      const b = await renderMusic(music as Music);
       let difference = 0,
         differenceEnergy = 0;
       for (let c = 0; c < 2; c++)
@@ -124,6 +151,7 @@ describe("real Chromium Web Audio", () => {
         }
       const wave = new DataView(await a.wav.arrayBuffer());
       return {
+        prematureDisconnects,
         duration: a.duration,
         frames: a.buffer.length,
         sampleRate: a.buffer.sampleRate,
@@ -137,13 +165,14 @@ describe("real Chromium Web Audio", () => {
         dataBytes: wave.getUint32(40, true),
       };
     });
+    expect(result.prematureDisconnects).toBe(0);
     expect(result.duration).toBe(10.8);
     expect(result.frames).toBe(518400);
     expect(result.sampleRate).toBe(48000);
     expect(result.channels).toBe(2);
     expect(result.peak).toBeGreaterThan(0.01);
     expect(result.peak).toBeLessThanOrEqual(0.921);
-    expect(result.rms).toBeGreaterThan(0.015); // Native parallel convolution/FM can differ at floating-point precision; remain below ¼ of one PCM16 quantum and a -140dB RMS difference.
+    expect(result.rms).toBeGreaterThan(0.015); // Native DSP can differ at floating-point precision; remain below ¼ of one PCM16 quantum and a -140dB RMS difference.
     expect(result.difference).toBeLessThan(1 / 131072);
     expect(result.differenceRms).toBeLessThan(1e-7);
     expect(result.timbres).toHaveLength(12);
