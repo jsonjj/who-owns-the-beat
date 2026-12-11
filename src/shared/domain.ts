@@ -1,0 +1,136 @@
+import { ROLES, STAGES, type Aggregate, type Allocation, type Ballot, type ControlShares, type Music, type Player, type Proposal, type Result, type Room, type Settings, type Shares, type Stage, type Studio, type Role } from './types';
+import { addRational, compareRational, largestRemainder, rational } from './math';
+export { balanceTeams } from './teams';
+
+/** Small deterministic PRNG for assignment and original note/noise seeds; never credentials. */
+export function seededRandom(seed:number):()=>number {
+ let state=seed>>>0;
+ return ()=>{state+=0x6d2b79f5;let n=state;n=Math.imul(n^(n>>>15),n|1);n^=n+Math.imul(n^(n>>>7),n|61);return ((n^(n>>>14))>>>0)/4294967296;};
+}
+export function initialMusic(seed=1):Music {
+ const random=seededRandom(seed),scale=[60,63,65,67,70];
+ const notes=(steps:number[],pitch:(step:number,index:number)=>number,length:number)=>steps.map((step,index)=>({step,pitch:pitch(step,index),length,velocity:0.72}));
+ const tracks:Music['tracks']={
+ melody:{kind:'melody',instrument:'keys',volume:0.75,revision:0,notes:notes([0,2,3,6,8,11,12,14],(_s,i)=>scale[(i*3+Math.floor(random()*3))%5],1)},
+ drums:{kind:'drums',instrument:'kit',volume:0.8,revision:0,notes:[...notes([0,7,16,22],()=>0,1),...notes([8,24],()=>1,1),...notes([0,4,8,12,16,20,24,28],()=>2,1),...notes([14,30],()=>3,1),...notes([24],()=>4,1),...notes([11,27],()=>5,1)]},
+ bass:{kind:'bass',instrument:'sub',volume:0.7,revision:0,notes:notes([0,3,6,8,11,14],(_s,i)=>[36,36,43,39,39,43][i],2)},
+ harmony:{kind:'harmony',instrument:'pad',volume:0.55,revision:0,notes:notes([0,1,2,3],(_s,i)=>[48,48,51,55][i],1)}
+ };
+ const section=()=>({tracks:{melody:true,drums:true,bass:true,harmony:true},volumes:{melody:1,drums:1,bass:1,harmony:1}});
+ return {tracks,arrangement:{sections:[section(),section()],effect:'dry',revision:0},seed};
+}
+const roleGroups=(n:number):Role[][]=>n===4?[['melody'],['drums'],['bass','harmony','remix'],['publishing']]:n===5?[['melody'],['drums'],['bass','harmony'],['remix'],['publishing']]:ROLES.map(role=>[role]);
+export function roleAssignments(members:Player[],mode:Settings['roles'],seed:number):Record<string,Role[]> {
+ if(members.length<4||members.length>6||new Set(members.map(p=>p.id)).size!==members.length||members.some(p=>p.spectator))throw new Error('Studios need four to six unique participating members');
+ const groups=roleGroups(members.length),canonical=(roles:Role[])=>ROLES.filter(role=>roles.includes(role)).join(',');
+ if(mode==='manual'){
+ const expected=groups.map(canonical).sort();
+ if(members.map(p=>canonical(p.roles)).sort().join('|')!==expected.join('|')||members.flatMap(p=>p.roles).length!==6)throw new Error('Manual roles must preserve the exact responsibility combinations');
+ return Object.fromEntries(members.map(p=>[p.id,[...p.roles]]));
+ }
+ const random=seededRandom(seed),order=[...members].sort((a,b)=>a.id.localeCompare(b.id));
+ for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+ let best:Role[][]=groups,bestScore=-1;
+ function assign(remaining:Role[][],chosen:Role[][],score:number):void {
+ if(!remaining.length){if(score>bestScore){bestScore=score;best=chosen;}return;}
+ const p=order[chosen.length];
+ remaining.forEach((roles,i)=>{const preference=roles.reduce((sum,role)=>{const rank=p.preferences.indexOf(role);return sum+(rank<0?0:6-rank);},0);assign(remaining.filter((_,j)=>j!==i),[...chosen,roles],score+preference);});
+ }
+ if(mode==='preferences')assign(groups,[],0);
+ return Object.fromEntries(order.map((p,i)=>[p.id,[...best[i]]]));
+}
+export function durationFor(stage:Stage,minutes:number):number|null {
+ const timings:Record<number,number[]>={4:[45,105,60,30],6:[60,150,90,60],8:[90,210,120,60],10:[90,270,150,90]};
+ const index=['origin','production','remix','release'].indexOf(stage);
+ if(index>=0){if(!timings[minutes])throw new Error('Unsupported creation duration');return timings[minutes][index]*1000;}
+ return stage==='voting'?60000:stage==='redesign'?180000:null;
+}
+export function stageNext(stage:Stage):Stage {const index=STAGES.indexOf(stage);if(index<0)throw new Error('Unknown game stage');return STAGES[Math.min(index+1,STAGES.length-1)];}
+
+/** Invalid/foreign/duplicate ballots are ignored defensively; authoritative command validation rejects them before storage. */
+export function scoreRoom(room:Room):Result[] {
+ const studios=room.studios.filter(s=>s.release&&!s.excludedReason).sort((a,b)=>a.id.localeCompare(b.id));
+ const eligible=new Set(studios.map(s=>s.id));
+ const base=():Result[]=>studios.map(s=>({studioId:s.id,rank:0,score:{num:'0',den:'1'},rawPoints:0,prizeCents:0,missingSourceStudios:[]}));
+ if(studios.length<2||room.unranked)return base();
+ const seen=new Set<string>();
+ const judged=room.judged;
+ const ballots=(judged?room.judging:room.ballots).filter(b=>{
+ if(seen.has(b.playerId)||!eligible.has(b.first)||!eligible.has(b.second)||b.first===b.second)return false;
+ if(!judged){const p=room.players.find(p=>p.id===b.playerId&&!p.spectator);if(!p||p.studioId!==b.studioId||!eligible.has(b.studioId)||b.first===b.studioId||b.second===b.studioId)return false;}
+ seen.add(b.playerId);return true;
+ });
+ if(!ballots.length||(!judged&&(studios.length===2||new Set(ballots.map(b=>b.studioId)).size<2)))return base();
+ const points=(candidate:string,rows:Ballot[])=>rows.reduce((sum,b)=>sum+(b.first===candidate?2:b.second===candidate?1:0),0);
+ const rows=studios.map(s=>{
+ let score=rational(0n),missing:string[]=[];
+ if(judged)score=rational(BigInt(points(s.id,ballots)),BigInt(ballots.length));
+ else {
+ const sources=studios.filter(source=>source.id!==s.id),available=sources.map(source=>({id:source.id,rows:ballots.filter(b=>b.studioId===source.id)}));
+ missing=available.filter(source=>!source.rows.length).map(source=>source.id);
+ const present=available.filter(source=>source.rows.length);
+ for(const source of present)score=addRational(score,rational(BigInt(points(s.id,source.rows)),BigInt(source.rows.length)));
+ if(present.length)score=rational(score.num,score.den*BigInt(present.length));
+ }
+ return {studioId:s.id,score,rawPoints:points(s.id,ballots),missing};
+ }).sort((a,b)=>-compareRational(a.score,b.score)||a.studioId.localeCompare(b.studioId));
+ const paidRanks=studios.length===2?1:studios.length===3?2:3;
+ const results:Result[]=[];
+ for(let start=0;start<rows.length;){let end=start+1;while(end<rows.length&&compareRational(rows[start].score,rows[end].score)===0)end++;
+ const tied=rows.slice(start,end);let pooled=0;for(let rank=start;rank<end;rank++)if(rank<paidRanks)pooled+=room.settings.prizes[rank]??0;
+ const cents=largestRemainder(pooled,tied.map(()=>1));
+ tied.forEach((row,i)=>results.push({studioId:row.studioId,rank:start+1,score:{num:String(row.score.num),den:String(row.score.den)},rawPoints:row.rawPoints,prizeCents:cents[i],missingSourceStudios:row.missing}));start=end;
+ }
+ return results;
+}
+const shares=(values:number[]):Shares=>Object.fromEntries(ROLES.map((role,i)=>[role,values[i]])) as Shares;
+const CONTROL=[...ROLES,'common'] as const;
+export function presetProposal(kind:'equal-role'|'equal-people'|'creator'|'publisher'|'community',players:Player[]):Proposal {
+ let revenue=shares(largestRemainder(10000,ROLES.map(()=>1)));
+ if(kind==='creator')revenue=shares([4000,1500,1500,1500,1000,500]);
+ if(kind==='publisher')revenue=shares([500,500,500,500,500,7500]);
+ if(kind==='equal-people'){
+ const members=players.filter(p=>!p.spectator&&p.roles.length).sort((a,b)=>a.id.localeCompare(b.id));
+ if(!members.length)throw new Error('Assign studio roles before choosing equal people');
+ const all=members.flatMap(p=>p.roles);if(all.length!==6||new Set(all).size!==6||all.some(role=>!ROLES.includes(role)))throw new Error('Each responsibility needs exactly one member');
+ revenue=shares(ROLES.map(()=>0));const amounts=largestRemainder(10000,members.map(()=>1));
+ members.forEach((p,i)=>{const ordered=ROLES.filter(role=>p.roles.includes(role)),parts=largestRemainder(amounts[i],ordered.map(()=>1));ordered.forEach((role,j)=>revenue[role]=parts[j]);});
+ }
+ return {revenue,control:{...revenue,common:0,...(kind==='community'?{...shares(ROLES.map(()=>0)),common:10000}:{})},credits:[...ROLES],community:kind==='community',access:kind==='publisher'?'permission':kind==='community'?'open':'attribution',rationale:'',revision:0};
+}
+export function validateProposal(proposal:unknown):Proposal {
+ if(!proposal||typeof proposal!=='object'||Array.isArray(proposal))throw new Error('A proposal must be an object');
+ const p=proposal as Record<string,unknown>,expected=['revenue','control','credits','community','access','rationale','revision'];
+ if(Object.keys(p).some(k=>!expected.includes(k)))throw new Error('Unknown proposal field');
+ const checkShares=(value:unknown,keys:readonly string[])=>{
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Allocation shares required');
+ const data=value as Record<string,unknown>;
+ if(Object.keys(data).length!==keys.length||Object.keys(data).some(k=>!keys.includes(k))||keys.some(k=>!Number.isInteger(data[k])||Number(data[k])<0||Number(data[k])>10000)||keys.reduce((sum,k)=>sum+Number(data[k]),0)!==10000)throw new Error('Shares must be whole basis points totaling 10000');
+ };
+ checkShares(p.revenue,ROLES);checkShares(p.control,CONTROL);
+ if(!Array.isArray(p.credits)||p.credits.some(role=>!ROLES.includes(role))||new Set(p.credits).size!==p.credits.length)throw new Error('Choose each credit responsibility at most once');
+ if(typeof p.community!=='boolean'||!['permission','attribution','open'].includes(String(p.access))||typeof p.rationale!=='string'||p.rationale.length>600||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(p.rationale)||!Number.isSafeInteger(p.revision)||Number(p.revision)<0)throw new Error('Invalid proposal metadata');
+ return structuredClone(proposal) as Proposal;
+}
+export function aggregateProposals(studios:Studio[]):Aggregate|null {
+ const included=studios.filter(s=>s.redesign?.submitted&&s.redesign.final&&!s.redesign.excludedReason);
+ if(!included.length)return null;
+ const proposals=included.map(s=>validateProposal(s.redesign!.final));
+ const rawRevenue=shares(ROLES.map(role=>proposals.reduce((sum,p)=>sum+p.revenue[role],0)));
+ const rawControl=Object.fromEntries(CONTROL.map(role=>[role,proposals.reduce((sum,p)=>sum+p.control[role],0)])) as ControlShares;
+ const revenue=shares(largestRemainder(10000,ROLES.map(role=>rawRevenue[role])));
+ const controlAmounts=largestRemainder(10000,CONTROL.map(role=>rawControl[role]));
+ const control=Object.fromEntries(CONTROL.map((role,i)=>[role,controlAmounts[i]])) as ControlShares;
+ const creditPercent=shares(ROLES.map(role=>proposals.filter(p=>p.credits.includes(role)).length*100/proposals.length));
+ const communityPercent=proposals.filter(p=>p.community).length*100/proposals.length;
+ const access=Object.fromEntries((['permission','attribution','open'] as const).map(value=>[value,proposals.filter(p=>p.access===value).length*100/proposals.length])) as Aggregate['access'];
+ return {revenue,control,creditPercent,credits:ROLES.filter(role=>creditPercent[role]>=50),communityPercent,community:communityPercent>=50,access,count:proposals.length,excluded:studios.filter(s=>!included.includes(s)).map(s=>s.id),rawRevenue,rawControl};
+}
+export function allocateStudio(room:Room,studio:Studio):Allocation[] {
+ const members=studio.members.map(id=>room.players.find(p=>p.id===id)).filter((p):p is Player=>!!p);
+ const prize=room.results.find(result=>result.studioId===studio.id)?.prizeCents??0;
+ const model=room.aggregate;
+ const amounts=model?largestRemainder(prize,ROLES.map(role=>model.revenue[role])):ROLES.map(()=>0);
+ if(model){const roles=members.flatMap(p=>p.roles);if(roles.length!==6||new Set(roles).size!==6)throw new Error('Allocation requires complete responsibility ownership');}
+ return members.map(p=>{const owner=p.id===studio.release?.ownerId;return {playerId:p.id,roles:[...p.roles],beforeCents:owner?prize:0,afterCents:p.roles.reduce((sum,role)=>sum+amounts[ROLES.indexOf(role)],0),beforeControl:owner?10000:0,afterControl:p.roles.reduce((sum,role)=>sum+(model?.control[role]??0),0),beforeCredit:studio.release?.credit==='publisher'?owner:!!studio.release,afterCredit:p.roles.some(role=>model?.credits.includes(role))};});
+}

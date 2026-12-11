@@ -1,0 +1,103 @@
+# Who Owns the Beat? Implementation Plan
+
+Approved by the owner in chat on December 10, 2026, before implementation. Preserve CODEX_BUILD_PROMPT.md. Execute in this chat with focused domain/audio/frontend work and central integration; test each deliverable. No public tunnel, firewall change, paid resource, or participant publication is authorized by build approval.
+
+**Goal:** A complete classroom music competition that reveals unequal fictional ownership, then lets every studio redesign and compare rules.
+**Architecture:** Single Node 24 TypeScript/Express/Socket.IO process serves React/Vite and owns all live state. SQLite WAL persists transactional versioned rooms, token hashes, command receipts, immutable snapshots, and audit events. Native Web Audio shares real-time/offline graph definitions. A separate, explicitly labeled browser-only practice adapter reuses domain rules without representing a live server.
+**Stack:** React, Vite, TypeScript, Express, Socket.IO, Zod, better-sqlite3, native Web Audio, qrcode, Vitest, Playwright, axe; exact package versions and npm lockfile. Node 24 installed; validate native adapter installation on this Mac and CI. No account, microphone, remote audio assets, analytics, cloud database, or paid service required.
+
+## Architecture and choices
+
+```mermaid
+flowchart TD
+  P[Player phones: local synthesis] -->|validated commands and filtered state| S[Node / Express / Socket.IO]
+  H[Private host and co-host] --> S
+  J[Read-only projector / designated audio output] --> S
+  S --> DB[(Local SQLite WAL)]
+  S --> WEB[Built React frontend, same origin]
+  G[GitHub Pages static frontend] -->|optional configured HTTPS backend| S
+  G --> O[Explicit offline practice: browser storage]
+  T[Optional explicitly launched HTTPS tunnel] --> S
+```
+
+Recommended full self-hosted origin avoids cross-origin credentials and dual deployments. Pages plus real backend is supported, adds origin/network setup. Managed cloud service is unnecessary for core and is deferred. Native Web Audio instead of Tone.js keeps graph ownership and export behavior explicit; timing uses audio clock, never React timers. SQLite adapter is the only native module; validate fresh installation before relying on it.
+
+## Global constraints and decisions
+
+- Exactly 4–6 per competing studio. No minimum/maximum controls. Fewer than four practice, seven mathematically invalid, one studio unranked, two judged or unranked.
+- Six responsibilities: melody, drums, bass, harmony, remix, publishing. Publisher never combined with creative roles.
+- 4 people: melody / drums / bass+harmony+remix / publishing. 5: melody / drums / bass+harmony / remix / publishing. 6: one per responsibility.
+- Manual transitions for every activity and end screen. Timer expiry only changes warning/overtime. Pause freezes editing and countdown; preview remains available. Readiness never advances.
+- Default 100 BPM, C minor pentatonic, two-bar source and four-bar release. Melody/bass 16 eighth-note positions; drums 32 sixteenth positions; harmony four two-beat positions.
+- Default eight-minute creation: 90/210/120/60 seconds. Six-minute: 60/150/90/60. Ten-minute: 90/270/150/90. Four-minute rehearsal: 45/105/60/30.
+- All rewards, ownership, credits, and policy choices are fictional; contribution history is factual. Explain staged disclosure without publishing the twist early.
+- Default fictional prizes 150000/100000/50000 cents; three studios award top two, four-plus top three, two judged top one, unranked none.
+- Core includes all three redesign dimensions and full comparison; optional community-foundation, external sampling, negotiations, budgets, recording, and repeated rounds deferred exactly as brief allows.
+
+## Screens and navigation
+
+Public landing: strong studio identity, join, authorized host login/create, clearly labeled practice, runtime backend selection on Pages. Join: code/deep link, alias, role preferences, accessible participation, spectator, audio enable/test and saved recovery. Lobby: create/join/switch studios, occupancy and aliases, ready, host help.
+Host setup: name, self/auto/manual formation, seeded random/preference/manual roles, timing presets, prizes, listening/output options and saved classroom presets. Host lobby: actual QR/link/code, rosters, unassigned, create/rename/delete empty studio, move/merge, fair-team proposal with before/after/reasons, accept/cancel/undo, lock, role review, co-host invite, projector.
+Orientation and each briefing: exact role tasks, combined-role descriptions, example pattern, acknowledge and help. Host sees acknowledgments; only Start unlocks activity. Player shell always shows role/studio, objective, phase, server-clock countdown/overtime, connection/save state, help, readiness, audio controls, shared mix and feedback.
+Melody: five-row two-bar grid, timbre/octave/length/velocity, composed starters, constrained randomize, copy/duplicate, undo/redo, clear confirmation, playhead, private draft/apply. Drums: six percussion rows with bar paging, preset/audition and same editing controls. Bass: lower compatible scale, simple/moving/follow-melody. Harmony: four chord/rest positions, instruments/progressions/rhythm. Combined roles get tabs.
+Origin: melody first-share preserves source; other creative roles draft privately, remixer prepares arrangement, publisher sets direction/branding. Production: creators apply validated shared updates concurrently, original snapshot retained. Remix: immutable sources, non-destructive two-section inclusion/level/effect templates, two candidates, member advisory preference, remixer final selection. Release: publisher artwork/title/mood/credit choice and registration; others review receipts/request credit; explicit host-on-behalf fallback audited.
+Listening: shuffled fixed order, equal duration/loudness, host play/pause/replay/next/previous, cached rendered WAV, one designated classroom output; public sees art/title/studio only. Vote briefing explains rules; voting devices select first/second outside studio, submit/change, public shows counts. Host closes manually, privately checks math, then charts show studio prizes only. Ownership is separate Next; personal results on devices. History plays original, sources, production and remix, labels additive reconstruction and fallback.
+Redesign workspace: six revenue fields, independent seven control fields, credit checks/community flag, access policy, presets, exact totals, real/hypothetical preview, rationale; facilitator shared draft, member suggestions, approvals/revision requests, submission. Proposal gallery comes before aggregate, aggregate before before/after. Comparison has studio selection, canonical bars and actual-person tables, overall totals, nonwinner zero. Closing: reflections, optional anonymous feedback, local exports/delete/end.
+Host throughout: connected/task status, phase controls, pause/extend/close incomplete, review and audited fallbacks/reassignments, diagnostics and recovery; no unsafe backwards transition after locked artifacts. Co-host operates same room except primary-host credential/deletion controls. Projector only receives stage-filtered public view, large 16:9 layout, local full screen, reload recovery, no aliases by default. Spectator gets public stages with optional role guides, no ballots/mutations.
+
+## Data, protocol, permissions and persistence
+
+Types in src/shared/types.ts cover rooms/settings/clock, stable players/membership/role mapping, studios and per-owner drafts/shared tracks, arrangement candidates/preferences, contribution snapshots, release, ballots, exact scores/prizes, redesign revisions/approvals/finals, aggregate/comparison, audit.
+Server tables: schema migrations; room JSON documents with schemaVersion; token hashes scoped to principal and room; command receipts uniquely scoped by principal+id with payload hash. Immutable records live in room snapshots and cannot be modified through legal commands. Small room transactions are sufficient for 60 participants; avoid needless per-note telemetry. Each accepted apply saves complete track revision and factual actor/time; system fallback explicitly labeled.
+Client command: id, type, phaseEpoch, entityRevision where needed, validated payload. Server derives actor/room/team/roles, authenticates and authorizes every mutation, checks current phase and paused state, validates revision, transacts state+receipt, acknowledges, and emits recipient-specific snapshot. Stale state requests fresh snapshot, never overwrites newer work. Entity revisions isolate simultaneous edits to different tracks. Duplicate id with changed payload rejects; identical retry returns original result. Socket connect/resume validates token and always sends fresh safe state; do not rely on volatile Socket.IO buffers surviving restart.
+Permission matrix: host/cohost phase/team/listening/judging/fallback management; players only own assigned tracks in permitted phase, member feedback/readiness, one current ballot, redesign participation; publisher only release; remixer only arrangement; facilitator only shared proposal revision/submission; primary host manages cohost credentials and deletion; projector/spectator read-only. Other-team music hidden until listening, credit hidden until reveal, publisher rule only to publisher during release, host always private.
+Tokens random 256-bit opaque, hashed at rest, no join QR credentials. Host creation requires local setup secret; cohost invites short-lived single-use with revocation. Player recovery stays on device, with explicit safe new-device recovery/host replacement. No password/token logs or arbitrary HTML/external URLs. Strict enum/range/length/count limits and event/body limits, per-token and NAT-aware IP rate limits, origin checks on WebSocket handshake as well as CORS, CSP/helmet, explicit proxy trust. Pages bearer auth avoids cross-site-cookie dependence; backend change never reuses another origin's tokens.
+Default loopback 127.0.0.1:3000. Data configurable outside static dist; gitignored .data default, private file permissions. Retain closed rooms seven days by default with explicit retention setting/deletion; never expire an ongoing workshop. Restart preserves active clock deadline and allows host pause/recover without advancing. Offline drafts stored locally, reapply only after current authority/phase/revision check; closed drafts retained privately for export/discard, no mutation of final release.
+
+## State machine and timing
+
+Lobby -> orientation -> origin briefing -> origin -> production briefing -> production -> remix briefing -> remix -> release briefing -> release -> listening -> voting briefing -> voting -> vote closed -> charts -> ownership -> history -> redesign briefing -> redesign -> proposals -> aggregate -> comparison -> closing -> ended.
+Transitions server-only; each phase close lists missing submissions and requires explicit reason/fallback confirmation before immutable checkpoint. No timer path invokes transition. Phase changes stop inappropriate previews. Safe proposal return allowed before aggregate finalization: reopen draft, remove final status and invalidate approvals on revision; no hidden imputation. Aggregate locks submitted proposal set.
+
+## Fair formation and roles
+
+Enumerate feasible counts of 4/5/6 targets for all eligible participants. Score assignments lexicographically: retained pairwise friend memberships, then fewest player moves, fewest created/deleted teams, least imbalance, stable IDs. Deterministic bounded beam/greedy+local-swap search with always-feasible slot allocation; exhaustive small-N oracle tests and randomized invariant tests. This is a documented heuristic, not guaranteed global optimum. Preview includes moved IDs/reasons/revision; accept only unchanged lobby, undo before lock, merge rejects >6. In auto mode seeded shuffled candidates still require approval. Preferences use exhaustive assignment over at most six members; manual override must preserve six-role coverage and publisher separation.
+
+## Scoring and economic math
+
+For candidate j, each source studio i != j with valid ballots contributes Pij/Vi; average across eligible nonempty source studios. Use reduced BigInt rational arithmetic serialized as numerator/denominator strings. Missing source studios disclosed, never silently zeros. No eligible scores -> explicit unranked/judging choice. Ballots unique per participant, replaceable until close, no self/duplicate selections. Two studios use authorized equal-weight host/cohost ranked ballots or unranked.
+Ties share pooled occupied-rank prizes including zeros below cutoff; exact cents largest-remainder with stable ID rounding; shared rank and tie ledger visible. Original money and control all to recorded publisher independent of credit. Ranking and prize totals freeze at vote close.
+Redesign revenue six integer bps summing 10000; independent control six roles+common sum10000; credits independent; rationale bounded plain text. Equal-role and equal-people presets distinct: divide per person, then deterministically split combined person's role share. Nonwinner preview explicitly hypothetical $1500 and actual zero.
+Facilitator selected server-side from creatives by seeded rotation, never automatically publisher. Everyone can draft/suggest/approve/request revision; required approvals floor(eligible members/2)+1 = 3/3/4 for 4/5/6. Disconnect does not reduce denominator. Changing proposal invalidates all approvals. Only facilitator submits after consensus, or host explicitly marks unresolved with reason; host excludes missing proposal with reason. Immutable finals on close.
+Aggregate weights each included studio equally, preserves raw summed bps/count, floors exact means and distributes remainder by fractional remainder then fixed canonical ID order. Repeat independently for control. Credit inclusion >=50%, include ties; display endorsement percentages; categorical access reports distribution/mixed. No proposals -> no aggregate and explicit return/close. Final payout: largest-remainder cents across canonical roles, then sum combined roles to persons (document this order); money exactly conserved, common bucket never payee. Include every studio and before/after credit/control separately.
+
+## Audio implementation and acceptance
+
+Original oscillator/FM/envelope/seeded-noise instruments: kick/snare/closed/open hat/clap/percussion; electric-style keys/synth/pluck/bell/lead; sub/synth/pluck bass; pad/strings/chord keys/plucked harmony. Constrained authored starters and randomization, provenance document. Native AudioContext scheduler ~25ms lookahead/100ms horizon; accepted updates at bar boundary, ramp envelopes, single transport, no duplicate nodes/leaks. Data and seed synced, not raw audio; local previews responsive, no promise of sample-accurate phone sync.
+OfflineAudioContext renders same graph at 48kHz stereo, fixed 9.6s music + equal 1.2s tail, 16-bit PCM WAV. Measure finite/nonzero samples, RMS loudness normalize with peak ceiling/limiter; reject invalid all-muted structures server-side; host render preflight before voting. Browser-generated audio cached locally by release revision; can regenerate on refresh and export. One host-designated output lease; server controls track/start/position, participants silent unless personal listening allowed. User gesture audio enable/test, suspend/recover on mobile visibility, one-device/team fallback, visual patterns for non-listeners. Safari/iOS physical tests explicitly manual if no hardware available. Cross-browser sample-byte identity not promised; musical data identical.
+
+## Responsive/accessibility and educational content
+
+Charcoal/plum #17141d/#211b2b, violet #b99aff, warm white #f4f0f8, mint #a5e4cf, peach #f3b38a. Space Grotesk display, DM Sans body, system monospace numerical timing. Distinctive oversized record/groove geometry and visible sequencer as identity, quiet surrounding controls. Mobile paged bars, fixed labels, >=44px targets, keyboard button grids with aria-pressed, readable labels, text/icon alongside color, visible focus, semantic dialogs/forms, reduced motion, contrast, zoom, no strobe. Projector large type at 1920x1080; phones down to 360px and landscape.
+Facilitator guide celebrates Black creativity/identity/joy and institutional critique without racial roles, stereotypes, blaming publisher or legal claims. Use provided historical framing as framing, no invented quotations/citations. Presenter supplies McDougal method and academic sources. Reserve final 10 minutes of paired 40-minute presentation for educational-model discussion; actual workshop runtime pilot, not guaranteed. Provide paper-role/clap fallback.
+
+## Implementation sequence and verification gates
+
+- [ ] Foundation: preserve remote history/brief, pinned toolchain, shared contracts, requirements traceability; verify native dependency install and empty app build.
+- [ ] Domain: tests first for clock/stages, role coverage/preferences, team feasibility/friend preservation, rational scoring/tie cents, redesign presets/consensus/aggregate/person mapping.
+- [ ] Server: transactional store/auth/room isolation/idempotency, real socket tests for create/join/role/phase/hidden payload/reconnect/restart/capacity race.
+- [ ] Audio: shared graph/editors contract, real OfflineAudioContext tests for presets/instruments/render/silence/peak/duration/WAV/transport disposal.
+- [ ] Frontend: landing/join/host/projector/player shell, all editors and combined roles, every stage/briefing/task, functional feedback/ready/recovery and QR.
+- [ ] Whole game: listening/voting/charts/reveal/history, full redesign/consensus/gallery/aggregate/comparison/closing with live sockets.
+- [ ] Modes/docs: practice adapter, runtime backend Pages, diagnostics/check command, .env.example, setup/LAN/HTTPS/tunnel/Pages instructions, provenance/facilitator/export/delete.
+- [ ] QA: Vitest units/integration, Playwright independent 4/5/6 contexts through full game, security/network payload assertions, keyboard/mobile/projector/axe, 60 clients 10x6 and 15x4 measured ack latency/memory/recovery, fresh install/build/start and Pages base/reload.
+- [ ] Delivery: fix failures, inspect git diff/no secrets/data, small verified commits, push without force to main with existing history, verify remote HEAD/CI/Pages URL only if deployed. Report exact counts/timing/commit/start instructions and physical-device limitations honestly.
+
+Expected files: src/shared/{types,domain,math,teams}.ts; src/server/{index,app,store,engine,views,validation}.ts; src/audio/{engine,instruments,render}.ts; src/client/{main,App,api,practice,styles,components/*,screens/*}; tests/{domain,server,audio,e2e}; scripts/{check,load}.ts; docs/{architecture,facilitator,audio-provenance,qa}; .github/workflows/{ci,pages}.yml; README.md; .env.example. Structure may split further to preserve coherent modules.
+
+## Launch and deployment contract
+
+Document and actually implement npm ci; npm run dev; npm run build; npm start; npm run start:lan; npm run check; npm run test:load; npm run test:e2e; npm run build:pages. Startup prints host setup instruction and local URL; explicit --lan prints reachable candidates, does not change firewall. Configure PUBLIC_JOIN_URL and ALLOWED_ORIGINS for participant URL; QR uses actual configured public URL. Test host/projector in separate tabs and independent player contexts, then Mac+phone same Wi-Fi; guest isolation can require an approved tunnel.
+Explicit optional rehearsal command cloudflared tunnel --url http://127.0.0.1:3000; capture actual URL and configure app allowlist/base. Named tunnel recommended for stable event address, requires owner's Cloudflare account/domain configuration. No router port forwarding. Keep laptop plugged in/awake, test actual venue, stop server/tunnel Ctrl+C. Pages expected project URL https://jsonjj.github.io/who-owns-the-beat/ after Actions Pages source enabled; static practice works without backend, live requires valid HTTPS backend allowlisting https://jsonjj.github.io. No automatic switch of live room to fake demo on failure.
+
+Risks: classroom Wi-Fi isolation, mobile autoplay/background throttling, heuristic balancing not global optimum, tunnel URL lifetime/service limits, public specification/source can reveal twist to deliberate readers, no automated proof of real speaker/physical Safari performance. Build approval authorizes implementation/verified push; external tunnel/firewall/account purchase still explicit. Remote GitHub connector is available if CLI credential setup blocks push. All unverified deployment/device checks reported, never claimed passed.
