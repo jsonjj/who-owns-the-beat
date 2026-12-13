@@ -9,6 +9,7 @@ import {
   type StudioView,
 } from "../shared/types";
 import { backend, type Send } from "./api";
+import { TaskFlow, TaskLink } from "./journey";
 export function JoinCard({ view }: { view: RoomView }) {
   const target = new URL(view.joinUrl);
   if (target.origin !== new URL(backend()).origin) {
@@ -89,7 +90,7 @@ export default function Lobby({
   host: boolean;
   projector: boolean;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(`Studio ${view.studios.length + 1}`);
   const [plan, setPlan] = useState<BalancePlan | null>(null);
   const [invite, setInvite] = useState("");
   const [moveId, setMoveId] = useState("");
@@ -107,463 +108,637 @@ export default function Lobby({
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     const ack = await send("studio.create", { name });
-    if (ack.ok) setName("");
+    if (ack.ok) {
+      setName("");
+      setChoosing(false);
+    }
+    return ack.ok;
   };
-  const manage = (studio: StudioView) => (
+  const own = view.studios.find((s) => s.id === me?.studioId);
+  const [choosing, setChoosing] = useState(!own);
+  useEffect(() => {
+    if (own) setChoosing(false);
+  }, [own?.id]);
+  const [renameId, setRenameId] = useState("");
+  const [rename, setRename] = useState("");
+  const [notice, setNotice] = useState("");
+  const available = view.studios.filter((s) => s.members.length < 6);
+  const recommended = [...available].sort(
+    (a, b) => b.members.length - a.members.length,
+  )[0];
+  const card = (studio: StudioView) => (
+    <article
+      key={studio.id}
+      className={`panel studio-card ${studio.id === me?.studioId ? "mine" : ""}`}
+    >
+      <h2>{studio.name}</h2>
+      <span
+        className={`tag ${studio.members.length >= 4 ? "good" : "invalid"}`}
+      >
+        {studio.members.length}/6 ·{" "}
+        {studio.members.length >= 4 ? "Ready size" : "Needs members"}
+      </span>
+      <div className="member-list">
+        {studio.members.map((id) => {
+          const person = view.players.find((p) => p.id === id);
+          return (
+            <span key={id}>
+              {projector ? "Participant" : person?.alias || "Participant"}
+              <small>
+                {person?.connected ? "Online" : "Disconnected"}
+                {person?.ready ? " · Ready ✓" : ""}
+              </small>
+            </span>
+          );
+        })}
+      </div>
+      {!host &&
+        !projector &&
+        me &&
+        !me.spectator &&
+        view.settings.formation === "self" && (
+          <button
+            className={own?.id === studio.id ? "selected" : "primary"}
+            disabled={own?.id === studio.id || studio.members.length >= 6}
+            onClick={async () => {
+              const ack = await send("studio.join", { studioId: studio.id });
+              if (ack.ok) setChoosing(false);
+            }}
+          >
+            {own?.id === studio.id
+              ? "Your studio ✓"
+              : studio.members.length >= 6
+                ? "Studio full"
+                : "Join this studio"}
+          </button>
+        )}
+      {host && (
+        <button
+          onClick={() => {
+            setRenameId(studio.id);
+            setRename(studio.name);
+          }}
+        >
+          Select for renaming
+        </button>
+      )}
+      {host && !studio.members.length && (
+        <button
+          onClick={() => void send("studio.remove", { studioId: studio.id })}
+        >
+          Remove empty studio
+        </button>
+      )}
+    </article>
+  );
+  const createForm = (
+    <form
+      className="panel"
+      onSubmit={async (e) => {
+        await create(e);
+      }}
+    >
+      <label>
+        New studio name
+        <input
+          required
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <button className="primary" type="submit">
+        Create studio
+      </button>
+    </form>
+  );
+  const lineup = (
     <>
       <div className="button-row">
         <button
-          onClick={() => {
-            const value = prompt("Studio name", studio.name);
-            if (value)
-              void send("studio.rename", { studioId: studio.id, name: value });
+          className="primary"
+          onClick={async () => {
+            const ack = await send("balance.preview");
+            if (ack.ok) setPlan(ack.data as BalancePlan);
           }}
         >
-          Rename
+          Make Teams Fair · preview
         </button>
-        {!studio.members.length && (
-          <button
-            onClick={() => void send("studio.remove", { studioId: studio.id })}
-          >
-            Remove empty studio
-          </button>
-        )}
+        <button onClick={() => void send("balance.undo")}>
+          Undo team balance
+        </button>
       </div>
-    </>
-  );
-  return (
-    <>
-      <div className="section-intro">
-        <span className="eyebrow">The session starts here</span>
-        <h1>
-          Find your people.
-          <br />
-          Build your studio.
-        </h1>
-        <p>
-          {count} participants · {view.studios.length} studios · every competing
-          studio needs 4–6 people
-        </p>
-      </div>
-      {host || projector ? (
-        <JoinCard view={view} />
-      ) : (
-        <details className="workspace-extra">
-          <summary>Invite someone to this room</summary>
-          <JoinCard view={view} />
-        </details>
-      )}
-      {canCreate && (
-        <details
-          className="studio-create"
-          open={
-            host || !view.studios.some((studio) => studio.members.length < 6)
-          }
-        >
-          <summary>Create a new studio</summary>
-          <form className="inline-form panel" onSubmit={create}>
-            <label>
-              New studio name
-              <input
-                required
-                minLength={1}
-                maxLength={40}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Name your sound"
-              />
-            </label>
-            <button type="submit" className="primary">
-              Create studio
-            </button>
-          </form>
-        </details>
-      )}
-      <div className="studio-grid">
-        {view.studios.map((studio, index) => (
-          <article
-            key={studio.id}
-            className={`studio-card ${me?.studioId === studio.id ? "mine" : ""}`}
-          >
-            <span className="eyebrow">
-              Studio {String(index + 1).padStart(2, "0")}
-            </span>
-            <div className="panel-title">
-              <h2>{studio.name}</h2>
-              <span
-                className={`tag ${studio.members.length >= 4 && studio.members.length <= 6 ? "good" : "invalid"}`}
-              >
-                {studio.members.length}/6 ·{" "}
-                {studio.members.length >= 4 ? "Ready size" : "Needs members"}
-              </span>
-            </div>
-            <div className="member-list">
-              {studio.members.map((id) => {
-                const player = view.players.find((person) => person.id === id);
-                return (
-                  <span key={id}>
-                    {projector ? "Participant" : player?.alias || "Participant"}{" "}
-                    {player?.ready ? "✓ Ready" : ""}
-                    <small>
-                      {player?.connected ? "Online" : "Disconnected"}
-                      {player?.roles.length
-                        ? ` · ${player.roles.map((role) => ROLE_NAMES[role]).join(" + ")}`
-                        : ""}
-                    </small>
-                  </span>
-                );
-              })}
-            </div>
-            {!projector &&
-              !host &&
-              me &&
-              !me.spectator &&
-              view.settings.formation === "self" && (
-                <button
-                  className={me.studioId === studio.id ? "selected" : "primary"}
-                  disabled={
-                    me.studioId === studio.id || studio.members.length >= 6
-                  }
-                  onClick={() =>
-                    void send("studio.join", { studioId: studio.id })
-                  }
-                >
-                  {me.studioId === studio.id
-                    ? "Your studio ✓"
-                    : studio.members.length >= 6
-                      ? "Studio full"
-                      : "Join this studio"}
-                </button>
-              )}
-            {host && manage(studio)}
-          </article>
-        ))}
-      </div>
-      {view.players.some((player) => !player.studioId && !player.spectator) && (
+      {plan && (
         <section className="panel">
-          <h2>Still looking for a studio</h2>
+          <h3>
+            {plan.feasible
+              ? "Review the proposed teams"
+              : "No valid competing lineup"}
+          </h3>
           <p>
-            {view.players
-              .filter((player) => !player.studioId && !player.spectator)
-              .map((player) => (projector ? "Participant" : player.alias))
-              .join(" · ")}
+            {plan.reason ||
+              "Existing groups are kept together wherever possible."}
           </p>
-        </section>
-      )}
-      {host && (
-        <section className="panel">
-          <span className="eyebrow">Host controls</span>
-          <h2>A good lineup makes room for everyone.</h2>
+          <div className="lineup-comparison">
+            {plan.teams.map((team) => (
+              <article key={team.id}>
+                <h3>{team.name}</h3>
+                <p>
+                  <strong>Before:</strong>{" "}
+                  {view.studios
+                    .find((s) => s.id === team.id)
+                    ?.members.map(
+                      (id) => view.players.find((p) => p.id === id)?.alias,
+                    )
+                    .join(", ") || "New studio"}
+                </p>
+                <p>
+                  <strong>After:</strong>{" "}
+                  {team.members.map((id) => (
+                    <span
+                      key={id}
+                      className={
+                        plan.moves.some((m) => m.playerId === id)
+                          ? "moved-person"
+                          : ""
+                      }
+                    >
+                      {view.players.find((p) => p.id === id)?.alias}
+                      {plan.moves.some((m) => m.playerId === id)
+                        ? " (moved)"
+                        : ""}{" "}
+                      ·{" "}
+                    </span>
+                  ))}
+                </p>
+              </article>
+            ))}
+          </div>
+          <details>
+            <summary>Why people move</summary>
+            {plan.moves.map((move) => (
+              <p key={move.playerId}>
+                {view.players.find((p) => p.id === move.playerId)?.alias}:{" "}
+                {move.reason}
+              </p>
+            ))}
+          </details>
           <div className="button-row">
             <button
               className="primary"
+              disabled={!plan.feasible}
               onClick={async () => {
-                const ack = await send("balance.preview");
-                if (ack.ok) setPlan(ack.data as BalancePlan);
+                const ack = await send("balance.apply", { plan });
+                if (ack.ok) setPlan(null);
               }}
             >
-              Make Teams Fair · preview
+              Accept lineup
             </button>
-            <button onClick={() => void send("balance.undo")}>
-              Undo team balance
-            </button>
-            <button onClick={() => void send("mode.unranked")}>
-              Use unranked workshop mode
-            </button>
+            <button onClick={() => setPlan(null)}>Cancel preview</button>
           </div>
-          {plan && (
-            <div className="notice">
-              <h3>
-                {plan.feasible
-                  ? "Proposed lineup"
-                  : "No valid competitive lineup"}
-              </h3>
-              <p>
-                {plan.reason ||
-                  "Review this proposal before applying. Existing friends are kept together wherever possible."}
-              </p>
-              {plan.teams.map((team) => (
-                <p key={team.id}>
-                  <strong>{team.name}</strong>:{" "}
-                  {team.members
-                    .map(
-                      (id) =>
-                        view.players.find((player) => player.id === id)?.alias,
-                    )
-                    .join(", ")}
-                </p>
-              ))}
-              {plan.moves.map((move) => (
-                <p key={move.playerId}>
-                  {
-                    view.players.find((player) => player.id === move.playerId)
-                      ?.alias
-                  }
-                  :{" "}
-                  {view.studios.find((studio) => studio.id === move.from)
-                    ?.name || "Unassigned"}{" "}
-                  → {plan.teams.find((team) => team.id === move.to)?.name} ·{" "}
-                  {move.reason}
-                </p>
-              ))}
-              <div className="button-row">
-                <button
-                  disabled={!plan.feasible}
-                  onClick={async () => {
-                    const ack = await send("balance.apply", { plan });
-                    if (ack.ok) setPlan(null);
-                  }}
-                >
-                  Accept lineup
-                </button>
-                <button onClick={() => setPlan(null)}>Cancel preview</button>
-              </div>
-            </div>
-          )}
-          <details>
-            <summary>Move, merge & assign roles</summary>
-            <div className="form-pair">
-              <label>
-                Participant
-                <select
-                  value={moveId}
-                  onChange={(event) => setMoveId(event.target.value)}
-                >
-                  <option value="">Choose participant</option>
-                  {view.players
-                    .filter((player) => !player.spectator)
-                    .map((player) => (
-                      <option key={player.id} value={player.id}>
-                        {player.alias}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Destination studio
-                <select
-                  value={moveStudio}
-                  onChange={(event) => setMoveStudio(event.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {view.studios.map((studio) => (
-                    <option key={studio.id} value={studio.id}>
-                      {studio.name} ({studio.members.length}/6)
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="button-row">
-              <button
-                disabled={!moveId}
-                onClick={() =>
-                  void send("player.move", {
-                    playerId: moveId,
-                    studioId: moveStudio || null,
-                  })
-                }
-              >
-                Move participant
-              </button>
-              <button
-                disabled={!moveId}
-                onClick={() =>
-                  void send("player.spectate", {
-                    playerId: moveId,
-                    spectator: true,
-                  })
-                }
-              >
-                Move participant to spectator
-              </button>
-            </div>
-            <label>
-              Return a spectator to the lobby
-              <select
-                defaultValue=""
-                onChange={(event) => {
-                  if (event.target.value)
-                    void send("player.spectate", {
-                      playerId: event.target.value,
-                      spectator: false,
-                    });
-                  event.target.value = "";
-                }}
-              >
-                <option value="">Choose spectator</option>
-                {view.players
-                  .filter((player) => player.spectator)
-                  .map((player) => (
-                    <option key={player.id} value={player.id}>
-                      {player.alias}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <div className="form-pair">
-              <label>
-                Merge from
-                <select
-                  value={mergeFrom}
-                  onChange={(event) => setMergeFrom(event.target.value)}
-                >
-                  <option value="">Choose studio</option>
-                  {view.studios.map((studio) => (
-                    <option key={studio.id} value={studio.id}>
-                      {studio.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Merge into
-                <select
-                  value={mergeTo}
-                  onChange={(event) => setMergeTo(event.target.value)}
-                >
-                  <option value="">Choose studio</option>
-                  {view.studios
-                    .filter((studio) => studio.id !== mergeFrom)
-                    .map((studio) => (
-                      <option key={studio.id} value={studio.id}>
-                        {studio.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            </div>
-            <button
-              disabled={!mergeFrom || !mergeTo}
-              onClick={() =>
-                void send("studio.merge", { fromId: mergeFrom, toId: mergeTo })
-              }
-            >
-              Merge studios (maximum 6)
-            </button>
-            {view.settings.roles === "manual" && (
+        </section>
+      )}
+      {view.players.some((p) => !p.spectator && !p.studioId) && (
+        <p className="notice">
+          Unassigned:{" "}
+          {view.players
+            .filter((p) => !p.spectator && !p.studioId)
+            .map((p) => p.alias)
+            .join(", ")}
+        </p>
+      )}
+      <div className="studio-grid">{view.studios.map(card)}</div>
+      {renameId && (
+        <form
+          className="panel"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const ack = await send("studio.rename", {
+              studioId: renameId,
+              name: rename,
+            });
+            if (ack.ok) setRenameId("");
+          }}
+        >
+          <label>
+            Studio name
+            <input
+              value={rename}
+              maxLength={40}
+              required
+              onChange={(e) => setRename(e.target.value)}
+            />
+          </label>
+          <button className="primary">Save studio name</button>
+        </form>
+      )}
+      <TaskLink to="create">Create a studio</TaskLink>
+    </>
+  );
+  if (projector)
+    return (
+      <>
+        <div className="section-intro">
+          <h1>Join the studio.</h1>
+          <p>
+            {count} participants · {view.studios.length} studios
+          </p>
+        </div>
+        <JoinCard view={view} />
+        <div className="studio-grid">{view.studios.map(card)}</div>
+      </>
+    );
+  if (host)
+    return (
+      <TaskFlow
+        label="Set up the room"
+        homeLabel="Invite players"
+        screens={[
+          {
+            id: "invite",
+            title: "Bring everyone together",
+            content: (
               <>
-                <h3>Manual responsibility coverage</h3>
+                <JoinCard view={view} />
                 <p>
-                  Assign each responsibility once per studio. Keep publishing
-                  separate from creative roles. Four/five-person studios combine
-                  Producer + Harmony, and Remixer at four.
+                  {count} participants · {view.studios.length} studios
                 </p>
-                {view.players
-                  .filter((player) => !player.spectator && player.studioId)
-                  .map((player) => (
-                    <fieldset key={player.id}>
-                      <legend>{player.alias}</legend>
-                      <div className="checks">
-                        {ROLES.map((role) => (
-                          <label key={role}>
-                            <input
-                              type="checkbox"
-                              checked={(
-                                roleMap[player.id] ?? player.roles
-                              ).includes(role)}
-                              onChange={(event) => {
-                                const current =
-                                  roleMap[player.id] ?? player.roles;
-                                setRoleMap({
-                                  ...roleMap,
-                                  [player.id]: event.target.checked
-                                    ? [...current, role]
-                                    : current.filter((value) => value !== role),
-                                });
-                              }}
-                            />
-                            {ROLE_NAMES[role]}
-                          </label>
+                <TaskLink to="teams" primary>
+                  Review and balance studios →
+                </TaskLink>
+              </>
+            ),
+          },
+          {
+            id: "teams",
+            title: "Review the studio lineup",
+            description: "Balance teams and rename studios",
+            content: lineup,
+          },
+          {
+            id: "create",
+            title: "Create a studio",
+            menu: false,
+            content: createForm,
+          },
+          {
+            id: "people",
+            title: "Arrange people and roles",
+            description: "Move, merge, spectate or assign responsibilities",
+            content: (
+              <section className="panel">
+                {" "}
+                <div className="form-pair">
+                  <label>
+                    Participant
+                    <select
+                      value={moveId}
+                      onChange={(event) => setMoveId(event.target.value)}
+                    >
+                      <option value="">Choose participant</option>
+                      {view.players
+                        .filter((player) => !player.spectator)
+                        .map((player) => (
+                          <option key={player.id} value={player.id}>
+                            {player.alias}
+                          </option>
                         ))}
-                      </div>
-                    </fieldset>
-                  ))}
+                    </select>
+                  </label>
+                  <label>
+                    Destination studio
+                    <select
+                      value={moveStudio}
+                      onChange={(event) => setMoveStudio(event.target.value)}
+                    >
+                      <option value="">Unassigned</option>
+                      {view.studios.map((studio) => (
+                        <option key={studio.id} value={studio.id}>
+                          {studio.name} ({studio.members.length}/6)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="button-row">
+                  <button
+                    disabled={!moveId}
+                    onClick={() =>
+                      void send("player.move", {
+                        playerId: moveId,
+                        studioId: moveStudio || null,
+                      })
+                    }
+                  >
+                    Move participant
+                  </button>
+                  <button
+                    disabled={!moveId}
+                    onClick={() =>
+                      void send("player.spectate", {
+                        playerId: moveId,
+                        spectator: true,
+                      })
+                    }
+                  >
+                    Move participant to spectator
+                  </button>
+                </div>
+                <label>
+                  Return a spectator to the lobby
+                  <select
+                    defaultValue=""
+                    onChange={(event) => {
+                      if (event.target.value)
+                        void send("player.spectate", {
+                          playerId: event.target.value,
+                          spectator: false,
+                        });
+                      event.target.value = "";
+                    }}
+                  >
+                    <option value="">Choose spectator</option>
+                    {view.players
+                      .filter((player) => player.spectator)
+                      .map((player) => (
+                        <option key={player.id} value={player.id}>
+                          {player.alias}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <div className="form-pair">
+                  <label>
+                    Merge from
+                    <select
+                      value={mergeFrom}
+                      onChange={(event) => setMergeFrom(event.target.value)}
+                    >
+                      <option value="">Choose studio</option>
+                      {view.studios.map((studio) => (
+                        <option key={studio.id} value={studio.id}>
+                          {studio.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Merge into
+                    <select
+                      value={mergeTo}
+                      onChange={(event) => setMergeTo(event.target.value)}
+                    >
+                      <option value="">Choose studio</option>
+                      {view.studios
+                        .filter((studio) => studio.id !== mergeFrom)
+                        .map((studio) => (
+                          <option key={studio.id} value={studio.id}>
+                            {studio.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
                 <button
+                  disabled={!mergeFrom || !mergeTo}
                   onClick={() =>
-                    void send("roles.assign", {
-                      assignments: Object.fromEntries(
-                        view.players
-                          .filter(
-                            (player) => !player.spectator && player.studioId,
-                          )
-                          .map((player) => [
-                            player.id,
-                            roleMap[player.id] ?? player.roles,
-                          ]),
-                      ),
+                    void send("studio.merge", {
+                      fromId: mergeFrom,
+                      toId: mergeTo,
                     })
                   }
                 >
-                  Validate and save assignments
+                  Merge studios (maximum 6)
                 </button>
-              </>
-            )}
-          </details>
-          <div className="button-row">
-            {view.me.kind === "host" &&
-              (["projector", "cohost"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  onClick={async () => {
-                    const ack = await send("invite.create", { kind });
-                    if (ack.ok) {
-                      const value = (ack.data as { invite: string }).invite;
-                      const url = new URL(location.href);
-                      url.hash = `/${kind === "projector" ? "projector" : "invite"}?invite=${encodeURIComponent(value)}`;
-                      setInvite(url.href);
+                {view.settings.roles === "manual" && (
+                  <>
+                    <h3>Manual responsibility coverage</h3>
+                    <p>
+                      Assign each responsibility once per studio. Keep
+                      publishing separate from creative roles. Four/five-person
+                      studios combine Producer + Harmony, and Remixer at four.
+                    </p>
+                    {view.players
+                      .filter((player) => !player.spectator && player.studioId)
+                      .map((player) => (
+                        <fieldset key={player.id}>
+                          <legend>{player.alias}</legend>
+                          <div className="checks">
+                            {ROLES.map((role) => (
+                              <label key={role}>
+                                <input
+                                  type="checkbox"
+                                  checked={(
+                                    roleMap[player.id] ?? player.roles
+                                  ).includes(role)}
+                                  onChange={(event) => {
+                                    const current =
+                                      roleMap[player.id] ?? player.roles;
+                                    setRoleMap({
+                                      ...roleMap,
+                                      [player.id]: event.target.checked
+                                        ? [...current, role]
+                                        : current.filter(
+                                            (value) => value !== role,
+                                          ),
+                                    });
+                                  }}
+                                />
+                                {ROLE_NAMES[role]}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ))}
+                    <button
+                      onClick={() =>
+                        void send("roles.assign", {
+                          assignments: Object.fromEntries(
+                            view.players
+                              .filter(
+                                (player) =>
+                                  !player.spectator && player.studioId,
+                              )
+                              .map((player) => [
+                                player.id,
+                                roleMap[player.id] ?? player.roles,
+                              ]),
+                          ),
+                        })
+                      }
+                    >
+                      Validate and save assignments
+                    </button>
+                  </>
+                )}
+              </section>
+            ),
+          },
+          {
+            id: "displays",
+            title: "Open a projector or co-host",
+            description: "Private access for your display and facilitator",
+            content: (
+              <section className="panel">
+                <div className="button-row">
+                  {view.me.kind === "host" &&
+                    (["projector", "cohost"] as const).map((kind) => (
+                      <button
+                        key={kind}
+                        onClick={async () => {
+                          const ack = await send("invite.create", { kind });
+                          if (ack.ok) {
+                            const value = (ack.data as { invite: string })
+                              .invite;
+                            const url = new URL(location.href);
+                            url.hash = `/${kind === "projector" ? "projector" : "invite"}?invite=${encodeURIComponent(value)}`;
+                            setInvite(url.href);
+                            setNotice(
+                              kind === "projector"
+                                ? "Projector link ready"
+                                : "Co-host invitation ready",
+                            );
+                          }
+                        }}
+                      >
+                        {kind === "projector"
+                          ? "Create projector link"
+                          : "Create co-host invitation"}
+                      </button>
+                    ))}
+                </div>
+                {invite && (
+                  <div className="notice">
+                    <p>{notice}</p>
+                    <a
+                      className="button-link"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={invite}
+                    >
+                      Open invited window →
+                    </a>
+                    <button
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(invite)
+                          .then(() => setNotice("Private access link copied"))
+                          .catch(() =>
+                            setNotice(
+                              "Open the invited window and copy its address privately.",
+                            ),
+                          )
+                      }
+                    >
+                      Copy private invitation
+                    </button>
+                  </div>
+                )}
+              </section>
+            ),
+          },
+        ]}
+      />
+    );
+  return (
+    <TaskFlow
+      key={own?.id ?? "choose-studio"}
+      label="Join a studio"
+      initial="studio"
+      screens={[
+        {
+          id: "studio",
+          title: own && !choosing ? "Your studio is set" : "Find your people",
+          content:
+            own && !choosing ? (
+              <>
+                {card(own)}
+                <div className="panel">
+                  <p>Ready to begin? Audio is optional.</p>
+                  <button
+                    className={me?.ready ? "selected" : "primary"}
+                    onClick={() =>
+                      void send("player.ready", { ready: !me?.ready })
                     }
-                  }}
-                >
-                  Create{" "}
-                  {kind === "projector" ? "projector link" : "co-host invite"}
-                </button>
-              ))}
-          </div>
-          {invite && (
-            <p className="notice">
-              Single-purpose access link:{" "}
-              <a target="_blank" rel="noreferrer" href={invite}>
-                {invite}
-              </a>
-              <br />
-              Share only with the intended{" "}
-              {invite.includes("projector") ? "display" : "co-host"}.
-            </p>
-          )}
-          <p className="caption">
-            One studio runs unranked. Two studios use host/co-host judging or
-            unranked mode. Seven participants cannot form two valid teams;
-            invite another person or opt into spectators/practice.
-          </p>
-        </section>
-      )}
-      {me && !me.spectator && (
-        <section className="panel">
-          <h2>Your first step</h2>
-          <p>
-            {me.studioId
-              ? "Your studio is set. Test audio if you will listen, then mark yourself ready."
-              : "Choose a studio above. You can switch until the host locks the lobby."}
-          </p>
-          <button
-            className={me.ready ? "selected" : "primary"}
-            disabled={!me.studioId}
-            onClick={() => void send("player.ready", { ready: !me.ready })}
-          >
-            {me.ready ? "Ready ✓ · keep exploring" : "I’m ready"}
-          </button>
-          <button
-            onClick={() =>
-              void send("feedback.send", {
-                text: "I need help joining a studio or setting up accessible participation.",
-              })
-            }
-          >
-            Request host help
-          </button>
-        </section>
-      )}
-    </>
+                  >
+                    {me?.ready ? "Ready ✓ · keep exploring" : "I’m ready"}
+                  </button>
+                  {view.settings.formation === "self" && (
+                    <button onClick={() => setChoosing(true)}>
+                      Change studio
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                {recommended && view.settings.formation === "self" && (
+                  <div className="recommended-studio">
+                    <span className="eyebrow">A studio with space</span>
+                    {card(recommended)}
+                  </div>
+                )}
+                <div className="studio-grid">
+                  {view.studios
+                    .filter((s) => s.id !== recommended?.id)
+                    .map(card)}
+                </div>
+                {canCreate &&
+                  (!available.length ? (
+                    createForm
+                  ) : (
+                    <TaskLink to="create">Create a different studio</TaskLink>
+                  ))}
+                {view.settings.formation !== "self" && (
+                  <p>
+                    The host is arranging your studio. You’ll see your team
+                    here.
+                  </p>
+                )}
+              </>
+            ),
+        },
+        ...(canCreate
+          ? [
+              {
+                id: "create",
+                title: "Create your studio",
+                description: "Start a group with a suggested name",
+                content: createForm,
+              },
+            ]
+          : []),
+        {
+          id: "help",
+          title: "Get help joining",
+          description: "Ask the host for assistance",
+          content: (
+            <div className="panel">
+              <p>Need help finding a studio or participating accessibly?</p>
+              <button
+                className="primary"
+                onClick={async () => {
+                  const ack = await send("help.request");
+                  setNotice(
+                    ack.ok
+                      ? "The host has your help request."
+                      : ack.error || "Could not send request",
+                  );
+                }}
+              >
+                Request host help
+              </button>
+              <p role="status">{notice}</p>
+            </div>
+          ),
+        },
+        {
+          id: "invite",
+          title: "Invite someone",
+          description: "Share the room code or QR",
+          content: <JoinCard view={view} />,
+        },
+      ]}
+    />
   );
 }

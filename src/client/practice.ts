@@ -9,11 +9,13 @@ import {
 import { roomView } from "../server/views";
 import {
   ROLES,
+  STAGES,
   type Ack,
   type Command,
   type Principal,
   type Room,
   type RoomView,
+  type Stage,
 } from "../shared/types";
 import { initialMusic } from "../shared/domain";
 const KEY = "who-owns-the-beat:solo-practice:v1";
@@ -25,11 +27,10 @@ export function startPractice(
   payload?: Record<string, unknown>,
   entityRevision?: number,
 ) => Promise<Ack> {
-  let room: Room & { practice?: boolean };
+  let room: Room & { practice?: boolean; visited?: Stage[] };
   try {
     room = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (!room?.practice || room.stage === "ended")
-      throw new Error("New practice");
+    if (!room?.practice) throw new Error("New practice");
   } catch {
     room = newRoom({ name: "Solo practice studio" });
     room.practice = true;
@@ -59,9 +60,11 @@ export function startPractice(
     playerId: room.players[0].id,
   };
   function emit() {
+    room.visited = Array.from(new Set([...(room.visited || []), room.stage]));
     localStorage.setItem(KEY, JSON.stringify(room));
     const view = roomView(room, principal, window.location.href);
     view.settings.name = "Solo practice · local device only";
+    view.practiceVisited = room.visited;
     onView(view);
   }
   queueMicrotask(emit);
@@ -71,6 +74,55 @@ export function startPractice(
         localStorage.removeItem(KEY);
         window.location.hash = "/";
         window.location.reload();
+        return { ok: true };
+      }
+      if (type === "practice.goto") {
+        const target = payload.stage as Stage;
+        const allowed: Stage[] = [
+          "origin",
+          "production",
+          "remix",
+          "release",
+          "listening",
+          "ownership",
+          "history",
+          "redesign",
+        ];
+        if (!allowed.includes(target) || !room.visited?.includes(target))
+          throw new Error(
+            "Choose an activity you have already reached in this practice.",
+          );
+        if (["origin", "production", "remix", "release"].includes(target)) {
+          for (const studio of room.studios) {
+            delete studio.release;
+            delete studio.redesign;
+          }
+          room.results = [];
+          delete room.aggregate;
+          room.ballots = [];
+          room.judging = [];
+          room.visited = (room.visited || []).filter(
+            (stage) => STAGES.indexOf(stage) <= STAGES.indexOf(target),
+          );
+        }
+        if (target === "redesign")
+          for (const studio of room.studios)
+            if (studio.redesign) {
+              delete studio.redesign.final;
+              studio.redesign.submitted = false;
+              studio.redesign.approvals = [];
+            }
+        room.stage = target;
+        room.phaseEpoch++;
+        room.clock = { deadline: null, paused: false, remainingMs: null };
+        for (const player of room.players) {
+          player.ready = false;
+          player.acknowledged = false;
+        }
+        room.playback.status = "stopped";
+        room.playback.position = 0;
+        room.playback.generation++;
+        emit();
         return { ok: true };
       }
       const next = structuredClone(room);

@@ -1,0 +1,749 @@
+import { useState } from "react";
+import type { RoomView, Session, TrackKind } from "../shared/types";
+import { ROLE_NAMES } from "../shared/types";
+import { backend, downloadExport, request, type Send } from "./api";
+import { nextAction, practiceSteps } from "./experience";
+import { TaskFlow, TaskLink } from "./journey";
+import { STAGE_NAMES } from "./stages";
+
+function tasks(view: RoomView) {
+  return view.studios
+    .map((studio) => {
+      const missing: string[] = [];
+      if (["origin", "production"].includes(view.stage))
+        for (const kind of (view.stage === "origin"
+          ? ["melody"]
+          : ["melody", "drums", "bass", "harmony"]) as TrackKind[]) {
+          if (!studio.tracks?.[kind]?.notes.length)
+            missing.push(`${ROLE_NAMES[kind]} not shared`);
+        }
+      if (view.stage === "release" && !studio.release)
+        missing.push("Release not published");
+      if (
+        view.stage === "redesign" &&
+        !studio.redesign?.submitted &&
+        !studio.redesign?.excludedReason
+      )
+        missing.push("Proposal not submitted");
+      const disconnected = studio.members.filter(
+        (id) => !view.players.find((p) => p.id === id)?.connected,
+      );
+      return { studio, missing, disconnected };
+    })
+    .sort(
+      (a, b) =>
+        b.missing.length +
+        b.disconnected.length -
+        (a.missing.length + a.disconnected.length),
+    );
+}
+export function HostControls({
+  view,
+  send,
+  session,
+  onExit,
+  outputId,
+  practice,
+  onScreenChange,
+}: {
+  view: RoomView;
+  send: Send;
+  session: Session | null;
+  onExit: () => void;
+  outputId: string;
+  practice: boolean;
+  onScreenChange?: (id: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [extra, setExtra] = useState(60);
+  const [selected, setSelected] = useState("");
+  const [replacement, setReplacement] = useState("");
+  const [recovery, setRecovery] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [advancing, setAdvancing] = useState(false);
+  const [issue, setIssue] = useState("");
+  const [output, setOutput] = useState("");
+  const next = async (confirm = false) => {
+    setAdvancing(true);
+    try {
+      for (let i = 0; i < (practice ? practiceSteps(view.stage) : 1); i++) {
+        const ack = await send("phase.next", {
+          confirm: practice || confirm,
+          reason: practice ? "Solo practice continuation" : reason,
+        });
+        if (!ack.ok) {
+          setIssue(ack.error || "Review the current activity before moving on");
+          break;
+        }
+        setIssue("");
+      }
+    } finally {
+      setAdvancing(false);
+    }
+  };
+  if (practice)
+    return (
+      <aside className="practice-navigation">
+        <button
+          className={view.stage === "lobby" ? "primary" : ""}
+          data-testid="advance-phase"
+          disabled={advancing || view.stage === "ended"}
+          onClick={() => void next()}
+        >
+          {view.stage === "lobby"
+            ? "Start making music →"
+            : nextAction(view.stage)}
+        </button>
+        {issue && <p role="alert">{issue}</p>}
+        <details className="practice-options">
+          <summary>Practice options</summary>
+          <label>
+            Revisit an activity
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value)
+                  void send("practice.goto", { stage: e.target.value });
+              }}
+            >
+              <option value="">Choose an unlocked activity</option>
+              {(
+                (view as RoomView & { practiceVisited?: string[] })
+                  .practiceVisited || []
+              )
+                .filter((stage) =>
+                  [
+                    "origin",
+                    "production",
+                    "remix",
+                    "release",
+                    "listening",
+                    "ownership",
+                    "history",
+                    "redesign",
+                  ].includes(stage),
+                )
+                .map((stage) => (
+                  <option key={stage} value={stage}>
+                    {STAGE_NAMES[stage]}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <button
+            onClick={() => {
+              if (confirm("Start over and discard this practice session?"))
+                void send("practice.reset");
+            }}
+          >
+            Start over practice
+          </button>
+        </details>
+      </aside>
+    );
+  const summary = tasks(view);
+  const recoveryFields = (
+    <>
+      <label>
+        Participant needing help
+        <select value={recovery} onChange={(e) => setRecovery(e.target.value)}>
+          <option value="">Choose participant</option>
+          {view.players.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.alias}
+              {p.connected ? "" : " · Disconnected"}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Reason for recovery or replacement
+        <input
+          maxLength={120}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </label>
+    </>
+  );
+  const attention = (
+    <section className="attention-list">
+      {!!view.helpRequests?.length && (
+        <div className="panel">
+          <h3>Players asking for help</h3>
+          {view.helpRequests.map((r) => (
+            <div className="attention-row" key={r.playerId}>
+              <span>
+                {view.players.find((p) => p.id === r.playerId)?.alias ||
+                  "Participant"}
+              </span>
+              <button
+                onClick={() =>
+                  void send("help.resolve", { playerId: r.playerId })
+                }
+              >
+                Helped ✓
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {summary.map(({ studio, missing, disconnected }) => (
+        <article key={studio.id} className="panel">
+          <h3>{studio.name}</h3>
+          <p>
+            {missing.length ? missing.join(" · ") : "Required work received ✓"}
+          </p>
+          <p>
+            {
+              studio.members.filter(
+                (id) => view.players.find((p) => p.id === id)?.ready,
+              ).length
+            }
+            /{studio.members.length} say ready ·{" "}
+            {studio.members.length - disconnected.length}/
+            {studio.members.length} connected
+          </p>
+          <details>
+            <summary>Members and accepted work</summary>
+            {studio.members.map((id) => {
+              const p = view.players.find((p) => p.id === id);
+              return (
+                <p key={id}>
+                  {p?.alias} · {p?.roles.map((r) => ROLE_NAMES[r]).join(" + ")}{" "}
+                  · {p?.ready ? "Ready" : "Working"}
+                  {!p?.connected ? " · Disconnected" : ""}
+                </p>
+              );
+            })}
+            {(["melody", "drums", "bass", "harmony"] as TrackKind[]).map(
+              (kind) => (
+                <p key={kind}>
+                  {ROLE_NAMES[kind]}:{" "}
+                  {studio.history?.some((h) => h.role === kind)
+                    ? "Contribution recorded"
+                    : Object.values(studio.drafts || {}).some((d) => d[kind])
+                      ? "Private draft saved"
+                      : "Not shared"}
+                </p>
+              ),
+            )}
+            <p>
+              Remix: version {(studio.selectedRemix ?? 0) + 1} · Release:{" "}
+              {studio.release ? "Published" : "Not published"}
+            </p>
+            {studio.redesign && (
+              <p>
+                Proposal:{" "}
+                {studio.redesign.submitted ? "Submitted" : "In discussion"} ·{" "}
+                {studio.redesign.approvals.length}/
+                {Math.floor(studio.members.length / 2) + 1} approvals
+              </p>
+            )}
+          </details>
+          {disconnected.map((id) => (
+            <div key={id}>
+              <button onClick={() => setRecovery(id)}>
+                Select {view.players.find((p) => p.id === id)?.alias} for
+                recovery
+              </button>
+              <TaskLink to="recovery">Reconnect or replace →</TaskLink>
+            </div>
+          ))}
+          {view.stage === "redesign" && !studio.redesign?.submitted && (
+            <>
+              <button onClick={() => setSelected(studio.id)}>
+                Select this proposal for help
+              </button>
+              <TaskLink to="exceptions">Resolve missing proposal →</TaskLink>
+            </>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+  return (
+    <aside className="host-controls">
+      <TaskFlow
+        label="Host controls"
+        homeLabel="Run workshop"
+        onChange={onScreenChange}
+        screens={[
+          {
+            id: "run",
+            title: STAGE_NAMES[view.stage],
+            content: (
+              <>
+                <p>
+                  {view.players.filter((p) => p.ready).length} ready ·{" "}
+                  {view.players.filter((p) => p.acknowledged).length} understood
+                  · {view.players.filter((p) => p.connected).length} connected
+                </p>
+                <div className="button-row">
+                  {(view.clock.deadline !== null || view.clock.paused) && (
+                    <>
+                      <button onClick={() => void send("phase.pause")}>
+                        {view.clock.paused
+                          ? "Resume activity"
+                          : "Pause activity"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          void send("phase.extend", { seconds: 30 })
+                        }
+                      >
+                        +30s
+                      </button>
+                    </>
+                  )}
+                  <button
+                    className="primary"
+                    data-testid="advance-phase"
+                    disabled={advancing || view.stage === "ended"}
+                    onClick={() => void next()}
+                  >
+                    {nextAction(view.stage)}
+                  </button>
+                </div>
+                {(summary.some(
+                  (s) => s.missing.length || s.disconnected.length,
+                ) ||
+                  !!view.helpRequests?.length) && (
+                  <TaskLink to="attention">
+                    Check studios needing attention →
+                  </TaskLink>
+                )}
+                {issue && (
+                  <section className="notice phase-issue" role="alert">
+                    <h3>Review before moving on</h3>
+                    <p>{issue}</p>
+                    <ul>
+                      {summary
+                        .filter((s) => s.missing.length)
+                        .map((s) => (
+                          <li key={s.studio.id}>
+                            {s.studio.name}: {s.missing.join(", ")}
+                          </li>
+                        ))}
+                    </ul>
+                    <div className="button-row">
+                      <button onClick={() => setIssue("")}>Keep working</button>
+                      <TaskLink to="exceptions">Resolve missing work</TaskLink>
+                    </div>
+                    {/confirm|ballots are missing/i.test(issue) && (
+                      <>
+                        <label>
+                          Why are you continuing?
+                          <input
+                            maxLength={240}
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            placeholder="Explain the agreed fallback or missing ballots"
+                          />
+                        </label>
+                        <button
+                          disabled={!reason.trim() || advancing}
+                          onClick={() => void next(true)}
+                        >
+                          Continue with this recorded reason
+                        </button>
+                      </>
+                    )}
+                  </section>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "attention",
+            title: "Studios needing attention",
+            description: "Shared work, readiness, connection and help requests",
+            content: attention,
+          },
+          {
+            id: "timer",
+            title: "Adjust activity time",
+            description: "Pause, resume or extend the current activity",
+            content: (
+              <div className="panel">
+                <button onClick={() => void send("phase.pause")}>
+                  {view.clock.paused ? "Resume activity" : "Pause activity"}
+                </button>
+                <div className="button-row">
+                  <button
+                    onClick={() => void send("phase.extend", { seconds: 15 })}
+                  >
+                    +15s
+                  </button>
+                  <button
+                    onClick={() => void send("phase.extend", { seconds: 30 })}
+                  >
+                    +30s
+                  </button>
+                </div>
+                <label>
+                  Custom extension (seconds)
+                  <input
+                    type="number"
+                    min="1"
+                    max="3600"
+                    value={extra}
+                    onChange={(e) => setExtra(Number(e.target.value))}
+                  />
+                </label>
+                <button
+                  className="primary"
+                  onClick={() => void send("phase.extend", { seconds: extra })}
+                >
+                  Extend timer
+                </button>
+              </div>
+            ),
+          },
+          {
+            id: "audio",
+            title: "Choose classroom speakers",
+            description: "One host or projector plays for the room",
+            content: (
+              <div className="panel">
+                <p>Enable audio on the chosen device before playback.</p>
+                <label>
+                  Playback device
+                  <select
+                    value={output}
+                    onChange={(e) => setOutput(e.target.value)}
+                  >
+                    <option value="">Choose connected device</option>
+                    <option value={outputId}>This host window</option>
+                    {view.audioDevices
+                      ?.filter((d) => d.id !== outputId)
+                      .map((d, i) => (
+                        <option key={d.id} value={d.id}>
+                          {d.label}
+                          {view.audioDevices!.filter((v) => v.label === d.label)
+                            .length > 1
+                            ? ` ${i + 1}`
+                            : ""}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button
+                  className="primary"
+                  disabled={!output}
+                  onClick={() =>
+                    void send("audio.output", { outputId: output })
+                  }
+                >
+                  Use this playback device
+                </button>
+                <button
+                  onClick={() =>
+                    void send("playback.control", { action: "stop" })
+                  }
+                >
+                  Stop classroom audio
+                </button>
+                <p>
+                  Current:{" "}
+                  {view.playback.outputId === outputId
+                    ? "This host window"
+                    : view.audioDevices?.find(
+                        (d) => d.id === view.playback.outputId,
+                      )?.label || "No connected device selected"}
+                </p>
+              </div>
+            ),
+          },
+          {
+            id: "recovery",
+            title: "Reconnect a participant",
+            description: "Restore their place or reassign a disconnected role",
+            content: (
+              <div className="panel">
+                {recoveryFields}
+                {session?.kind === "host" && (
+                  <button
+                    className="primary"
+                    disabled={!recovery || !reason.trim()}
+                    onClick={async () => {
+                      try {
+                        const returned = await request<Session>(
+                          "/api/recover",
+                          { playerId: recovery, reason },
+                          session.token,
+                        );
+                        setRecoveryToken(returned.token);
+                      } catch (e) {
+                        setNotice((e as Error).message);
+                      }
+                    }}
+                  >
+                    Create private recovery credential
+                  </button>
+                )}
+                {recoveryToken && (
+                  <div className="notice">
+                    <p>
+                      Give this privately to that participant. Their old
+                      sessions have been revoked.
+                    </p>
+                    <label>
+                      Replacement recovery credential
+                      <input readOnly value={recoveryToken} />
+                    </label>
+                    <button
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(recoveryToken)
+                          .catch(() =>
+                            setNotice("Select and copy the credential above."),
+                          )
+                      }
+                    >
+                      Copy private credential
+                    </button>
+                  </div>
+                )}
+                <TaskLink to="replacement">
+                  Assign a replacement role holder
+                </TaskLink>
+                <p role="status">{notice}</p>
+              </div>
+            ),
+          },
+          {
+            id: "replacement",
+            title: "Replace a disconnected role holder",
+            menu: false,
+            content: (
+              <div className="panel">
+                {recoveryFields}
+                <label>
+                  Replacement participant
+                  <select
+                    value={replacement}
+                    onChange={(e) => setReplacement(e.target.value)}
+                  >
+                    <option value="">Choose replacement</option>
+                    {view.players.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.alias}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="primary"
+                  disabled={!reason.trim() || !recovery || !replacement}
+                  onClick={() =>
+                    void send("role.reassign", {
+                      playerId: replacement,
+                      replaceId: recovery,
+                      reason,
+                    })
+                  }
+                >
+                  Reassign roles with audit
+                </button>
+              </div>
+            ),
+          },
+          {
+            id: "exceptions",
+            title: "Resolve missing work",
+            description: "Explicitly include or exclude a release or proposal",
+            content: (
+              <div className="panel">
+                <label>
+                  Studio
+                  <select
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    <option value="">Choose studio</option>
+                    {view.studios.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Audit reason
+                  <input
+                    maxLength={240}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
+                {view.stage === "redesign" ? (
+                  <div className="button-row">
+                    <button
+                      disabled={!selected || !reason.trim()}
+                      onClick={() =>
+                        void send("redesign.override", {
+                          studioId: selected,
+                          reason,
+                        })
+                      }
+                    >
+                      Confirm unresolved proposal
+                    </button>
+                    <button
+                      disabled={!selected || !reason.trim()}
+                      onClick={() =>
+                        void send("redesign.exclude", {
+                          studioId: selected,
+                          reason,
+                        })
+                      }
+                    >
+                      Exclude missing proposal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    disabled={!selected || !reason.trim()}
+                    onClick={() =>
+                      void send("release.exclude", {
+                        studioId: selected,
+                        reason,
+                      })
+                    }
+                  >
+                    Exclude unusable release
+                  </button>
+                )}
+                <p className="caption">
+                  Exclusions and overrides are recorded. Timer expiry never
+                  submits work.
+                </p>
+              </div>
+            ),
+          },
+          {
+            id: "exports",
+            title: "Save a local workshop copy",
+            description: "Private JSON export and music downloads",
+            content: (
+              <div className="panel">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  I have consent for this local export and will keep it private.
+                </label>
+                <button
+                  className="primary"
+                  disabled={!consent || !session}
+                  onClick={async () => {
+                    try {
+                      if (session) await downloadExport(session);
+                    } catch (e) {
+                      setNotice((e as Error).message);
+                    }
+                  }}
+                >
+                  Download local session JSON
+                </button>
+                <p>
+                  WAV downloads are available in the listening party’s export
+                  screen.
+                </p>
+                <p role="status">{notice}</p>
+              </div>
+            ),
+          },
+          {
+            id: "admin",
+            title: "Manage this session",
+            description:
+              "Judging, unranked mode, access, audit, ending and deletion",
+            content: (
+              <div className="panel">
+                {[
+                  "lobby",
+                  "orientation",
+                  "listening",
+                  "voting_briefing",
+                  "voting",
+                ].includes(view.stage) && (
+                  <button onClick={() => void send("mode.unranked")}>
+                    Set unranked mode
+                  </button>
+                )}
+                {["listening", "voting_briefing", "voting"].includes(
+                  view.stage,
+                ) && (
+                  <button onClick={() => void send("mode.judged")}>
+                    Use host/co-host judging
+                  </button>
+                )}
+                {view.me.kind === "host" && (
+                  <button
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Revoke all co-host and projector invitations and access?",
+                        )
+                      )
+                        void send("invite.revoke");
+                    }}
+                  >
+                    Revoke co-host & projector access
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    if (confirm("End this workshop for everyone?"))
+                      void send("room.end", { confirm: true });
+                  }}
+                >
+                  End workshop
+                </button>
+                {view.me.kind === "host" && (
+                  <button
+                    className="danger"
+                    onClick={async () => {
+                      if (
+                        confirm(
+                          "Permanently delete this local room and its data?",
+                        )
+                      ) {
+                        const ack = await send("room.delete", {
+                          confirm: true,
+                        });
+                        if (ack.ok) onExit();
+                      }
+                    }}
+                  >
+                    Delete local session
+                  </button>
+                )}
+                <details>
+                  <summary>Private audit & diagnostics</summary>
+                  <p>
+                    {backend()} · room revision {view.revision}
+                  </p>
+                  <ol>
+                    {view.audit?.slice(-30).map((a, i) => (
+                      <li key={i}>
+                        {a.action}
+                        {a.reason ? ` · ${a.reason}` : ""}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </aside>
+  );
+}

@@ -21,6 +21,18 @@ New regressions were observed failing against the previous screens before implem
 
 At the same 360px viewport, the synthetic solo editor capture fell from 6,048px tall to roughly 1,800px; exact height varies with visible notices and viewport. The editor is the first workspace; mixing, planning, detailed sound settings and feedback remain accessible on demand. Original visual identity, backend permission/scoring rules and audio synthesis remain unchanged. The measurements below are the prior December 10 local load rehearsal; CI repeats both load scenarios on each verified push.
 
+## December 12 guided journey verification
+
+Rehearsed on the development Mac with Node 24.24.0 and the pinned lockfile. The existing staged-learning mechanics are preserved; advanced actions are separate screens rather than removed.
+
+- Lint and TypeScript: passed.
+- Unit, integration and browser-audio tests: **60 passed across 9 suites**. The earlier client-only finish mock was replaced by actual server-command assertions for failed stale saves, combined-role readiness, consumed drafts and stale phase readiness.
+- Playwright: **7 passed** (40.9 seconds). Includes accessible landing at desktop/360px/landscape, invited alias-only join, rejoin, own-studio and read-only projector, private editor recovery after reload, keyboard editing and focus, hash navigation, complete solo create-to-ending/revisit/reset, focused host setup, and a complete live mixed 4/5/6 classroom with 15 participants, host and separate projector. The latter uses the real source/remix/release editors, combined roles, planning, audio handoff and RIFF/WAVE export, ranked ballots, separate reveals, suggestions, exact allocations, majority approval and person-level money conservation.
+- Both normal and repository-base Pages production builds passed. Pages build output was isolated from the normal local server build.
+- Both real 60-client simulations completed through ended with no disconnects. 10 studios of 6: 313 commands, 7.73 s, median/p95/max ack 135.27/957.10/1006.93 ms. 15 studios of 4: 368 commands, 6.28 s, median/p95/max ack 176.78/902.25/964.66 ms. These were concurrent development-machine load measurements, not isolated venue performance guarantees.
+- Inspected synthetic mobile/desktop sequencer, landing and projector screenshots; tightened the mobile header, differentiated activity and editing menus, and made desktop completion controls non-sticky so all notes remain visible. Updated screenshots are under docs/qa-screenshots.
+- Still required before the classroom: physical phones, actual venue Wi-Fi, Safari/iOS and speaker/projector rehearsal. GitHub Pages deployment is a separate remote verification, not implied by local builds.
+
 ## Measured 60-client rehearsal
 
 `npm run test:load` uses independent real Socket.IO credentials/connections and a temporary SQLite DB. Both scenarios complete every phase, ballots, proposals and payout-conservation checks through ended. Latest local measurements:

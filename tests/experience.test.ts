@@ -3,6 +3,9 @@ import {
   nextAction,
   practiceSteps,
   playerObjective,
+  chooseRank,
+  rebalance,
+  beatPage,
 } from "../src/client/experience";
 
 describe("clear next steps", () => {
@@ -16,7 +19,7 @@ describe("clear next steps", () => {
     expect(practiceSteps("lobby")).toBe(3);
     expect(practiceSteps("origin")).toBe(2);
     expect(practiceSteps("production")).toBe(2);
-    expect(practiceSteps("listening")).toBe(2);
+    expect(practiceSteps("listening")).toBe(4);
     for (const stage of [
       "release",
       "charts",
@@ -29,6 +32,55 @@ describe("clear next steps", () => {
   });
 });
 
+it("swaps ranked choices and never duplicates a candidate", () => {
+  expect(chooseRank({ first: "a", second: "b" }, "b", "first")).toEqual({
+    first: "b",
+    second: "a",
+  });
+  expect(chooseRank({ first: "a", second: "b" }, "c", "second")).toEqual({
+    first: "a",
+    second: "c",
+  });
+});
+
+it("keeps balanced allocations exact without assigning the remainder to a publisher", () => {
+  const result = rebalance({ a: 3334, b: 3333, c: 3333 }, "a", 5000);
+  expect(result).toEqual({ a: 5000, b: 2500, c: 2500 });
+  expect(
+    Object.values(rebalance({ a: 10000, b: 0, c: 0 }, "a", 0)).reduce(
+      (a, b) => a + b,
+      0,
+    ),
+  ).toBe(10000);
+  expect(rebalance({ a: 0, b: 10000 }, "a", 11000)).toEqual({ a: 10000, b: 0 });
+  expect(
+    Object.values(rebalance({ a: 10000, b: 0, c: 0, d: 0 }, "a", 9998)).reduce(
+      (a, b) => a + b,
+      0,
+    ),
+  ).toBe(10000);
+});
+
+it("pages every note exactly once on a phone without shrinking tap targets", () => {
+  for (const kind of ["melody", "drums", "bass", "harmony"] as const) {
+    const first = beatPage(kind, 0, true);
+    const pages = Array.from({ length: first.pages }, (_, page) =>
+      beatPage(kind, page, true),
+    );
+    expect(
+      pages.flatMap((p) =>
+        Array.from({ length: p.count }, (_, i) => p.start + i),
+      ),
+    ).toEqual(
+      Array.from(
+        { length: kind === "drums" ? 32 : kind === "harmony" ? 4 : 16 },
+        (_, i) => i,
+      ),
+    );
+    expect(first.count).toBeLessThanOrEqual(4);
+  }
+});
+
 it("gives each role an actionable instruction for the current activity", () => {
   expect(playerObjective("origin", ["publishing"])).toContain(
     "Plan your release",
@@ -38,4 +90,8 @@ it("gives each role an actionable instruction for the current activity", () => {
     "apply it",
   );
   expect(playerObjective("charts", ["melody"])).toBeNull();
+});
+
+it("omits inapplicable solo ballots while keeping charts before the ownership reveal", () => {
+  expect(practiceSteps("listening")).toBe(4);
 });

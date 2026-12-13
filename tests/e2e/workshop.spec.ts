@@ -203,13 +203,16 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await advance("origin");
     const editor = async (participant: Participant, kind: TrackKind) => {
       const page = participant.page!;
-      const roleTab = page.getByRole("button", {
-        name: ROLE_NAMES[kind],
-        exact: true,
+      const returnButton = page.getByRole("button", {
+        name: "Return to my task",
       });
-      if (await roleTab.count()) await roleTab.click();
+      if (await returnButton.isVisible()) await returnButton.click();
+      const roleTab = page
+        .getByRole("navigation", { name: "Your instruments" })
+        .getByRole("button", { name: new RegExp("^" + ROLE_NAMES[kind]) });
+      if (await roleTab.isVisible()) await roleTab.click();
       const region = page.getByRole("region", {
-        name: `${ROLE_NAMES[kind]} editor`,
+        name: ROLE_NAMES[kind] + " editor",
       });
       await expect(region).toBeVisible();
       return region;
@@ -219,34 +222,46 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ["melody", "drums", "bass", "harmony"].includes(role),
       )) {
         const region = await editor(participant, kind);
-        await region
-          .getByRole("button", { name: "Simple starter", exact: true })
-          .click();
+        await region.getByRole("button", { name: "Simple starter" }).click();
         if (kind === "melody") {
+          await region.getByRole("button", { name: "Change sound" }).click();
           await region
             .getByRole("combobox", { name: "Sound", exact: true })
             .selectOption("bell");
           await region
-            .getByRole("button", { name: "Share first melody", exact: true })
+            .getByRole("button", { name: "Back to my part →" })
             .click();
-          await expect(region.getByRole("status")).toContainText(
-            "Shared with your studio",
-          );
-        } else {
-          await expect(
-            region.getByRole("button", {
-              name: "Share in Production",
-              exact: true,
-            }),
-          ).toHaveCount(0);
           await region
-            .getByRole("button", { name: "Save private draft", exact: true })
+            .getByRole("button", { name: "Finish my part ✓" })
             .click();
-          await expect(region.getByRole("status")).toContainText(
-            "Private draft saved",
-          );
+          await expect(
+            participant.page!.getByRole("heading", {
+              name: "Shared with your studio.",
+            }),
+          ).toBeVisible();
+        } else {
+          await region.getByRole("button", { name: "Finish my draft" }).click();
+          await expect
+            .poll(
+              () =>
+                participant.observer.view().ownDrafts?.[kind]?.revision || 0,
+            )
+            .toBeGreaterThan(0);
         }
       }
+    // Combined-role creator can still access the optional early arrangement task.
+    const combined = holder(0, "remix").page!;
+    await combined
+      .getByRole("button", { name: "Plan my remix", exact: true })
+      .click();
+    await combined.getByRole("button", { name: "Build then drop" }).click();
+    await combined
+      .getByRole("button", { name: "Save arrangement idea" })
+      .click();
+    await expect(
+      combined.getByText("Arrangement idea shared with your studio"),
+    ).toBeVisible();
+    await combined.getByRole("button", { name: "← Your task" }).click();
     const melody = holder(2, "melody").page!,
       melodyEditor = await editor(holder(2, "melody"), "melody");
     await melodyEditor
@@ -256,7 +271,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       .getByRole("button", { name: "Undo", exact: true })
       .click();
     await melodyEditor
-      .getByRole("button", { name: "Preview my edits", exact: false })
+      .getByRole("button", { name: "▶ Listen", exact: true })
       .click();
     await melody
       .getByRole("button", { name: "■ Stop local audio", exact: true })
@@ -287,12 +302,34 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       )) {
         const region = await editor(participant, kind);
         await region
-          .getByRole("button", { name: "Apply to studio", exact: true })
+          .getByRole("button", { name: /Finish my part|Share this part/ })
           .click();
-        await expect(region.getByRole("status")).toContainText(
-          "Shared with your studio",
-        );
+        await expect
+          .poll(
+            () =>
+              participant.observer
+                .view()
+                .studios.find((s) => s.id === studios[participant.studioIndex])
+                ?.tracks?.[kind].revision || 0,
+          )
+          .toBeGreaterThan(0);
       }
+    for (const participant of participants.filter(
+      (p) => p.roles.includes("bass") && p.roles.includes("harmony"),
+    )) {
+      await expect
+        .poll(
+          () =>
+            participant.observer
+              .view()
+              .players.find(
+                (p) => p.id === participant.observer.session.playerId,
+              )?.ready,
+        )
+        .toBe(true);
+      expect(participant.observer.view().ownDrafts?.bass).toBeUndefined();
+      expect(participant.observer.view().ownDrafts?.harmony).toBeUndefined();
+    }
     await advance("remix_briefing");
     await advance("remix");
     await expect(
@@ -301,31 +338,36 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     for (let i = 0; i < 3; i++) {
       const page = holder(i, "remix").page!;
       await page
-        .getByRole("button", { name: "Candidate B", exact: true })
+        .getByRole("button", { name: "More shape the remix options" })
         .click();
+      await page.getByRole("button", { name: /Try another version/ }).click();
       await page
-        .getByRole("button", { name: "Build & drop", exact: true })
+        .locator(".version-choices .panel:visible")
+        .filter({ has: page.getByRole("heading", { name: /^Version 2/ }) })
+        .getByRole("button", { name: "Choose version" })
         .click();
+      await page.getByRole("button", { name: "Edit version 2 →" }).click();
+      await page.getByRole("button", { name: "Build then drop" }).click();
       await page
-        .getByRole("combobox", { name: "Effect", exact: true })
-        .selectOption("echo");
-      await page
-        .getByRole("button", { name: "Use this remix", exact: true })
+        .getByRole("button", { name: "More shape the remix options" })
         .click();
+      await page.getByRole("button", { name: /Fine-tune the mix/ }).click();
+      await page.getByLabel("Effect").selectOption("echo");
+      await page.getByRole("button", { name: "Back to my remix →" }).click();
+      await page.getByRole("button", { name: "Use this remix ✓" }).click();
       await expect(
-        page.getByText("Final candidate selected", { exact: true }),
+        page.getByRole("heading", { name: "Remix selected for release." }),
       ).toBeVisible();
+      await expect.poll(() => host.view().studios[i].selectedRemix).toBe(1);
     }
-    await melody
-      .getByRole("button", { name: "Candidate B", exact: true })
-      .click();
-    await melody
-      .getByRole("button", { name: "Prefer this version", exact: true })
-      .click();
+    const chooseVersion = melody
+      .locator(".version-choices .panel:visible")
+      .filter({ has: melody.getByRole("heading", { name: /^Version 2/ }) })
+      .getByRole("button", { name: "Choose version" });
+    if (await chooseVersion.isVisible()) await chooseVersion.click();
+    await melody.getByRole("button", { name: "Prefer version 2" }).click();
     await expect(
-      melody.getByText("Preference saved. Remixer chooses the final version.", {
-        exact: true,
-      }),
+      melody.getByRole("heading", { name: "Preference sent." }),
     ).toBeVisible();
     await advance("release_briefing");
     await advance("release");
@@ -336,29 +378,60 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     ];
     for (let i = 0; i < 3; i++) {
       const page = holder(i, "publishing").page!;
-      await page.getByLabel("Release title", { exact: true }).fill(titles[i]);
+      await page.getByLabel("Release title").fill(titles[i]);
       await page
-        .getByLabel("Mood / direction", { exact: true })
-        .fill("Joyful collaboration");
+        .getByRole("button", {
+          name: "Geometric cover " + (i + 2),
+          exact: true,
+        })
+        .click();
       await page
-        .getByRole("combobox", { name: "Public release credit", exact: true })
+        .getByRole("button", { name: "Next: choose credits →" })
+        .click();
+      await page
+        .getByLabel("Public release credit")
         .selectOption("contributors");
       await page
-        .getByRole("button", { name: `Geometric cover ${i + 2}`, exact: true })
+        .getByRole("button", { name: "Review release →", exact: true })
         .click();
       await page
-        .getByRole("button", { name: "Publish & lock release", exact: true })
+        .getByRole("button", { name: "More release planning options" })
+        .click();
+      await page.getByRole("button", { name: /Extra release details/ }).click();
+      await page.getByLabel("Mood / direction").fill("Joyful collaboration");
+      await page
+        .getByRole("button", { name: "Review release →", exact: true })
         .click();
       await expect(
-        page.getByText("Release published and locked.", { exact: true }),
+        page.getByRole("button", { name: "▶ Listen to this track" }),
       ).toBeVisible();
+      await page
+        .getByRole("button", { name: "Publish & lock release" })
+        .click();
       await expect(
-        page.getByLabel("Release title", { exact: true }),
-      ).toBeDisabled();
+        page.getByRole("heading", { name: "Published and locked" }),
+      ).toBeVisible();
+      await expect(page.getByLabel("Release title")).not.toBeVisible();
+      await expect
+        .poll(() => host.view().studios[i].release?.title)
+        .toBe(titles[i]);
     }
+    // Use a real authorized projector, not an invented device ID.
+    const invitation = await host.command("invite.create", {
+      kind: "projector",
+    });
+    const redeemed = await request.post("/api/invites/redeem", {
+      data: { invite: (invitation.data as { invite: string }).invite },
+    });
+    expect(redeemed.ok()).toBe(true);
+    const projector = await open((await redeemed.json()) as Session);
+    await expect
+      .poll(() => host.view().audioDevices?.some((d) => d.kind === "projector"))
+      .toBe(true);
+    await expect(projector.getByTestId("advance-phase")).toHaveCount(0);
     await advance("listening");
     await expect(
-      hostPage.getByRole("heading", { name: /Give every studio/ }),
+      hostPage.getByRole("heading", { name: "Hear every studio." }),
     ).toBeVisible();
     await hostPage.evaluate(() => {
       const state = window as unknown as Window & {
@@ -389,7 +462,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       .getByRole("button", { name: "▶ Play in classroom", exact: true })
       .click();
     await expect(
-      hostPage.getByText("Classroom transport: playing", { exact: true }),
+      hostPage.getByText("Playing in classroom", { exact: true }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -401,13 +474,16 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       )
       .toBeGreaterThan(0);
     await hostPage
-      .getByText("Session tools, output & recovery", { exact: true })
+      .getByRole("button", { name: "More host controls options" })
       .click();
     await hostPage
-      .getByLabel("Projector audio-output ID", { exact: true })
-      .fill("another-classroom-output");
+      .getByRole("button", { name: /Choose classroom speakers/ })
+      .click();
     await hostPage
-      .getByRole("button", { name: "Designate projector audio", exact: true })
+      .getByLabel("Playback device")
+      .selectOption({ label: "Projector" });
+    await hostPage
+      .getByRole("button", { name: "Use this playback device" })
       .click();
     await expect
       .poll(
@@ -420,10 +496,17 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         { timeout: 1000 },
       )
       .toBeGreaterThan(0);
-    await hostPage.getByRole("button", { name: "Stop", exact: true }).click();
+    await hostPage
+      .getByRole("button", { name: "Stop classroom audio" })
+      .click();
+    await hostPage.getByRole("button", { name: "← Run workshop" }).click();
+    await hostPage
+      .getByRole("button", { name: "More listening party options" })
+      .click();
+    await hostPage.getByRole("button", { name: /Download this track/ }).click();
     const download = hostPage.waitForEvent("download");
     await hostPage
-      .getByRole("button", { name: "Render / download WAV", exact: true })
+      .getByRole("button", { name: "Download WAV", exact: true })
       .click();
     const downloaded = await download,
       file = await downloaded.path();
@@ -432,7 +515,12 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     expect(wav.subarray(0, 4).toString()).toBe("RIFF");
     expect(wav.subarray(8, 12).toString()).toBe("WAVE");
     expect(wav.length).toBeGreaterThan(100000);
-    await expect(hostPage.getByText(/WAV ready/)).toBeVisible();
+    await expect(
+      hostPage
+        .getByRole("region", { name: "Listening party" })
+        .getByRole("status")
+        .filter({ hasText: /WAV ready/ }),
+    ).toBeVisible();
     await advance("voting_briefing");
     await advance("voting");
     for (const participant of participants) {
@@ -445,19 +533,16 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           has: page.getByRole("heading", { name: others[1], exact: true }),
         });
       await first
-        .getByRole("button", { name: "1st choice", exact: true })
+        .getByRole("button", { name: "Choose as favorite", exact: true })
         .click();
       await second
-        .getByRole("button", { name: "2nd choice", exact: true })
+        .getByRole("button", { name: "Choose as runner-up", exact: true })
         .click();
       await page
         .getByRole("button", { name: "Submit ballot", exact: true })
         .click();
       await expect(
-        page.getByText(
-          "Ballot saved. You can change it until the host closes voting.",
-          { exact: true },
-        ),
+        page.getByRole("heading", { name: "Your ballot is saved ✓" }),
       ).toBeVisible();
     }
     await expect.poll(() => host.view().ballotCount).toBe(15);
@@ -472,21 +557,21 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     ).toHaveCount(0);
     await advance("ownership");
     await expect(
-      melody.getByRole("heading", { name: "Publisher · 100%", exact: true }),
+      melody.getByText(/Publisher · 100% fictional ownership/),
     ).toBeVisible();
     await expect(
-      melody.getByText("$0.00 fictional earnings", { exact: true }),
+      melody.locator(".personal-facts").getByText("$0.00", { exact: true }),
     ).toBeVisible();
     await advance("history");
     await expect(
       melody.getByRole("heading", {
-        name: "Follow the contribution.",
+        name: "Hear how your track grew",
         exact: true,
       }),
     ).toBeVisible();
     await expect(
       melody.getByRole("button", {
-        name: "▶ First submitted melody",
+        name: "▶ First melody",
         exact: true,
       }),
     ).toBeEnabled();
@@ -506,41 +591,54 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       const reviewer = members.find((person) => person !== facilitator)!;
       await expect(
         reviewer.page!.getByRole("heading", {
-          name: "Design your suggestion",
-          exact: true,
+          name: "Review your studio’s plan",
         }),
-      ).not.toBeVisible();
-      await expect(page.locator("#revenue-melody")).not.toBeVisible();
+      ).toBeVisible();
       if (i === 0) {
-        await reviewer
-          .page!.getByText("Suggest a different plan", { exact: true })
+        const other = reviewer.page!;
+        await other
+          .getByRole("button", { name: "More build a fairer industry options" })
           .click();
-        await reviewer
-          .page!.getByRole("button", { name: "Equal people", exact: true })
+        await other
+          .getByRole("button", { name: /Suggest a different money split/ })
           .click();
-        await reviewer
-          .page!.getByRole("button", {
-            name: "Send my suggestion",
-            exact: true,
-          })
+        await other
+          .getByRole("button", { name: "Equal people", exact: true })
+          .click();
+        await other
+          .getByRole("button", { name: "Use this allocation" })
+          .click();
+        await other
+          .getByRole("button", { name: "Next: choose control →" })
+          .click();
+        await other
+          .getByRole("button", { name: "Next: choose credit →" })
+          .click();
+        await other
+          .getByRole("button", { name: "Review my suggestion →" })
+          .click();
+        await other.getByRole("button", { name: "Send my suggestion" }).click();
+        await expect(
+          other
+            .getByRole("region", { name: "Build a fairer industry" })
+            .getByRole("status")
+            .filter({ hasText: "Suggestion sent to your facilitator ✓" }),
+        ).toBeVisible();
+        await other
+          .getByRole("button", { name: "Back to shared proposal" })
+          .click();
+        await page
+          .getByRole("button", { name: "Set my own percentages" })
           .click();
         await expect(
-          reviewer.page!.getByText("Suggestion sent to your facilitator.", {
-            exact: true,
-          }),
+          page.getByLabel("Revenue percentage for melody"),
         ).toBeVisible();
-        await reviewer
-          .page!.getByText("Suggest a different plan", { exact: true })
-          .click();
-        await page
-          .getByText("Adjust revenue percentages", { exact: true })
-          .click();
-        await expect(page.locator("#revenue-melody")).toBeVisible();
-        await page
-          .getByText("Adjust revenue percentages", { exact: true })
-          .click();
+        await page.getByLabel("Revenue percentage for melody").fill("30");
+        await expect(
+          page.getByText(/Allocated 100%/).filter({ visible: true }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Review allocation →" }).click();
       }
-
       await page
         .getByRole("button", {
           name:
@@ -548,78 +646,69 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
               ? "Equal people"
               : i === 1
                 ? "Creator weighted"
-                : "Equal responsibility",
+                : "Equal responsibilities",
           exact: true,
         })
         .click();
+      await page.getByRole("button", { name: "Use this allocation" }).click();
       await page
-        .getByRole("button", { name: "B · Control", exact: true })
+        .getByRole("button", { name: "Next: choose control →" })
         .click();
       await page
         .getByRole("button", {
-          name: i === 2 ? "Open / community" : "Collective contributors",
+          name: i === 2 ? "Community / open" : "All contributors",
           exact: true,
         })
         .click();
+      await page.getByRole("button", { name: "Use this allocation" }).click();
       await page
-        .getByRole("combobox", { name: "Access policy", exact: true })
+        .getByLabel("Reuse policy")
         .selectOption(i === 2 ? "open" : "attribution");
+      await page.getByRole("button", { name: "Next: choose credit →" }).click();
+      await page.getByRole("button", { name: "Credit everyone" }).click();
+      await expect(page.getByLabel("Our studio / community")).toBeChecked();
       await page
-        .getByRole("button", { name: "C · Recognition", exact: true })
+        .getByRole("button", { name: "More build a fairer industry options" })
         .click();
-      if (i === 2) {
-        await page
-          .getByRole("button", { name: "Credit everyone", exact: true })
-          .click();
-        await expect(
-          page.getByLabel("Studio / community acknowledgment", { exact: true }),
-        ).toBeChecked();
-      }
+      await page.getByRole("button", { name: /Explain your idea/ }).click();
       await page
-        .getByLabel("Studio / community acknowledgment", { exact: true })
-        .check();
-      await page
-        .getByLabel("What makes this fair? What should be shared?", {
-          exact: true,
-        })
+        .getByLabel("What makes this fair? What should be shared?")
         .fill("Each contributor deserves recognition and a voice.");
+      await page.getByRole("button", { name: "Review my plan →" }).click();
       await page
-        .getByRole("button", { name: "Save shared proposal", exact: true })
+        .getByRole("button", { name: "Share & approve my plan" })
         .click();
       await expect(
-        page.getByText("Shared proposal updated; prior approvals cleared.", {
-          exact: true,
-        }),
+        page.getByRole("button", { name: "You approved this version ✓" }),
       ).toBeVisible();
       const required = Math.floor(members.length / 2) + 1;
-      for (const member of members.slice(0, required)) {
-        // Approval must refer to the revision actually received and displayed on this device.
+      for (const member of members
+        .filter((p) => p !== facilitator)
+        .slice(0, required - 1)) {
         await expect(
-          member.page!.getByText("Revision 1 · In discussion", { exact: true }),
+          member
+            .page!.getByText("Version 1", { exact: true })
+            .filter({ visible: true }),
         ).toBeVisible();
         await member
-          .page!.getByRole("button", {
-            name: "Approve shared proposal",
-            exact: true,
-          })
+          .page!.getByRole("button", { name: "Approve shared proposal" })
           .click();
         await expect(
-          member.page!.getByText("You approved the current shared proposal.", {
-            exact: true,
+          member.page!.getByRole("button", {
+            name: "You approved this version ✓",
           }),
         ).toBeVisible();
       }
       await expect(
-        page.getByRole("button", {
-          name: "Submit studio proposal",
-          exact: true,
-        }),
+        page.getByRole("button", { name: "Submit studio proposal" }),
       ).toBeEnabled();
       await page
-        .getByRole("button", { name: "Submit studio proposal", exact: true })
+        .getByRole("button", { name: "Submit studio proposal" })
         .click();
       await expect(
-        page.getByRole("button", { name: "Proposal submitted ✓", exact: true }),
+        page.getByRole("heading", {
+          name: "Your studio proposal is submitted ✓",
+        }),
       ).toBeVisible();
     }
     await advance("proposals");
@@ -629,7 +718,17 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         exact: true,
       }),
     ).toBeVisible();
-    await expect(hostPage.locator(".proposal-grid article")).toHaveCount(3);
+    for (const name of [
+      "Browser Studio 4",
+      "Browser Studio 5",
+      "Browser Studio 6",
+    ]) {
+      await expect(
+        hostPage.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+      if (name !== "Browser Studio 6")
+        await hostPage.getByRole("button", { name: "Next studio →" }).click();
+    }
     await expect(
       hostPage.getByRole("heading", {
         name: "Our new music industry.",
@@ -650,6 +749,12 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       hostPage.getByRole("heading", { name: "Before vs after.", exact: true }),
     ).toBeVisible();
+    await hostPage
+      .getByRole("button", { name: "More compare the systems options" })
+      .click();
+    await hostPage
+      .getByRole("button", { name: /Detailed person-by-person comparison/ })
+      .click();
     for (let i = 0; i < 3; i++) {
       await hostPage
         .getByRole("combobox", { name: "Studio comparison", exact: true })
@@ -677,7 +782,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await advance("closing");
     await advance("ended");
     await expect(
-      hostPage.getByText("Session ended", { exact: true }),
+      hostPage.getByRole("heading", { name: "Take the question with you." }),
     ).toBeVisible();
     expect(errors).toEqual([]);
     expect(unexpectedDialogs).toEqual([]);

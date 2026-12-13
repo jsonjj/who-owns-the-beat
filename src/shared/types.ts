@@ -209,6 +209,7 @@ export interface Audit {
   reason?: string;
 }
 export interface Room {
+  helpRequests?: { playerId: string; at: number }[];
   joinBaseUrl?: string;
   id: string;
   code: string;
@@ -271,6 +272,13 @@ export interface StudioView {
   excludedReason?: string;
 }
 export interface RoomView {
+  practiceVisited?: Stage[];
+  helpRequests?: { playerId: string; at: number }[];
+  audioDevices?: {
+    id: string;
+    label: string;
+    kind: "host" | "cohost" | "projector";
+  }[];
   id: string;
   code: string;
   settings: Settings;

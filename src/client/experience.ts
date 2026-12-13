@@ -1,5 +1,83 @@
 import type { Role, Stage } from "../shared/types";
 
+export function chooseRank(
+  ballot: { first: string; second: string },
+  id: string,
+  rank: "first" | "second",
+) {
+  const other = rank === "first" ? "second" : "first";
+  return {
+    ...ballot,
+    [rank]: id,
+    [other]: ballot[other] === id ? ballot[rank] : ballot[other],
+  };
+}
+
+/** Pin the edited share; explicitly balance the other buckets proportionally. */
+export function rebalance<T extends Record<string, number>>(
+  shares: T,
+  key: keyof T,
+  amount: number,
+): T {
+  const value = Math.max(0, Math.min(10000, Math.round(amount)));
+  const keys = Object.keys(shares).filter((k) => k !== key);
+  if (!keys.length) return { ...shares, [key]: 10000 };
+  const total = keys.reduce((sum, k) => sum + shares[k], 0);
+  const exact = keys.map(
+    (k) => (10000 - value) * (total ? shares[k] / total : 1 / keys.length),
+  );
+  const values = exact.map(Math.floor);
+  const order = keys
+    .map((_, i) => i)
+    .sort((a, b) => exact[b] - values[b] - (exact[a] - values[a]) || a - b);
+  const remainder = 10000 - value - values.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < remainder; i++) values[order[i]]++;
+  return {
+    ...shares,
+    [key]: value,
+    ...Object.fromEntries(keys.map((k, i) => [k, values[i]])),
+  };
+}
+
+export function beatPage(
+  kind: "melody" | "drums" | "bass" | "harmony",
+  page: number,
+  compact: boolean,
+) {
+  const total = kind === "drums" ? 32 : kind === "harmony" ? 4 : 16;
+  const count = compact ? 4 : kind === "drums" ? 8 : kind === "harmony" ? 4 : 8;
+  const pages = Math.ceil(total / count);
+  return {
+    start: Math.max(0, Math.min(pages - 1, page)) * count,
+    count,
+    pages,
+  };
+}
+
+export function chapter(stage: Stage) {
+  if (["lobby", "orientation"].includes(stage)) return 0;
+  if (
+    ["origin_briefing", "origin", "production_briefing", "production"].includes(
+      stage,
+    )
+  )
+    return 1;
+  if (["remix_briefing", "remix"].includes(stage)) return 2;
+  if (["release_briefing", "release"].includes(stage)) return 3;
+  if (
+    [
+      "listening",
+      "voting_briefing",
+      "voting",
+      "vote_closed",
+      "charts",
+    ].includes(stage)
+  )
+    return 4;
+  if (["ownership", "history"].includes(stage)) return 5;
+  return 6;
+}
+
 /** Labels describe the action's destination; the server still owns every transition. */
 export function nextAction(stage: Stage): string {
   const labels: Record<Stage, string> = {
@@ -34,15 +112,9 @@ export function nextAction(stage: Stage): string {
 /** Only the explicitly local practice UI may traverse its introductory screens in one click. */
 export function practiceSteps(stage: Stage): number {
   if (stage === "lobby") return 3;
+  if (stage === "listening") return 4;
   if (
-    [
-      "orientation",
-      "origin",
-      "production",
-      "remix",
-      "listening",
-      "history",
-    ].includes(stage)
+    ["orientation", "origin", "production", "remix", "history"].includes(stage)
   )
     return 2;
   return 1;

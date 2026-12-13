@@ -47,7 +47,10 @@ export function roomView(room: Room, p: Principal, baseUrl: string): RoomView {
               mood: s.direction.mood,
             } as typeof s.direction);
       view.feedback = s.feedback;
-      view.creditRequests = host || publisher ? s.creditRequests : [];
+      view.creditRequests =
+        host || publisher
+          ? s.creditRequests
+          : s.creditRequests.filter((id) => id === own?.id);
       if (host) {
         view.drafts = s.drafts;
       }
@@ -104,6 +107,7 @@ export function roomView(room: Room, p: Principal, baseUrl: string): RoomView {
     players,
     studios,
     me: p,
+    ...(host ? { helpRequests: room.helpRequests || [] } : {}),
     ...(host || afterCharts ? { results: room.results } : {}),
     ...(room.aggregate && (host || aggregate)
       ? { aggregate: room.aggregate }

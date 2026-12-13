@@ -188,17 +188,57 @@ it("keeps participant join URLs fixed when an unauthenticated join forges the Ho
 it("acknowledges permanent deletion before disconnecting and revoking room sessions", async () => {
   const f = await fixture();
   const h = await connect(f.url, f.host);
-  const ack = await h.socket
-    .timeout(1000)
-    .emitWithAck("room:command", {
-      id: crypto.randomUUID(),
-      type: "room.delete",
-      phaseEpoch: h.state.phaseEpoch,
-      payload: { confirm: true },
-    });
+  const ack = await h.socket.timeout(1000).emitWithAck("room:command", {
+    id: crypto.randomUUID(),
+    type: "room.delete",
+    phaseEpoch: h.state.phaseEpoch,
+    payload: { confirm: true },
+  });
   expect(ack.ok).toBe(true);
   expect(f.game.store.get(f.host.roomId)).toBeUndefined();
   expect((await f.request("/api/resume", { token: f.host.token })).status).toBe(
     401,
   );
+});
+
+it("registers named classroom audio devices privately and rejects participant registration", async () => {
+  const f = await fixture();
+  const h = await connect(f.url, f.host);
+  const joined = await f.request("/api/join", {
+    code: f.host.code,
+    alias: "Device privacy test",
+  });
+  const player = await connect(f.url, joined.body);
+  expect(
+    (
+      await command(player.socket, player.state, "audio.register", {
+        outputId: "participant-output",
+        label: "Projector",
+      })
+    ).ok,
+  ).toBe(false);
+  expect(
+    (
+      await command(h.socket, h.state, "audio.register", {
+        outputId: "host-output-test",
+        label: "Host laptop",
+      })
+    ).ok,
+  ).toBe(true);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(
+    (
+      h.state as RoomView & { audioDevices?: { label: string }[] }
+    ).audioDevices?.map((d) => d.label),
+  ).toContain("Host laptop");
+  expect(JSON.stringify(player.state)).not.toContain("host-output-test");
+  expect((await command(player.socket, player.state, "help.request")).ok).toBe(
+    true,
+  );
+  await new Promise((r) => setTimeout(r, 50));
+  expect(
+    (
+      h.state as RoomView & { helpRequests?: { playerId: string }[] }
+    ).helpRequests?.some((r) => r.playerId === joined.body.playerId),
+  ).toBe(true);
 });

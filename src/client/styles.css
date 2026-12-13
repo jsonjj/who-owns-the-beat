@@ -2210,3 +2210,693 @@ table th > small {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Focused journeys: one active task, generous touch targets, no expanding workbench. */
+[hidden] {
+  display: none !important;
+}
+.task-flow {
+  min-width: 0;
+  width: 100%;
+}
+.task-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.task-navigation > .eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+}
+.task-navigation button {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.task-heading {
+  margin: 0 0 20px;
+  font-size: clamp(25px, 3.2vw, 38px);
+  scroll-margin-top: 20px;
+  outline-offset: 6px;
+}
+.task-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+  padding-bottom: 24px;
+}
+.task-menu > button {
+  text-align: left;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.task-menu small {
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.task-flow .panel {
+  margin: 0 0 16px;
+}
+.activity-content {
+  max-width: 840px;
+  margin: 0 auto;
+  width: 100%;
+}
+.app {
+  padding-bottom: 32px;
+}
+.room-header {
+  padding: 14px 0;
+  margin-bottom: 12px;
+  gap: 16px;
+}
+.room-header .wordmark > span:not(.brand-symbol) {
+  display: none;
+}
+.room-header .room-context strong {
+  font-size: 17px;
+}
+.room-header .room-context span {
+  font-size: 13px;
+}
+.room-header .timer {
+  min-width: 76px;
+  padding: 8px;
+}
+.room-header .timer span {
+  font-size: 10px;
+}
+.room-header .timer strong {
+  font-size: 24px;
+}
+.header-actions {
+  gap: 6px;
+}
+.header-actions .button-row {
+  gap: 6px;
+}
+.header-actions button {
+  padding: 8px 11px;
+  font-size: 14px;
+}
+.connection {
+  font-size: 12px;
+}
+.journey {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 840px;
+  margin: 0 auto;
+}
+.journey strong {
+  color: #f4f0f8;
+}
+.journey-dots {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.journey-dots i {
+  width: 16px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--border);
+}
+.journey-dots i.reached {
+  background: var(--violet);
+}
+.practice-banner {
+  padding: 4px 12px;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+}
+.practice-banner button {
+  font-size: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.editor {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.beat-grid {
+  width: 100%;
+  min-width: 0;
+  gap: 5px;
+  margin: 12px 0;
+}
+.beat-grid .note {
+  width: 100%;
+  min-width: 44px;
+  height: 48px;
+  min-height: 44px;
+  padding: 0;
+}
+.beat-grid .grid-label {
+  padding: 4px 0;
+  font-size: 13px;
+  width: auto;
+  position: static;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.beat-grid .grid-label small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.beat-grid .step-label {
+  min-width: 0;
+  font-size: 12px;
+}
+.beat-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.beat-pagination button {
+  min-width: 44px;
+  padding: 8px;
+}
+.compact-tools {
+  margin: 12px 0;
+  gap: 7px;
+}
+.compact-tools button {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.action-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  margin-top: 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.panel .action-dock {
+  background: var(--panel);
+}
+.action-dock > .primary {
+  flex: 1;
+}
+.save-status {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 12px;
+  min-height: 22px;
+}
+.chord-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.chord-sections label {
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.part-checklist {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  flex-wrap: wrap;
+}
+.part-checklist button {
+  font-size: 13px;
+  flex: 1;
+}
+.task-complete {
+  text-align: center;
+  padding: 32px 24px;
+}
+.task-complete .button-row {
+  justify-content: center;
+  margin-top: 16px;
+}
+.instrument-blocks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.instrument-blocks button {
+  font-size: 14px;
+  padding: 10px 8px;
+}
+.arrangement {
+  gap: 12px;
+  margin: 20px 0;
+}
+.arrangement fieldset {
+  min-width: 0;
+  padding: 12px;
+}
+.version-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cover-thumbnails {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+.cover-thumbnails button {
+  padding: 4px;
+  border-width: 2px;
+}
+.cover-thumbnails .cover {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.cover-thumbnails .cover span {
+  font-size: 10px;
+}
+.cover-thumbnails .cover strong {
+  font-size: 14px;
+}
+.release-review > .cover,
+.published-release > .cover {
+  max-width: 260px;
+  margin: 0 auto 24px;
+}
+.ballot-receipt ol {
+  padding: 0;
+  list-style: none;
+}
+.ballot-receipt li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ballot-receipt li span {
+  color: var(--muted);
+}
+.listening-queue {
+  list-style: none;
+  padding: 0;
+}
+.listening-queue li {
+  margin-bottom: 8px;
+}
+.listening-queue button {
+  text-align: left;
+  width: 100%;
+}
+.attention-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.host-controls {
+  max-width: 100%;
+  margin: 0 auto 24px;
+  padding: 20px;
+}
+.host-controls > .task-flow {
+  max-width: 100%;
+}
+.host-controls .task-menu {
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+.host-controls .task-heading {
+  font-size: 26px;
+}
+.host-controls .button-row {
+  margin-bottom: 12px;
+}
+.host-controls .panel {
+  padding: 20px;
+}
+.host-controls + .activity-content {
+  margin-top: 16px;
+}
+.phase-issue {
+  margin-top: 20px;
+}
+.lineup-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.lineup-comparison article {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.moved-person {
+  color: var(--mint);
+  font-weight: 600;
+}
+.recommended-studio > .eyebrow {
+  display: block;
+  margin: 0 0 12px;
+  color: var(--mint);
+}
+.person-shares {
+  margin: 16px 0;
+}
+.person-shares > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.person-shares small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.preset-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.preset-preview {
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--mint);
+  border-radius: 12px;
+}
+.allocation-stepper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 18px;
+  align-items: center;
+  gap: 10px;
+}
+.proposal-progress {
+  padding-top: 16px;
+}
+.personal-facts {
+  display: grid;
+  gap: 12px;
+}
+.personal-facts p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+.personal-facts strong {
+  font-size: 20px;
+}
+.checkpoint-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.focus-dialog {
+  max-height: 85dvh;
+  overflow: auto;
+  width: min(92vw, 620px);
+}
+.focus-dialog .modal-close {
+  float: none;
+  margin-bottom: 20px;
+}
+.guided-landing .hero-layout {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 60px;
+}
+.guided-landing .hero-copy h1 {
+  font-size: clamp(50px, 6vw, 88px);
+}
+.guided-landing .entry-panel {
+  min-width: 0;
+  margin-top: 20px;
+}
+.guided-landing .practice-entry {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.guided-landing .task-heading {
+  font-size: 30px;
+}
+.guided-landing .fiction {
+  margin-top: 20px;
+}
+.guided-landing .record-art {
+  width: 240px;
+  height: 240px;
+  margin: 32px 0 0;
+}
+.app > footer {
+  margin-top: 32px;
+  padding-top: 16px;
+  font-size: 11px;
+}
+.projector .activity-content {
+  max-width: 1400px;
+}
+.projector .task-heading {
+  font-size: 40px;
+}
+.projector .task-menu {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.projector .task-menu button {
+  font-size: 22px;
+}
+@media (max-width: 700px) {
+  .guided-landing .hero-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .guided-landing .entry-panel {
+    order: -1;
+    width: 100%;
+    margin-top: 0;
+    padding: 20px;
+  }
+  .guided-landing .hero-copy {
+    padding-top: 8px;
+  }
+  .guided-landing .hero-copy h1 {
+    font-size: 44px;
+  }
+  .guided-landing .hero-copy .record-art {
+    display: none;
+  }
+  .guided-landing .hero-facts {
+    display: none;
+  }
+  .room-header {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .room-header .wordmark {
+    min-width: 0;
+  }
+  .room-header .brand-symbol {
+    font-size: 24px;
+  }
+  .room-header .room-context {
+    min-width: 0;
+  }
+  .room-header .room-context strong {
+    font-size: 15px;
+  }
+  .room-header .room-context span {
+    font-size: 11px;
+  }
+  .header-actions {
+    grid-column: 1/-1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .header-actions .connection {
+    font-size: 11px;
+  }
+  .header-actions .button-row {
+    width: auto;
+  }
+  .header-actions button {
+    min-height: 44px;
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+  .task-heading {
+    font-size: 25px;
+    margin-bottom: 16px;
+  }
+  .task-navigation {
+    margin-bottom: 10px;
+  }
+  .journey {
+    padding-bottom: 12px;
+    font-size: 11px;
+  }
+  .journey-dots i {
+    width: 12px;
+  }
+  .editor .task-navigation > .eyebrow {
+    display: none;
+  }
+  .editor .task-navigation {
+    justify-content: flex-end;
+  }
+  .editor .task-heading {
+    font-size: 23px;
+  }
+  .beat-grid .note {
+    height: 44px;
+  }
+  .compact-tools button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .action-dock {
+    gap: 8px;
+  }
+  .action-dock button {
+    font-size: 14px;
+    padding: 10px;
+  }
+  .version-choices {
+    grid-template-columns: 1fr;
+  }
+  .host-controls {
+    padding: 16px;
+  }
+  .host-controls .task-menu {
+    grid-template-columns: 1fr;
+  }
+  .host-controls .panel {
+    padding: 16px;
+  }
+  .track-strips {
+    grid-template-columns: 1fr 1fr;
+  }
+  .task-flow .share-legend {
+    grid-template-columns: 1fr 1fr;
+  }
+  .checkpoint-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-flow * {
+    scroll-behavior: auto;
+  }
+}
+.gallery-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.comparison-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+}
+.comparison-cards .panel {
+  padding: 20px;
+}
+.comparison-cards .comparison-amount {
+  font-size: 22px;
+}
+.proposal-gallery > .panel {
+  min-height: 280px;
+}
+@media (min-width: 1000px) {
+  .projector .comparison-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .gallery-pagination button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+
+/* Keep the activity title and its menu together; the sequencer is the focus. */
+.task-navigation .compact-task-heading {
+  margin: 0;
+  font-size: clamp(18px, 2.1vw, 25px);
+  font-weight: 650;
+}
+.task-navigation .compact-task-heading + button {
+  flex-shrink: 0;
+}
+.editor .task-navigation:has(.compact-task-heading) {
+  justify-content: space-between;
+}
+@media (min-width: 701px) {
+  .action-dock {
+    position: static;
+  }
+}
+@media (max-width: 700px) {
+  .room-header {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+  .room-header .brand-symbol {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .practice-banner button {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  .app.practice .header-actions .connection {
+    display: none;
+  }
+  .app.practice .header-actions .button-row {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .app.practice .header-actions .button-row button {
+    flex: 1;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+  .editor .task-navigation .compact-task-heading {
+    font-size: 20px;
+  }
+}

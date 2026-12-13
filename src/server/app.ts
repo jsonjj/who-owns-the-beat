@@ -133,6 +133,28 @@ export async function createGameServer(options: ServerOptions) {
     options.publicJoinUrl ||
     (req ? `${req.protocol}://${req.get("host")}/` : "http://localhost:3000/");
   const viewsBase = new Map<string, string>();
+  const viewFor = (
+    room: import("../shared/types").Room,
+    principal: Principal,
+  ) => ({
+    ...roomView(room, principal, viewsBase.get(room.id) || baseFor()),
+    ...(["host", "cohost"].includes(principal.kind)
+      ? {
+          audioDevices: Array.from(io.sockets.sockets.values())
+            .filter(
+              (s) => s.data.principal?.roomId === room.id && s.data.audioDevice,
+            )
+            .map(
+              (s) =>
+                s.data.audioDevice as {
+                  id: string;
+                  label: string;
+                  kind: "host" | "cohost" | "projector";
+                },
+            ),
+        }
+      : {}),
+  });
   const updatePresence = (roomId: string) => {
     const room = store.get(roomId);
     if (!room) return;
@@ -161,10 +183,7 @@ export async function createGameServer(options: ServerOptions) {
   ) => {
     if (socket.data.lastRevision === room.revision) return;
     const principal = socket.data.principal as Principal;
-    socket.emit(
-      "room:state",
-      roomView(room, principal, viewsBase.get(room.id) || baseFor()),
-    );
+    socket.emit("room:state", viewFor(room, principal));
     socket.data.lastRevision = room.revision;
   };
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
@@ -430,11 +449,7 @@ export async function createGameServer(options: ServerOptions) {
     broadcast(room.id);
     socket.on("room:sync", () => {
       const r = store.get(p.roomId);
-      if (r)
-        socket.emit(
-          "room:state",
-          roomView(r, p, viewsBase.get(r.id) || baseFor()),
-        );
+      if (r) socket.emit("room:state", viewFor(r, p));
     });
     socket.on("room:command", (raw: unknown, reply: unknown) => {
       const respond =
@@ -447,6 +462,29 @@ export async function createGameServer(options: ServerOptions) {
             "Too many updates. Your saved work is safe; slow down briefly.",
           );
         const command = commandSchema.parse(raw);
+        if (command.type === "audio.register") {
+          if (!["host", "cohost", "projector"].includes(p.kind))
+            throw new Error(
+              "Only a host or projector can register classroom audio.",
+            );
+          const device = z
+            .object({
+              outputId: z.string().min(1).max(80),
+              label: z.string().trim().min(1).max(60),
+            })
+            .parse(command.payload);
+          socket.data.audioDevice = {
+            id: device.outputId,
+            label: device.label,
+            kind: p.kind,
+          };
+          for (const peer of io.sockets.sockets.values())
+            if (peer.data.principal?.roomId === p.roomId)
+              peer.data.lastRevision = undefined;
+          broadcast(p.roomId);
+          respond({ ok: true });
+          return;
+        }
         const payloadHash = hash(JSON.stringify(command));
         const old = store.receipt(p, command.id);
         if (old) {
@@ -524,15 +562,14 @@ export async function createGameServer(options: ServerOptions) {
               : "The command could not be saved.";
         respond({ ok: false, error: err, code: "REJECTED" });
         const r = store.get(p.roomId);
-        if (r)
-          socket.emit(
-            "room:state",
-            roomView(r, p, viewsBase.get(r.id) || baseFor()),
-          );
+        if (r) socket.emit("room:state", viewFor(r, p));
       }
     });
     socket.on("disconnect", () => {
       updatePresence(p.roomId);
+      for (const peer of io.sockets.sockets.values())
+        if (peer.data.principal?.roomId === p.roomId)
+          peer.data.lastRevision = undefined;
       broadcast(p.roomId);
     });
   });

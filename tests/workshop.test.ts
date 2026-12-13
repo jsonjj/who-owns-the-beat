@@ -302,10 +302,54 @@ it("runs mixed 4/5/6 studios through real sockets, persistent recovery, staged r
   expect(host.state.clock.remainingMs).toBe(remaining + 15000);
   await accept(host, "phase.pause");
   await Promise.all(players.map((p) => p.wait((v) => !v.clock.paused)));
+  // Exercise the actual atomic server command rather than a client-only mock.
+  const combined = holder(groups[0], "bass");
+  const ready = () =>
+    combined.state.players.find((p) => p.id === combined.session.playerId)!
+      .ready;
+  expect(ready()).toBe(false);
+  expect(
+    (
+      await command(
+        combined,
+        "track.save",
+        { kind: "bass", track: music.tracks.bass, share: true, finish: true },
+        99,
+      )
+    ).ok,
+  ).toBe(false);
+  expect(ready()).toBe(false);
+  await accept(
+    combined,
+    "track.save",
+    { kind: "bass", track: music.tracks.bass, share: true, finish: true },
+    0,
+  );
+  expect(ready()).toBe(false);
+  await accept(
+    combined,
+    "track.save",
+    { kind: "harmony", track: music.tracks.harmony, share: true, finish: true },
+    0,
+  );
+  expect(ready()).toBe(true);
+  expect(combined.state.ownDrafts?.bass).toBeUndefined();
+  expect(combined.state.ownDrafts?.harmony).toBeUndefined();
+  expect(
+    (
+      await command(combined, "player.ready", {
+        ready: false,
+        expectedPhaseEpoch: combined.state.phaseEpoch - 1,
+      })
+    ).ok,
+  ).toBe(false);
+  expect(ready()).toBe(true);
   await Promise.all(
     groups.flatMap((group) =>
       (["melody", "drums", "bass", "harmony"] as TrackKind[]).map(
         async (kind) => {
+          if (group === groups[0] && (kind === "bass" || kind === "harmony"))
+            return;
           const track = structuredClone(music.tracks[kind]);
           if (kind === "melody") track.notes[0].pitch = 70;
           await accept(

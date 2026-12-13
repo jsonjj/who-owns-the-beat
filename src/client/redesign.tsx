@@ -10,6 +10,14 @@ import {
 } from "../shared/types";
 import { largestRemainder } from "../shared/math";
 import type { Send } from "./api";
+import {
+  TaskFlow,
+  TaskLink,
+  readPrivateDraft,
+  writePrivateDraft,
+  clearPrivateDraft,
+} from "./journey";
+import { rebalance } from "./experience";
 export const dollars = (cents: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -148,524 +156,652 @@ export function RedesignWorkspace({
   view,
   studio,
   send,
+  onComplete,
+  practice = false,
 }: {
   view: RoomView;
   studio: StudioView;
   send: Send;
+  onComplete?: () => void;
+  practice?: boolean;
 }) {
-  const redesign = studio.redesign;
-  const [draft, setDraft] = useState<Proposal | undefined>(redesign?.draft);
-  const [message, setMessage] = useState("");
-  const [tab, setTab] = useState("revenue");
-  const [dirty, setDirty] = useState(false);
-  const [draftBaseline, setDraftBaseline] = useState(
-    redesign?.draft.revision ?? 0,
+  const r = studio.redesign;
+  const key = `beat.private-proposal:${view.id}:${view.me.playerId}`;
+  const recovered = readPrivateDraft<Proposal>(key, r?.draft.revision ?? 0);
+  const [draft, setDraft] = useState<Proposal | undefined>(
+    recovered ?? r?.draft,
   );
+  const [dirty, setDirty] = useState(!!recovered);
+  const [baseline, setBaseline] = useState(r?.draft.revision ?? 0);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [previewPreset, setPreviewPreset] = useState("");
   useEffect(() => {
-    if (!dirty) setDraft(redesign?.draft);
-  }, [redesign?.draft.revision]);
-  if (!redesign || !draft)
+    if (r && !dirty) {
+      setDraft(r.draft);
+      setBaseline(r.draft.revision);
+    }
+  }, [r?.draft.revision]);
+  if (!r || !draft)
     return (
       <section className="panel">
         <h2>Redesign the rules together.</h2>
-        <p>The host will open a proposal for every studio.</p>
+        <p>The host will open your studio proposal.</p>
       </section>
     );
-  const facilitator = redesign.facilitatorId === view.me.playerId;
+  const facilitator = r.facilitatorId === view.me.playerId;
   const members = studio.members
-    .map((id) => view.players.find((player) => player.id === id))
-    .filter(Boolean);
+    .map((id) => view.players.find((p) => p.id === id))
+    .filter((p) => !!p);
   const required = Math.floor(members.length / 2) + 1;
-  const revenueTotal = Object.values(draft.revenue).reduce(
-    (sum, value) => sum + value,
-    0,
-  );
-  const controlTotal = Object.values(draft.control).reduce(
-    (sum, value) => sum + value,
-    0,
-  );
+  const revenueTotal = Object.values(draft.revenue).reduce((a, b) => a + b, 0),
+    controlTotal = Object.values(draft.control).reduce((a, b) => a + b, 0);
   const valid =
     revenueTotal === 10000 &&
     controlTotal === 10000 &&
     [...Object.values(draft.revenue), ...Object.values(draft.control)].every(
-      (value) => Number.isInteger(value) && value >= 0 && value <= 10000,
+      (v) => Number.isInteger(v) && v >= 0 && v <= 10000,
     );
   const prize =
     view.results?.find((result) => result.studioId === studio.id)?.prizeCents ||
     0;
-  const preview = prize || 150000;
-  const edit = (value: Proposal) => {
-    if (!dirty) setDraftBaseline(redesign.draft.revision);
-    setDraft(value);
+  const example = prize || 150000;
+  const edit = (next: Proposal) => {
+    if (!dirty) setBaseline(r.draft.revision);
+    setDraft(next);
     setDirty(true);
+    writePrivateDraft(key, next, dirty ? baseline : r.draft.revision);
   };
-  const apply = async () => {
-    const ack = await send(
-      facilitator ? "redesign.save" : "redesign.suggest",
-      {
-        proposal: {
-          ...draft,
-          revision: dirty ? draftBaseline : redesign.draft.revision,
-        },
-      },
-      dirty ? draftBaseline : redesign.draft.revision,
-    );
-    setMessage(
-      ack.ok
-        ? facilitator
-          ? "Shared proposal updated; prior approvals cleared."
-          : "Suggestion sent to your facilitator."
-        : ack.error || "Could not save",
-    );
-    if (ack.ok) setDirty(false);
+  const review = (id: string) =>
+    setChecked((values) => Array.from(new Set([...values, id])));
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ack = await send(
+        facilitator ? "redesign.save" : "redesign.suggest",
+        { proposal: draft },
+        baseline,
+      );
+      if (!ack.ok) {
+        setMessage(ack.error || "Could not share your plan");
+        return;
+      }
+      setDirty(false);
+      clearPrivateDraft(key);
+      setBaseline(facilitator ? baseline + 1 : baseline);
+      if (facilitator) {
+        const approved = await send(
+          "redesign.approve",
+          { approve: true },
+          baseline + 1,
+        );
+        setMessage(
+          approved.ok
+            ? "Shared and approved by you. Ask your studio to review this version."
+            : approved.error || "Shared; review before approving",
+        );
+      } else setMessage("Suggestion sent to your facilitator ✓");
+    } finally {
+      setBusy(false);
+    }
   };
-  const overview = (
-    <div className="split">
-      <section className="panel">
-        <span className="eyebrow">Rewrite the rules · together</span>
-        <h2>What would a fair industry look like?</h2>
-        <p>
-          {facilitator
-            ? "Save your plan, ask your studio to approve it, then submit."
-            : "Review your studio’s plan. Approve it or ask for a change."}
-        </p>
-        <p>
-          <strong>Facilitator:</strong>{" "}
-          {view.players.find((player) => player.id === redesign.facilitatorId)
-            ?.alias || "Assigned studio member"}{" "}
-          ·{" "}
+  const people = (proposal: Proposal) => (
+    <div className="person-shares">
+      <p className="caption">
+        {prize
+          ? "Your studio’s fictional award"
+          : "Example only · hypothetical award"}
+        : {dollars(example)}
+      </p>
+      {members.map((person) => (
+        <div key={person.id}>
+          <span>
+            {person.alias}
+            <small>
+              {person.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
+            </small>
+          </span>
           <strong>
-            {redesign.approvals.length}/{required}
-          </strong>{" "}
-          approvals needed
+            {pct(
+              person.roles.reduce(
+                (sum, role) => sum + proposal.revenue[role],
+                0,
+              ),
+            )}
+          </strong>
+        </div>
+      ))}
+    </div>
+  );
+  const presets = (control: boolean) => (
+    <div className="panel">
+      <p>
+        {control
+          ? "Who can decide how the music is used?"
+          : "Who should receive the money?"}
+      </p>
+      <div className="preset-choices">
+        {(control
+          ? [
+              ["control-creator", "Original creator"],
+              ["control-collective", "All contributors"],
+              ["control-open", "Community / open"],
+              ["control-publisher", "Publisher"],
+            ]
+          : [
+              ["roles", "Equal responsibilities"],
+              ["people", "Equal people"],
+              ["creator", "Creator weighted"],
+              ["publisher", "Publisher weighted"],
+            ]
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={previewPreset === id}
+            onClick={() => setPreviewPreset(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {previewPreset && previewPreset.startsWith("control-") === control && (
+        <div className="preset-preview">
+          <p>Preview this choice before applying:</p>
+          <ShareBars
+            shares={
+              control
+                ? preset(previewPreset, studio, view, draft).control
+                : preset(previewPreset, studio, view, draft).revenue
+            }
+            control={control}
+          />
+          {!control && people(preset(previewPreset, studio, view, draft))}
+          <button
+            onClick={() => {
+              edit(preset(previewPreset, studio, view, draft));
+              setPreviewPreset("");
+            }}
+          >
+            Use this allocation
+          </button>
+        </div>
+      )}
+      <p className="caption">
+        {control
+          ? "Control is independent of money and credit. Community control is a simplified shared-access model."
+          : "Equal responsibilities divides by tasks. Equal people divides by studio members, combining their tasks."}
+      </p>
+      <ShareBars
+        shares={control ? draft.control : draft.revenue}
+        control={control}
+      />
+      {!control && people(draft)}
+      {control && (
+        <label>
+          Reuse policy
+          <select
+            value={draft.access}
+            onChange={(e) =>
+              edit({ ...draft, access: e.target.value as Proposal["access"] })
+            }
+          >
+            <option value="permission">Ask permission</option>
+            <option value="attribution">Reuse with credit</option>
+            <option value="open">Open reuse</option>
+          </select>
+        </label>
+      )}
+      <TaskLink to={control ? "control-custom" : "revenue-custom"}>
+        Set my own percentages
+      </TaskLink>
+      <div className="action-dock">
+        <TaskLink to={control ? "credit" : "control"} primary>
+          {control ? "Next: choose credit →" : "Next: choose control →"}
+        </TaskLink>
+      </div>
+    </div>
+  );
+  const custom = (control: boolean) => {
+    const shares = control ? draft.control : draft.revenue;
+    return (
+      <div className="panel">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={auto}
+            onChange={(e) => setAuto(e.target.checked)}
+          />
+          Keep total at 100% by balancing the other shares
+        </label>
+        {Object.entries(shares).map(([role, amount]) => (
+          <label key={role} className="allocation-stepper">
+            {role === "common"
+              ? "Community / open"
+              : ROLE_NAMES[role as keyof Shares]}
+            <input
+              aria-label={`${control ? "Control" : "Revenue"} percentage for ${role}`}
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={amount / 100}
+              onChange={(e) => {
+                const value = Math.round(Number(e.target.value) * 100);
+                const next = auto
+                  ? rebalance(shares, role as keyof typeof shares, value)
+                  : { ...shares, [role]: value };
+                edit(
+                  control
+                    ? { ...draft, control: next as ControlShares }
+                    : { ...draft, revenue: next as Shares },
+                );
+              }}
+            />
+            <span>%</span>
+          </label>
+        ))}
+        <p role="status">
+          Allocated {pct(control ? controlTotal : revenueTotal)} · remaining{" "}
+          {pct(10000 - (control ? controlTotal : revenueTotal))}
         </p>
-        <details>
-          <summary>Approval details</summary>
-          <div className="member-list">
-            {members.map((player) => (
-              <span key={player!.id}>
-                {player!.alias}{" "}
-                {redesign.approvals.includes(player!.id)
-                  ? "✓ Approved"
-                  : redesign.requests.includes(player!.id)
-                    ? "↺ Revision requested"
-                    : "· Reviewing"}
-              </span>
-            ))}
-          </div>
-          <p className="caption">
-            A majority of the full current studio is required, including
-            disconnected members. Editing the shared proposal clears prior
-            approvals. Your private edits below do not change the shared
-            proposal until saved or adopted.
-          </p>
-        </details>
-        <div className="button-row">
+        <TaskLink to={control ? "control" : "revenue"} primary>
+          Review allocation →
+        </TaskLink>
+      </div>
+    );
+  };
+  const sharedReview = (
+    <>
+      {facilitator && dirty ? (
+        <ProposalCard
+          title="Your private changes · not shared yet"
+          proposal={draft}
+        />
+      ) : (
+        <ProposalCard
+          title="Your studio’s shared proposal"
+          proposal={r.draft}
+          note={`Version ${r.draft.revision}${r.submitted ? " · Submitted ✓" : ""}`}
+        />
+      )}
+      <section className="panel consensus">
+        <h3>
+          {r.submitted
+            ? "Your studio proposal is submitted ✓"
+            : dirty && facilitator
+              ? "Share your changes first"
+              : r.approvals.length >= required
+                ? "Ready to submit"
+                : `Waiting for ${Math.max(0, required - r.approvals.length)} more approval${required - r.approvals.length === 1 ? "" : "s"}`}
+        </h3>
+        <p>
+          {r.approvals.length}/{required} approvals · Facilitator:{" "}
+          {view.players.find((p) => p.id === r.facilitatorId)?.alias}
+        </p>
+        {dirty && facilitator && (
           <button
-            disabled={view.clock.paused}
-            onClick={async () => {
-              const ack = await send(
-                "redesign.approve",
-                { approve: true },
-                redesign.draft.revision,
-              );
-              setMessage(
-                ack.ok
-                  ? "You approved the current shared proposal."
-                  : ack.error || "Could not approve",
-              );
-            }}
+            className="primary"
+            disabled={busy || !valid || view.clock.paused}
+            onClick={() => void save()}
           >
-            Approve shared proposal
+            Share & approve my plan
           </button>
-          <button
-            disabled={view.clock.paused}
-            onClick={async () => {
-              const ack = await send(
-                "redesign.approve",
-                { approve: false },
-                redesign.draft.revision,
-              );
-              setMessage(
-                ack.ok
-                  ? "Revision requested."
-                  : ack.error || "Could not request",
-              );
-            }}
-          >
-            Request revision
-          </button>
-          {facilitator && (
+        )}
+        {!dirty || !facilitator ? (
+          <div className="button-row">
             <button
               className="primary"
               disabled={
-                redesign.approvals.length < required || view.clock.paused
+                busy ||
+                view.clock.paused ||
+                r.approvals.includes(view.me.playerId || "")
               }
               onClick={async () => {
-                const ack = await send("redesign.submit");
+                const ack = await send(
+                  "redesign.approve",
+                  { approve: true },
+                  r.draft.revision,
+                );
                 setMessage(
                   ack.ok
-                    ? "Studio proposal submitted."
-                    : ack.error || "Could not submit",
+                    ? "Approved this shared version ✓"
+                    : ack.error || "Could not approve",
                 );
               }}
             >
-              {redesign.submitted
-                ? "Proposal submitted ✓"
-                : "Submit studio proposal"}
+              {r.approvals.includes(view.me.playerId || "")
+                ? "You approved this version ✓"
+                : "Approve shared proposal"}
             </button>
-          )}
-        </div>
-        <p role="status">{message}</p>
-      </section>
-      <ProposalCard
-        title="Current shared proposal"
-        proposal={redesign.draft}
-        note={`Revision ${redesign.draft.revision} · ${redesign.submitted ? "Submitted" : redesign.unresolved ? "Host-confirmed unresolved" : "In discussion"}`}
-      />
-    </div>
-  );
-  const editor = (
-    <details className="workspace-extra proposal-editor" open={facilitator}>
-      <summary>
-        {facilitator
-          ? "Build your studio’s proposal"
-          : "Suggest a different plan"}
-      </summary>
-      <section className="panel">
-        <div className="panel-title">
-          <h2>
-            {facilitator
-              ? "Edit the studio proposal"
-              : "Design your suggestion"}
-          </h2>
-          <span className="tag">
-            {prize ? "Actual studio revenue" : "Hypothetical illustration"} ·{" "}
-            {dollars(preview)}
-          </span>
-        </div>
-        <div className="tabs">
-          {["revenue", "control", "credit"].map((value) => (
-            <button
-              key={value}
-              onClick={() => setTab(value)}
-              className={tab === value ? "selected" : ""}
-            >
-              {value === "revenue"
-                ? "A · Revenue"
-                : value === "control"
-                  ? "B · Control"
-                  : "C · Recognition"}
-            </button>
-          ))}
-        </div>
-        <fieldset disabled={view.clock.paused}>
-          <legend className="sr-only">{tab} proposal</legend>
-          {tab === "revenue" && (
-            <>
-              <p>
-                Who receives the money? Assign exactly 100% across six
-                responsibilities. A person with combined roles receives the sum
-                of those shares.
-              </p>
-              <div className="button-row">
-                <button
-                  onClick={() => edit(preset("roles", studio, view, draft))}
-                >
-                  Equal responsibility
-                </button>
-                <button
-                  onClick={() => edit(preset("people", studio, view, draft))}
-                >
-                  Equal people
-                </button>
-                <button
-                  onClick={() => edit(preset("creator", studio, view, draft))}
-                >
-                  Creator weighted
-                </button>
-                <button
-                  onClick={() => edit(preset("publisher", studio, view, draft))}
-                >
-                  Publisher weighted
-                </button>
-              </div>
-              <p className="caption">
-                Equal responsibility gives each task one share. Equal people
-                gives each person one share and splits it across their tasks.
-              </p>
-              <ShareBars shares={draft.revenue} />
-              <details className="allocation-custom">
-                <summary>Adjust revenue percentages</summary>
-                {ROLES.map((role) => (
-                  <div className="allocation-row" key={role}>
-                    <label htmlFor={`revenue-${role}`}>
-                      {ROLE_NAMES[role]}
-                      <small>
-                        {members
-                          .filter((person) => person!.roles.includes(role))
-                          .map((person) => person!.alias)
-                          .join(", ") || "Unassigned"}
-                      </small>
-                    </label>
-                    <input
-                      id={`revenue-${role}`}
-                      type="number"
-                      step=".01"
-                      min="0"
-                      max="100"
-                      value={draft.revenue[role] / 100}
-                      onChange={(event) =>
-                        edit({
-                          ...draft,
-                          revenue: {
-                            ...draft.revenue,
-                            [role]: Math.round(
-                              Number(event.target.value) * 100,
-                            ),
-                          },
-                        })
-                      }
-                    />
-                    <span>
-                      % ·{" "}
-                      {dollars(
-                        Math.floor((preview * draft.revenue[role]) / 10000),
-                      )}
-                    </span>
-                  </div>
-                ))}
-                <p className={revenueTotal === 10000 ? "success" : "warn"}>
-                  Allocated {pct(revenueTotal)} · remaining{" "}
-                  {pct(10000 - revenueTotal)}
-                </p>
-                <button
-                  onClick={() => {
-                    const last = ROLES[ROLES.length - 1];
-                    const value =
-                      10000 -
-                      ROLES.filter((role) => role !== last).reduce(
-                        (sum, role) => sum + draft.revenue[role],
-                        0,
-                      );
-                    if (value >= 0)
-                      edit({
-                        ...draft,
-                        revenue: { ...draft.revenue, [last]: value },
-                      });
-                    else
-                      setMessage("Reduce the other shares below 100% first.");
-                  }}
-                >
-                  Balance remaining share to Publisher
-                </button>
-              </details>
-            </>
-          )}
-          {tab === "control" && (
-            <>
-              <p>
-                Who controls the music? This is independent of revenue. The
-                common bucket represents simplified community/open access, not a
-                literal legal public-domain percentage.
-              </p>
-              <div className="button-row">
-                {[
-                  ["control-creator", "Original creator"],
-                  ["control-collective", "Collective contributors"],
-                  ["control-open", "Open / community"],
-                  ["control-publisher", "Publisher"],
-                ].map(([id, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => edit(preset(id, studio, view, draft))}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <ShareBars shares={draft.control} control />
-              <details className="allocation-custom">
-                <summary>Adjust control percentages</summary>
-                {[...ROLES, "common" as const].map((role) => (
-                  <div className="allocation-row" key={role}>
-                    <label htmlFor={`control-${role}`}>
-                      {role === "common"
-                        ? "Common / open control"
-                        : ROLE_NAMES[role]}
-                    </label>
-                    <input
-                      id={`control-${role}`}
-                      type="number"
-                      min="0"
-                      max="100"
-                      step=".01"
-                      value={draft.control[role] / 100}
-                      onChange={(event) =>
-                        edit({
-                          ...draft,
-                          control: {
-                            ...draft.control,
-                            [role]: Math.round(
-                              Number(event.target.value) * 100,
-                            ),
-                          },
-                        })
-                      }
-                    />
-                    <span>%</span>
-                  </div>
-                ))}
-                <p className={controlTotal === 10000 ? "success" : "warn"}>
-                  Allocated {pct(controlTotal)} · remaining{" "}
-                  {pct(10000 - controlTotal)}
-                </p>
-                <button
-                  onClick={() => {
-                    const value =
-                      10000 -
-                      ROLES.reduce((sum, role) => sum + draft.control[role], 0);
-                    if (value >= 0)
-                      edit({
-                        ...draft,
-                        control: { ...draft.control, common: value },
-                      });
-                    else
-                      setMessage(
-                        "Reduce the responsibility control shares first.",
-                      );
-                  }}
-                >
-                  Balance remaining to common control
-                </button>
-              </details>
-              <label>
-                Access policy
-                <select
-                  value={draft.access}
-                  onChange={(event) =>
-                    edit({
-                      ...draft,
-                      access: event.target.value as Proposal["access"],
-                    })
-                  }
-                >
-                  <option value="permission">Ask permission</option>
-                  <option value="attribution">Reuse with attribution</option>
-                  <option value="open">Open reuse</option>
-                </select>
-              </label>
-            </>
-          )}
-          {tab === "credit" && (
-            <>
-              <p>
-                Whose contribution deserves acknowledgment? Credit does not
-                automatically grant revenue or control.
-              </p>
+            <TaskLink to="revision">Ask for a change</TaskLink>
+            {facilitator && (
               <button
-                onClick={() =>
-                  edit({ ...draft, credits: [...ROLES], community: true })
+                className="primary"
+                disabled={
+                  dirty ||
+                  r.submitted ||
+                  r.approvals.length < required ||
+                  view.clock.paused
                 }
+                onClick={async () => {
+                  const ack = await send("redesign.submit");
+                  setMessage(
+                    ack.ok
+                      ? "Studio proposal submitted ✓"
+                      : ack.error || "Could not submit",
+                  );
+                  if (ack.ok) onComplete?.();
+                }}
               >
-                Credit everyone
+                {practice ? "Submit & continue →" : "Submit studio proposal"}
               </button>
-              <div className="checks">
-                {ROLES.map((role) => (
-                  <label key={role}>
-                    <input
-                      type="checkbox"
-                      checked={draft.credits.includes(role)}
-                      onChange={(event) =>
-                        edit({
-                          ...draft,
-                          credits: event.target.checked
-                            ? [...draft.credits, role]
-                            : draft.credits.filter((value) => value !== role),
-                        })
-                      }
-                    />
-                    {ROLE_NAMES[role]}
-                  </label>
-                ))}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.community}
-                    onChange={(event) =>
-                      edit({ ...draft, community: event.target.checked })
-                    }
-                  />
-                  Studio / community acknowledgment
-                </label>
-              </div>
-              <p>
-                Example credit:{" "}
-                {draft.credits.map((role) => ROLE_NAMES[role]).join(", ") ||
-                  "No named responsibilities"}
-                {draft.community ? " · with our studio and community" : ""}
-              </p>
-            </>
-          )}
-          <label>
-            What makes this fair? What should be shared?
-            <textarea
-              maxLength={500}
-              value={draft.rationale}
-              onChange={(event) =>
-                edit({ ...draft, rationale: event.target.value })
-              }
-              placeholder="Explain the principle behind your proposal."
-            />
-          </label>
-          <div className="button-row">
-            <button
-              disabled={!valid}
-              className="primary"
-              onClick={() => void apply()}
-            >
-              {facilitator ? "Save shared proposal" : "Send my suggestion"}
-            </button>
-            <button
-              onClick={() => {
-                setDraft(redesign.draft);
-                setDirty(false);
-              }}
-            >
-              Reset to shared proposal
-            </button>
+            )}
           </div>
-        </fieldset>
+        ) : null}
+        {facilitator && !dirty && !r.submitted && (
+          <TaskLink to="revenue">Edit our proposal</TaskLink>
+        )}
+        <p role="status">{message}</p>
+        <TaskLink to="approvals">See approval details</TaskLink>
       </section>
-    </details>
+    </>
   );
   return (
-    <>
-      {facilitator ? (
-        <>
-          {editor}
-          {overview}
-        </>
-      ) : (
-        <>
-          {overview}
-          {editor}
-        </>
-      )}
-      {Object.entries(redesign.suggestions).map(([id, proposal]) => (
-        <div key={id}>
-          <ProposalCard
-            title={`Suggestion · ${view.players.find((player) => player.id === id)?.alias || "Studio member"}`}
-            proposal={proposal}
-          />
-          {facilitator && (
-            <button onClick={() => edit(proposal)}>
-              Use this suggestion in editor
-            </button>
-          )}
-        </div>
-      ))}
-    </>
+    <section className="redesign-workspace">
+      <TaskFlow
+        initial={facilitator ? "revenue" : "review"}
+        label="Build a fairer industry"
+        homeLabel={facilitator ? "Build our proposal" : "Shared proposal"}
+        onChange={(id) => {
+          if (["revenue", "control", "credit"].includes(id)) review(id);
+        }}
+        screens={[
+          ...(facilitator
+            ? [
+                {
+                  id: "revenue",
+                  title: "1 · Who gets paid?",
+                  content: presets(false),
+                },
+              ]
+            : [
+                {
+                  id: "review",
+                  title: "Review your studio’s plan",
+                  content: sharedReview,
+                },
+              ]),
+          ...(!facilitator
+            ? [
+                {
+                  id: "revenue",
+                  title: "Suggest a different money split",
+                  description:
+                    "Build a private suggestion for your facilitator",
+                  content: presets(false),
+                },
+              ]
+            : []),
+          {
+            id: "control",
+            title: "2 · Who controls reuse?",
+            content: presets(true),
+          },
+          {
+            id: "credit",
+            title: "3 · Who gets credited?",
+            content: (
+              <div className="panel">
+                <p>Credit can be different from money and control.</p>
+                <button
+                  onClick={() =>
+                    edit({ ...draft, credits: [...ROLES], community: true })
+                  }
+                >
+                  Credit everyone
+                </button>
+                <div className="checks">
+                  {ROLES.map((role) => (
+                    <label key={role}>
+                      <input
+                        type="checkbox"
+                        checked={draft.credits.includes(role)}
+                        onChange={(e) =>
+                          edit({
+                            ...draft,
+                            credits: e.target.checked
+                              ? [...draft.credits, role]
+                              : draft.credits.filter((r) => r !== role),
+                          })
+                        }
+                      />
+                      {ROLE_NAMES[role]}
+                    </label>
+                  ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.community}
+                      onChange={(e) =>
+                        edit({ ...draft, community: e.target.checked })
+                      }
+                    />
+                    Our studio / community
+                  </label>
+                </div>
+                <p>
+                  Example credit:{" "}
+                  {draft.credits.map((role) => ROLE_NAMES[role]).join(", ") ||
+                    "No roles selected"}
+                  {draft.community ? " · with our community" : ""}
+                </p>
+                <TaskLink to={facilitator ? "review" : "suggest"} primary>
+                  {facilitator ? "Review our plan →" : "Review my suggestion →"}
+                </TaskLink>
+              </div>
+            ),
+          },
+          ...(facilitator
+            ? [
+                {
+                  id: "review",
+                  title: "Share and approve our plan",
+                  content: sharedReview,
+                },
+              ]
+            : [
+                {
+                  id: "suggest",
+                  title: "Send your suggestion",
+                  content: (
+                    <>
+                      <ProposalCard
+                        proposal={draft}
+                        title="Your private suggestion"
+                      />
+                      <button
+                        className="primary"
+                        disabled={busy || !valid || view.clock.paused}
+                        onClick={() => void save()}
+                      >
+                        Send my suggestion
+                      </button>
+                      <p role="status">{message}</p>
+                      <TaskLink to="review">Back to shared proposal</TaskLink>
+                    </>
+                  ),
+                },
+              ]),
+          {
+            id: "revenue-custom",
+            title: "Set money percentages",
+            content: custom(false),
+          },
+          {
+            id: "control-custom",
+            title: "Set control percentages",
+            content: custom(true),
+          },
+          {
+            id: "reason",
+            title: "Explain your idea",
+            description: "Optional reason and shared values",
+            content: (
+              <div className="panel">
+                <label>
+                  What makes this fair? What should be shared?
+                  <textarea
+                    maxLength={500}
+                    value={draft.rationale}
+                    onChange={(e) =>
+                      edit({ ...draft, rationale: e.target.value })
+                    }
+                  />
+                </label>
+                <TaskLink to={facilitator ? "review" : "suggest"} primary>
+                  Review my plan →
+                </TaskLink>
+              </div>
+            ),
+          },
+          {
+            id: "revision",
+            title: "What should change?",
+            content: (
+              <div className="panel">
+                <p>Tell your facilitator which part needs another look.</p>
+                <div className="button-row">
+                  {["Money", "Control", "Credit"].map((topic) => (
+                    <button
+                      key={topic}
+                      disabled={view.clock.paused}
+                      onClick={async () => {
+                        const ack = await send(
+                          "redesign.approve",
+                          { approve: false },
+                          r.draft.revision,
+                        );
+                        if (ack.ok)
+                          await send("feedback.send", {
+                            text: `Please revisit ${topic.toLowerCase()} in our proposal.`,
+                          });
+                        setMessage(
+                          ack.ok
+                            ? `Change requested: ${topic}`
+                            : ack.error || "Could not request a change",
+                        );
+                      }}
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
+                <p role="status">{message}</p>
+                <TaskLink to="review">Back to proposal</TaskLink>
+              </div>
+            ),
+          },
+          {
+            id: "approvals",
+            title: "Studio participation",
+            description: "Approval status and teammate suggestions",
+            content: (
+              <div className="panel">
+                <p>
+                  Changes to the shared proposal clear its previous approvals. A
+                  majority of all studio members is needed, including
+                  disconnected members.
+                </p>
+                {members.map((person) => (
+                  <p key={person.id}>
+                    {person.alias}:{" "}
+                    {r.approvals.includes(person.id)
+                      ? "Approved ✓"
+                      : r.requests.includes(person.id)
+                        ? "Change requested"
+                        : "Reviewing"}
+                  </p>
+                ))}
+                {Object.entries(r.suggestions).map(([id, suggestion]) => (
+                  <div key={id} className="suggestion-diff">
+                    <h3>
+                      Suggestion from{" "}
+                      {view.players.find((p) => p.id === id)?.alias ||
+                        "a teammate"}
+                    </h3>
+                    <p>
+                      Money changed for{" "}
+                      {ROLES.filter(
+                        (role) =>
+                          suggestion.revenue[role] !== r.draft.revenue[role],
+                      )
+                        .map((role) => ROLE_NAMES[role])
+                        .join(", ") || "no roles"}
+                      .
+                    </p>
+                    <p>
+                      Control changed for{" "}
+                      {Object.keys(suggestion.control)
+                        .filter(
+                          (role) =>
+                            suggestion.control[role as keyof ControlShares] !==
+                            r.draft.control[role as keyof ControlShares],
+                        )
+                        .map((role) =>
+                          role === "common"
+                            ? "Community"
+                            : ROLE_NAMES[role as keyof Shares],
+                        )
+                        .join(", ") || "no roles"}
+                      .
+                    </p>
+                    <ProposalCard
+                      proposal={suggestion}
+                      title="Suggested model"
+                    />
+                    {facilitator && (
+                      <button
+                        onClick={() => {
+                          edit({ ...suggestion, revision: r.draft.revision });
+                          setMessage(
+                            "Suggestion loaded into your private editor. Review and share it to update the studio.",
+                          );
+                        }}
+                      >
+                        Adopt in my editor
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <p role="status">{message}</p>
+                <button
+                  onClick={() => {
+                    setDraft(r.draft);
+                    setDirty(false);
+                    clearPrivateDraft(key);
+                    setBaseline(r.draft.revision);
+                    setMessage("Loaded the current shared proposal");
+                  }}
+                >
+                  Discard private changes
+                </button>
+              </div>
+            ),
+          },
+        ]}
+      />
+      <p className="caption proposal-progress">
+        {["revenue", "control", "credit"]
+          .map(
+            (id, i) =>
+              `${i + 1}. ${["Money", "Control", "Credit"][i]} ${checked.includes(id) || (facilitator && id === "revenue") ? "reviewed ✓" : ""}`,
+          )
+          .join(" · ")}
+      </p>
+    </section>
   );
 }
 export function EndModels({
@@ -678,52 +814,12 @@ export function EndModels({
   host: boolean;
 }) {
   if (view.stage === "proposals")
-    return (
-      <>
-        <div className="section-intro">
-          <span className="eyebrow">Every studio has a voice</span>
-          <h1>All studio proposals.</h1>
-          <p>
-            Explore each proposal before combining them. Missing studios are
-            marked; no proposal is invented.
-          </p>
-        </div>
-        <div className="proposal-grid">
-          {view.studios.map((studio) =>
-            studio.redesign?.final || studio.redesign?.submitted ? (
-              <ProposalCard
-                key={studio.id}
-                title={studio.name}
-                proposal={studio.redesign.final || studio.redesign.draft}
-                note={
-                  studio.redesign.unresolved
-                    ? "Submitted with unresolved consensus"
-                    : "Studio proposal"
-                }
-              />
-            ) : (
-              <section className="panel" key={studio.id}>
-                <h2>{studio.name}</h2>
-                <p>{studio.redesign?.excludedReason || "Not submitted"}</p>
-              </section>
-            ),
-          )}
-        </div>
-        {host && (
-          <button onClick={() => void send("redesign.reopen")}>
-            Return to redesign workspace
-          </button>
-        )}
-      </>
-    );
+    return <ProposalGallery view={view} send={send} host={host} />;
   if (!view.aggregate)
     return (
       <section className="panel">
         <h1>No combined model yet.</h1>
-        <p>
-          No valid submitted proposals were available. The host can reopen the
-          workspace or close the workshop.
-        </p>
+        <p>No valid submitted proposals are available.</p>
         {host && (
           <button onClick={() => void send("redesign.reopen")}>
             Reopen redesign
@@ -731,265 +827,459 @@ export function EndModels({
         )}
       </section>
     );
-  const aggregate = view.aggregate;
-  if (view.stage === "aggregate")
-    return (
-      <>
-        <div className="section-intro">
-          <span className="eyebrow">
-            {aggregate.count} studios · equal weight
-          </span>
-          <h1>Our new music industry.</h1>
-          <p>
-            An average of submitted proposals, not a claim that everyone agreed.
-            A six-person studio has the same weight as a four-person studio.
-          </p>
-        </div>
-        <section className="panel">
-          <h2>Revenue</h2>
-          <ShareBars shares={aggregate.revenue} />
-          <h2>Ownership / control</h2>
-          <ShareBars shares={aggregate.control} control />
-          <p className="caption">
-            Exact means use each studio’s basis points. Largest-remainder
-            rounding preserves exactly 100% for each model.
-          </p>
-          <h2>Recognition</h2>
-          <div className="endorsements">
-            {ROLES.map((role) => (
-              <div key={role}>
-                <span>{ROLE_NAMES[role]}</span>
-                <strong>{aggregate.creditPercent[role].toFixed(1)}%</strong>
-                <span>
-                  {aggregate.credits.includes(role)
-                    ? "Included ✓"
-                    : "Below threshold"}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p>
-            Credit is included when at least 50% of submitted studios support
-            it; a tie includes it. Community acknowledgment:{" "}
-            {aggregate.communityPercent.toFixed(1)}%.
-          </p>
-          <p>
-            Access-policy distribution:{" "}
-            {Object.entries(aggregate.access)
-              .map(([key, value]) => `${key}: ${value}`)
-              .join(" · ")}
-            . Ties represent mixed preferences.
-          </p>
-          {aggregate.excluded.length > 0 && (
-            <p className="warn">
-              Excluded:{" "}
-              {aggregate.excluded
-                .map(
-                  (id) =>
-                    view.studios.find((studio) => studio.id === id)?.name || id,
-                )
-                .join(", ")}
-            </p>
-          )}
-        </section>
-      </>
-    );
+  if (view.stage === "aggregate") return <AggregateModel view={view} />;
   return <Comparison view={view} />;
 }
+function ProposalGallery({
+  view,
+  send,
+  host,
+}: {
+  view: RoomView;
+  send: Send;
+  host: boolean;
+}) {
+  const [index, setIndex] = useState(0),
+    [dimension, setDimension] = useState("money");
+  const studio = view.studios[Math.min(index, view.studios.length - 1)];
+  const proposal =
+    studio?.redesign?.final ||
+    (studio?.redesign?.submitted ? studio.redesign.draft : undefined);
+  return (
+    <section className="proposal-gallery">
+      <div className="section-intro">
+        <span className="eyebrow">Every studio has a voice</span>
+        <h1>All studio proposals.</h1>
+      </div>
+      <div className="gallery-pagination">
+        <button disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
+          ← Previous studio
+        </button>
+        <span>
+          {index + 1}/{view.studios.length}
+        </span>
+        <button
+          disabled={index >= view.studios.length - 1}
+          onClick={() => setIndex((i) => i + 1)}
+        >
+          Next studio →
+        </button>
+      </div>
+      <section className="panel">
+        <h2>{studio?.name}</h2>
+        {proposal ? (
+          <>
+            <div className="tabs" aria-label="Proposal topic">
+              {[
+                ["money", "Money"],
+                ["control", "Control"],
+                ["credit", "Credit"],
+              ].map(([id, title]) => (
+                <button
+                  key={id}
+                  className={dimension === id ? "selected" : ""}
+                  onClick={() => setDimension(id)}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+            {dimension === "money" ? (
+              <ShareBars shares={proposal.revenue} />
+            ) : dimension === "control" ? (
+              <>
+                <ShareBars shares={proposal.control} control />
+                <p>Reuse: {proposal.access}</p>
+              </>
+            ) : (
+              <>
+                <p>
+                  {proposal.credits
+                    .map((role) => ROLE_NAMES[role])
+                    .join(" · ") || "No roles credited"}
+                </p>
+                {proposal.community && <p>Studio/community acknowledged ✓</p>}
+                {proposal.rationale && <p>{proposal.rationale}</p>}
+              </>
+            )}
+            <p className="caption">
+              {studio.redesign?.unresolved
+                ? "Submitted with unresolved consensus"
+                : "Studio proposal submitted"}
+            </p>
+          </>
+        ) : (
+          <p>{studio?.redesign?.excludedReason || "Not submitted"}</p>
+        )}
+      </section>
+      <details>
+        <summary>Choose another studio</summary>
+        <div className="button-row">
+          {view.studios.map((s, i) => (
+            <button key={s.id} onClick={() => setIndex(i)}>
+              {s.name}
+              {s.redesign?.submitted ? " ✓" : " · Missing"}
+            </button>
+          ))}
+        </div>
+      </details>
+      {host && (
+        <button onClick={() => void send("redesign.reopen")}>
+          Return to redesign workspace
+        </button>
+      )}
+    </section>
+  );
+}
+function AggregateModel({ view }: { view: RoomView }) {
+  const a = view.aggregate!;
+  return (
+    <section>
+      <div className="section-intro">
+        <span className="eyebrow">{a.count} studios · equal weight</span>
+        <h1>Our new music industry.</h1>
+        <p>A combined proposal. It does not mean everyone agreed.</p>
+      </div>
+      <TaskFlow
+        label="Our combined rules"
+        screens={[
+          {
+            id: "money",
+            title: "Who gets paid?",
+            content: (
+              <section className="panel">
+                <ShareBars shares={a.revenue} />
+                <TaskLink to="control" primary>
+                  See control →
+                </TaskLink>
+              </section>
+            ),
+          },
+          {
+            id: "control",
+            title: "Who controls reuse?",
+            content: (
+              <section className="panel">
+                <ShareBars shares={a.control} control />
+                <p>
+                  Community control represents shared access in this fictional
+                  model.
+                </p>
+                <TaskLink to="credit" primary>
+                  See credit →
+                </TaskLink>
+              </section>
+            ),
+          },
+          {
+            id: "credit",
+            title: "Who gets credited?",
+            content: (
+              <section className="panel">
+                <div className="endorsements">
+                  {ROLES.map((role) => (
+                    <div key={role}>
+                      <span>{ROLE_NAMES[role]}</span>
+                      <strong>{a.creditPercent[role].toFixed(1)}%</strong>
+                      <span>
+                        {a.credits.includes(role)
+                          ? "Included ✓"
+                          : "Below threshold"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p>
+                  A role is included when at least half of studios support it.
+                  Community acknowledgment: {a.communityPercent.toFixed(1)}%.
+                </p>
+              </section>
+            ),
+          },
+          {
+            id: "method",
+            title: "How we combined the proposals",
+            description: "Equal studio weight, missing proposals and rounding",
+            content: (
+              <section className="panel">
+                <p>
+                  Each submitted studio contributes equally, regardless of team
+                  size. Money and control are averaged separately and rounded to
+                  exactly 100%. Credit uses a 50% inclusion threshold.
+                </p>
+                <p>
+                  Reuse-policy choices:{" "}
+                  {Object.entries(a.access)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(" · ")}
+                  . Ties show mixed preferences.
+                </p>
+                <p>
+                  Excluded studios:{" "}
+                  {a.excluded
+                    .map((id) => view.studios.find((s) => s.id === id)?.name)
+                    .join(", ") || "None"}
+                  .
+                </p>
+                <details>
+                  <summary>Exact calculation method</summary>
+                  <p>
+                    Arithmetic means use integer basis points. Largest-remainder
+                    rounding preserves 10,000 basis points (100%) with
+                    canonical-role tie breaks.
+                  </p>
+                </details>
+              </section>
+            ),
+          },
+        ]}
+      />
+    </section>
+  );
+}
 function Comparison({ view }: { view: RoomView }) {
-  const [selected, setSelected] = useState("all");
+  const me = view.players.find((p) => p.id === view.me.playerId);
+  const [selected, setSelected] = useState(me?.studioId || "all");
   const aggregate = view.aggregate!;
   const studios =
     selected === "all"
       ? view.studios
-      : view.studios.filter((studio) => studio.id === selected);
+      : view.studios.filter((s) => s.id === selected);
   const allocations = studios.flatMap((studio) =>
-    (view.allocations?.[studio.id] || []).map((allocation) => ({
-      ...allocation,
+    (view.allocations?.[studio.id] || []).map((value) => ({
+      ...value,
       studioId: studio.id,
     })),
   );
-  const award = (studioId: string) =>
-    view.results?.find((result) => result.studioId === studioId)?.prizeCents ||
-    0;
-  const total =
-    view.results?.reduce((sum, result) => sum + result.prizeCents, 0) || 0;
-  const shownTotal = studios.reduce((sum, studio) => sum + award(studio.id), 0);
+  const award = (id: string) =>
+    view.results?.find((r) => r.studioId === id)?.prizeCents || 0;
+  const total = view.results?.reduce((sum, r) => sum + r.prizeCents, 0) || 0;
+  const shownTotal = studios.reduce((sum, s) => sum + award(s.id), 0);
   const roleAfter = ROLES.map(() => 0);
   for (const studio of studios) {
     const cents = largestRemainder(
       award(studio.id),
       ROLES.map((role) => aggregate.revenue[role]),
     );
-    cents.forEach((value, index) => {
-      roleAfter[index] += value;
+    cents.forEach((value, i) => {
+      roleAfter[i] += value;
     });
   }
+  const roleCards = (
+    <div className="comparison-cards">
+      {ROLES.map((role, i) => (
+        <article key={role} className="panel">
+          <h3>{ROLE_NAMES[role]}</h3>
+          <p>
+            {dollars(role === "publishing" ? shownTotal : 0)} →{" "}
+            <strong>{dollars(roleAfter[i])}</strong>
+          </p>
+          <p>
+            Control: {role === "publishing" ? "100%" : "0%"} →{" "}
+            {pct(aggregate.control[role])} per studio
+          </p>
+          <p>Credit after: {aggregate.credits.includes(role) ? "Yes" : "No"}</p>
+        </article>
+      ))}
+    </div>
+  );
   return (
-    <>
+    <section className="comparison-workspace">
       <div className="section-intro">
         <span className="eyebrow">Same music. Different rules.</span>
         <h1>Before vs after.</h1>
         <p>
           The total fictional award remains {dollars(total)}. Only its
-          distribution changes; no real money or rights are transferred.
+          distribution changes.
         </p>
       </div>
-      <p className="notice">
-        Award-winning studios:{" "}
-        {view.studios
-          .filter((studio) => award(studio.id) > 0)
-          .map((studio) => `${studio.name} · ${dollars(award(studio.id))}`)
-          .join(" / ") || "No awarded prizes in this workshop"}
-        . Nonwinning studios retain actual $0 awards under both models.
-      </p>
       <label>
         Studio comparison
-        <select
-          value={selected}
-          onChange={(event) => setSelected(event.target.value)}
-        >
+        <select value={selected} onChange={(e) => setSelected(e.target.value)}>
           <option value="all">All studios · overall totals</option>
-          {view.studios.map((studio) => (
-            <option key={studio.id} value={studio.id}>
-              {studio.name}
-              {award(studio.id) > 0 ? " · award-winning" : ""}
+          {view.studios.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+              {s.id === me?.studioId ? " · Your studio" : ""}
+              {award(s.id) > 0 ? " · Award-winning" : ""}
             </option>
           ))}
         </select>
       </label>
-      <div className="split">
-        <section className="panel">
-          <span className="eyebrow">Original system</span>
-          <h2>Publisher · 100%</h2>
-          <p>
-            Revenue and registered control went to the Publisher, independent of
-            public credit.
-          </p>
-        </section>
-        <section className="panel">
-          <span className="eyebrow">Aggregated proposal</span>
-          <h2>Value, redistributed.</h2>
-          <ShareBars shares={aggregate.revenue} />
-          <p>
-            Common/open control remains separate:{" "}
-            {pct(aggregate.control.common)} in every studio. It is never a
-            payee.
-          </p>
-        </section>
-      </div>
-      <div className="table-scroll">
-        <table>
-          <caption>
-            {selected === "all" ? "All studios" : studios[0]?.name} · actual
-            fictional awards {dollars(shownTotal)}
-          </caption>
-          <thead>
-            <tr>
-              <th>Studio / contribution roles</th>
-              <th>Before</th>
-              <th>After</th>
-              <th>Change</th>
-              <th>Control</th>
-              <th>Credit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {allocations.map((allocation, index) => (
-              <tr
-                className={award(allocation.studioId) > 0 ? "winner-row" : ""}
-                key={`${allocation.playerId}-${index}`}
-              >
-                <th>
-                  <small>
-                    {
-                      view.studios.find(
-                        (studio) => studio.id === allocation.studioId,
-                      )?.name
-                    }
-                    {award(allocation.studioId) > 0 ? " · award-winning" : ""}
-                  </small>
-                  {view.me.kind === "projector"
-                    ? allocation.roles
-                        .map((role) => ROLE_NAMES[role])
-                        .join(" + ")
-                    : `${view.players.find((player) => player.id === allocation.playerId)?.alias || ""} · ${allocation.roles.map((role) => ROLE_NAMES[role]).join(" + ")}`}
-                </th>
-                <td>{dollars(allocation.beforeCents)}</td>
-                <td>{dollars(allocation.afterCents)}</td>
-                <td>
-                  {dollars(allocation.afterCents - allocation.beforeCents)}
-                </td>
-                <td>
-                  {pct(allocation.beforeControl)} →{" "}
-                  {pct(allocation.afterControl)}
-                </td>
-                <td>
-                  {allocation.beforeCredit ? "Yes" : "No"} →{" "}
-                  {allocation.afterCredit ? "Yes" : "No"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th>Money conserved</th>
-              <td>
-                {dollars(
-                  allocations.reduce(
-                    (sum, value) => sum + value.beforeCents,
-                    0,
-                  ),
+      <TaskFlow
+        label="Compare the systems"
+        screens={[
+          {
+            id: "outcomes",
+            title:
+              me?.studioId === selected
+                ? "What changes for your studio?"
+                : "What changes under our rules?",
+            content: (
+              <>
+                {view.me.kind === "projector" ? (
+                  roleCards
+                ) : (
+                  <div className="comparison-cards">
+                    {allocations
+                      .sort(
+                        (a, b) =>
+                          Number(b.playerId === me?.id) -
+                          Number(a.playerId === me?.id),
+                      )
+                      .map((a) => (
+                        <article
+                          key={a.playerId}
+                          className={`panel ${a.playerId === me?.id ? "personal-result" : ""}`}
+                        >
+                          <span className="eyebrow">
+                            {
+                              view.studios.find((s) => s.id === a.studioId)
+                                ?.name
+                            }
+                          </span>
+                          <h3>
+                            {view.players.find((p) => p.id === a.playerId)
+                              ?.alias || "Participant"}
+                            {a.playerId === me?.id ? " · You" : ""}
+                          </h3>
+                          <p>
+                            {a.roles
+                              .map((role) => ROLE_NAMES[role])
+                              .join(" + ")}
+                          </p>
+                          <p className="comparison-amount">
+                            {dollars(a.beforeCents)} →{" "}
+                            <strong>{dollars(a.afterCents)}</strong>
+                          </p>
+                          <p>
+                            Control: {pct(a.beforeControl)} →{" "}
+                            {pct(a.afterControl)}
+                          </p>
+                          <p>
+                            Credit: {a.beforeCredit ? "Yes" : "No"} →{" "}
+                            {a.afterCredit ? "Yes" : "No"}
+                          </p>
+                        </article>
+                      ))}
+                  </div>
                 )}
-              </td>
-              <td>
-                {dollars(
-                  allocations.reduce((sum, value) => sum + value.afterCents, 0),
-                )}
-              </td>
-              <td colSpan={3}>
-                Combined responsibilities are added to their actual person.
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <details className="panel">
-        <summary>
-          Canonical responsibility totals ·{" "}
-          {selected === "all" ? "all studios" : "selected studio"}
-        </summary>
-        <div className="table-scroll">
-          <table>
-            <caption>Same awards, six comparable responsibilities</caption>
-            <thead>
-              <tr>
-                <th>Responsibility</th>
-                <th>Original revenue</th>
-                <th>Redesigned revenue</th>
-                <th>Original control</th>
-                <th>Redesigned control</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ROLES.map((role, index) => (
-                <tr key={role}>
-                  <th>{ROLE_NAMES[role]}</th>
-                  <td>{dollars(role === "publishing" ? shownTotal : 0)}</td>
-                  <td>{dollars(roleAfter[index])}</td>
-                  <td>{role === "publishing" ? "100%" : "0%"} per studio</td>
-                  <td>{pct(aggregate.control[role])} per studio</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="caption">
-          Cents are allocated by largest remainder within each studio, then
-          summed here. A combined-role person receives the sum of their
-          responsibility allocations.
-        </p>
-      </details>
-    </>
+                <p className="notice">
+                  Actual fictional awards shown: {dollars(shownTotal)}.
+                  Nonwinning studios remain $0 before and after.
+                </p>
+              </>
+            ),
+          },
+          {
+            id: "roles",
+            title: "Compare responsibility totals",
+            description: "Six comparable roles across different team sizes",
+            content: (
+              <>
+                {roleCards}
+                <p>
+                  Combined-role members receive the sum of their
+                  responsibilities. Community/open control:{" "}
+                  {pct(aggregate.control.common)} per studio, separately from
+                  people and money.
+                </p>
+              </>
+            ),
+          },
+          {
+            id: "rules",
+            title: "Compare the rules",
+            description: "Money, control and credit stay independent",
+            content: (
+              <>
+                <section className="panel">
+                  <h3>Original system</h3>
+                  <p>
+                    Publisher · 100% of fictional revenue and registered
+                    control. Credit was a separate choice.
+                  </p>
+                </section>
+                <section className="panel">
+                  <h3>Our combined system</h3>
+                  <ShareBars shares={aggregate.revenue} />
+                  <p>
+                    Common/open control: {pct(aggregate.control.common)}. This
+                    is never a payee.
+                  </p>
+                </section>
+              </>
+            ),
+          },
+          {
+            id: "table",
+            title: "Detailed person-by-person comparison",
+            description: "Exact amounts, changes, control and credit",
+            content: (
+              <div className="table-scroll">
+                <table>
+                  <caption>
+                    {selected === "all" ? "All studios" : studios[0]?.name} ·
+                    actual fictional awards {dollars(shownTotal)}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th>Contribution roles</th>
+                      <th>Before</th>
+                      <th>After</th>
+                      <th>Change</th>
+                      <th>Control</th>
+                      <th>Credit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allocations.map((a) => (
+                      <tr key={a.playerId}>
+                        <th>
+                          {view.me.kind === "projector"
+                            ? ""
+                            : view.players.find((p) => p.id === a.playerId)
+                                ?.alias}
+                          {a.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
+                        </th>
+                        <td>{dollars(a.beforeCents)}</td>
+                        <td>{dollars(a.afterCents)}</td>
+                        <td>{dollars(a.afterCents - a.beforeCents)}</td>
+                        <td>
+                          {pct(a.beforeControl)} → {pct(a.afterControl)}
+                        </td>
+                        <td>
+                          {a.beforeCredit ? "Yes" : "No"} →{" "}
+                          {a.afterCredit ? "Yes" : "No"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th>Money conserved</th>
+                      <td>
+                        {dollars(
+                          allocations.reduce(
+                            (sum, a) => sum + a.beforeCents,
+                            0,
+                          ),
+                        )}
+                      </td>
+                      <td>
+                        {dollars(
+                          allocations.reduce((sum, a) => sum + a.afterCents, 0),
+                        )}
+                      </td>
+                      <td colSpan={3}>Same actual award totals.</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </section>
   );
 }

@@ -10,6 +10,14 @@ import { type Send, downloadBlob } from "./api";
 import { musicOf, type Preview } from "./editors";
 import { dollars } from "./redesign";
 import { renderMusic } from "../audio/render";
+import {
+  TaskFlow,
+  TaskLink,
+  readPrivateDraft,
+  writePrivateDraft,
+  clearPrivateDraft,
+} from "./journey";
+import { chooseRank } from "./experience";
 export const STAGE_NAMES: Record<string, string> = {
   lobby: "Studio lobby",
   orientation: "Meet your roles",
@@ -177,160 +185,260 @@ export function Branding({
   view,
   studio,
   send,
+  preview,
+  onComplete,
 }: {
   view: RoomView;
   studio: StudioView;
   send: Send;
+  preview: Preview;
+  onComplete?: () => void;
 }) {
   const direction = studio.direction;
-  const [title, setTitle] = useState(direction?.title || "");
-  const [mood, setMood] = useState(direction?.mood || "");
-  const [cover, setCover] = useState(direction?.cover || 0);
-  const [credit, setCredit] = useState(direction?.credit || "contributors");
-  const [acknowledgment, setAcknowledgment] = useState(
-    direction?.acknowledgment || "",
+  const key = `beat.private-release:${view.id}:${view.me.playerId}`;
+  const [draft, setDraft] = useState(
+    () =>
+      readPrivateDraft<NonNullable<StudioView["direction"]>>(key, 0) ??
+      direction,
   );
   const [message, setMessage] = useState("");
-  if (!direction) return null;
-  return (
-    <section className="panel">
-      <span className="eyebrow">Publisher · release direction</span>
-      <h2>Name the feeling.</h2>
-      <fieldset disabled={view.clock.paused || !!studio.release}>
-        <legend className="sr-only">Release branding</legend>
-        <div className="split">
-          <div>
-            <label>
-              Release title
-              <input
-                maxLength={60}
-                required
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Give the music a title"
-              />
-            </label>
-            <label>
-              Mood / direction
-              <input
-                maxLength={60}
-                value={mood}
-                onChange={(event) => setMood(event.target.value)}
-                placeholder="Warm, restless, joyful…"
-              />
-            </label>
-            <label>
-              Public release credit
-              <select
-                value={credit}
-                onChange={(event) =>
-                  setCredit(event.target.value as typeof credit)
-                }
-              >
-                <option value="contributors">All contributors</option>
-                <option value="studio">Studio collective</option>
-                <option value="publisher">Publisher only</option>
-              </select>
-            </label>
-            <label>
-              Additional acknowledgment
-              <input
-                maxLength={160}
-                value={acknowledgment}
-                onChange={(event) => setAcknowledgment(event.target.value)}
-              />
-            </label>
-          </div>
-          <div>
-            <Cover cover={cover} title={title || "UNTITLED"} />
-            <div className="cover-options" aria-label="Cover designs">
-              {Array.from({ length: 6 }, (_, index) => (
-                <button
-                  key={index}
-                  aria-label={`Geometric cover ${index + 1}`}
-                  className={cover === index ? "selected" : ""}
-                  onClick={() => setCover(index)}
-                >
-                  {index + 1}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="button-row">
-          <button
-            onClick={async () => {
-              const ack = await send("branding.save", {
-                title,
-                cover,
-                mood,
-                credit,
-                acknowledgment,
-              });
-              setMessage(
-                ack.ok
-                  ? "Release direction saved."
-                  : ack.error || "Could not save",
-              );
-            }}
-          >
-            Save release direction
+  const [busy, setBusy] = useState(false);
+  if (!direction || !draft) return null;
+  const edit = (next: typeof draft) => {
+    setDraft(next);
+    writePrivateDraft(key, next, 0);
+  };
+  const save = async (publish: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const saved = await send("branding.save", {
+        ...draft,
+        mood: draft.mood.trim() || direction.mood || "Original",
+      });
+      if (!saved.ok) {
+        setMessage(saved.error || "Could not save");
+        return;
+      }
+      if (publish) {
+        const released = await send("release.publish");
+        if (!released.ok) {
+          setMessage(released.error || "Could not publish");
+          return;
+        }
+      }
+      clearPrivateDraft(key);
+      setMessage(publish ? "Published and locked ✓" : "Release plan shared ✓");
+      // Optional early release planning does not finish the player's main task.
+      if (onComplete) {
+        const ready = await send("player.ready", {
+          ready: true,
+          expectedPhaseEpoch: view.phaseEpoch,
+        });
+        if (ready.ok) onComplete();
+        else setMessage(ready.error || "Saved. Review your current activity.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (studio.release)
+    return (
+      <section className="panel published-release">
+        <span className="eyebrow">Published ✓</span>
+        <h2>{studio.release.title}</h2>
+        <Cover cover={studio.release.cover} title={studio.release.title} />
+        <p>Your release is locked for the listening party.</p>
+        <button onClick={() => void preview(studio.release!.music)}>
+          ▶ Listen to our release
+        </button>
+        {onComplete && (
+          <button className="primary" onClick={onComplete}>
+            Continue →
           </button>
-          {view.stage === "release" && (
-            <button
-              className="primary"
-              disabled={!title.trim()}
-              onClick={async () => {
-                if (
-                  !confirm(
-                    "Publish this fictional release? Its music and metadata will lock.",
-                  )
-                )
-                  return;
-                const saved = await send("branding.save", {
-                  title,
-                  cover,
-                  mood,
-                  credit,
-                  acknowledgment,
-                });
-                if (!saved.ok) {
-                  setMessage(saved.error || "Save failed");
-                  return;
-                }
-                const ack = await send("release.publish");
-                setMessage(
-                  ack.ok
-                    ? "Release published and locked."
-                    : ack.error || "Could not publish",
-                );
-              }}
-            >
-              Publish & lock release
-            </button>
-          )}
-        </div>
-      </fieldset>
-      {view.publisherRule && (
-        <p className="notice">
-          Private registration rule: {view.publisherRule} This simulation does
-          not transfer real rights or money. Public credit is a separate choice.
-        </p>
-      )}
-      {!!studio.creditRequests?.length && (
-        <p className="notice">
-          Acknowledgment requested by{" "}
-          {studio.creditRequests
-            .map(
-              (id) =>
-                view.players.find((player) => player.id === id)?.alias ||
-                "a teammate",
-            )
-            .join(", ")}
-          .
-        </p>
-      )}
-      <p role="status">{message}</p>
+        )}
+      </section>
+    );
+  return (
+    <section className="release-workspace">
+      <TaskFlow
+        label="Release planning"
+        screens={[
+          {
+            id: "identity",
+            title: "Name your track",
+            content: (
+              <div className="panel">
+                <fieldset disabled={view.clock.paused}>
+                  <label>
+                    Release title
+                    <input
+                      maxLength={60}
+                      required
+                      value={draft.title}
+                      onChange={(e) =>
+                        edit({ ...draft, title: e.target.value })
+                      }
+                      placeholder="Give your track a name"
+                    />
+                  </label>
+                  <div
+                    className="cover-thumbnails"
+                    role="group"
+                    aria-label="Choose cover art"
+                  >
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <button
+                        key={i}
+                        aria-label={`Geometric cover ${i + 1}`}
+                        aria-pressed={draft.cover === i}
+                        onClick={() => edit({ ...draft, cover: i })}
+                      >
+                        <Cover cover={i} title={draft.title || "Your track"} />
+                      </button>
+                    ))}
+                  </div>
+                  <TaskLink to="credit" primary>
+                    Next: choose credits →
+                  </TaskLink>
+                </fieldset>
+              </div>
+            ),
+          },
+          {
+            id: "credit",
+            title: "Who should be credited?",
+            description: "Choose how contributors are acknowledged",
+            content: (
+              <div className="panel">
+                <fieldset disabled={view.clock.paused}>
+                  <label>
+                    Public release credit
+                    <select
+                      value={draft.credit}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          credit: e.target.value as typeof draft.credit,
+                        })
+                      }
+                    >
+                      <option value="contributors">
+                        Name all contributors
+                      </option>
+                      <option value="studio">Credit our studio together</option>
+                      <option value="publisher">Name the Publisher only</option>
+                    </select>
+                  </label>
+                  <p>
+                    This controls the credit shown after the reveal. Credit and
+                    fictional ownership are separate.
+                  </p>
+                  {view.publisherRule && (
+                    <details>
+                      <summary>Your private registration rule</summary>
+                      <p>{view.publisherRule}</p>
+                    </details>
+                  )}
+                  {!!studio.creditRequests?.length && (
+                    <p className="notice">
+                      Credit requested by{" "}
+                      {studio.creditRequests
+                        .map(
+                          (id) =>
+                            view.players.find((p) => p.id === id)?.alias ||
+                            "a teammate",
+                        )
+                        .join(", ")}
+                      .
+                    </p>
+                  )}
+                  <TaskLink to="review" primary>
+                    Review release →
+                  </TaskLink>
+                </fieldset>
+              </div>
+            ),
+          },
+          {
+            id: "review",
+            title: "Review your release",
+            description: "Check the identity and credits before publishing",
+            content: (
+              <div className="panel release-review">
+                <Cover cover={draft.cover} title={draft.title || "Untitled"} />
+                <h3>{draft.title || "Add a title before publishing"}</h3>
+                <p>
+                  Credit:{" "}
+                  {draft.credit === "contributors"
+                    ? "All contributors"
+                    : draft.credit === "studio"
+                      ? "Our studio together"
+                      : "Publisher only"}
+                </p>
+                {draft.acknowledgment && <p>{draft.acknowledgment}</p>}
+                <button
+                  disabled={!musicOf(studio)}
+                  onClick={() => {
+                    const music = musicOf(studio);
+                    if (music) void preview(music);
+                  }}
+                >
+                  ▶ Listen to this track
+                </button>
+                <p>
+                  {view.stage === "release"
+                    ? "Publishing locks this fictional release’s music and details."
+                    : "Share this plan now. You will publish during the release activity."}
+                </p>
+                <button
+                  className="primary"
+                  disabled={busy || view.clock.paused || !draft.title.trim()}
+                  onClick={() => void save(view.stage === "release")}
+                >
+                  {busy
+                    ? "Saving…"
+                    : view.stage === "release"
+                      ? "Publish & lock release"
+                      : "Share release plan ✓"}
+                </button>
+                <p role="status">{message}</p>
+              </div>
+            ),
+          },
+          {
+            id: "details",
+            title: "Extra release details",
+            description: "Optional mood and additional acknowledgments",
+            content: (
+              <div className="panel">
+                <label>
+                  Mood / direction
+                  <input
+                    value={draft.mood}
+                    maxLength={60}
+                    onChange={(e) => edit({ ...draft, mood: e.target.value })}
+                    placeholder="Warm, restless, joyful…"
+                  />
+                </label>
+                <label>
+                  Additional acknowledgment
+                  <input
+                    value={draft.acknowledgment}
+                    maxLength={160}
+                    onChange={(e) =>
+                      edit({ ...draft, acknowledgment: e.target.value })
+                    }
+                  />
+                </label>
+                <TaskLink to="review" primary>
+                  Review release →
+                </TaskLink>
+              </div>
+            ),
+          },
+        ]}
+      />
     </section>
   );
 }
@@ -422,119 +530,170 @@ export function Voting({
   send: Send;
   host: boolean;
 }) {
-  const me = view.players.find((player) => player.id === view.me.playerId);
-  const [first, setFirst] = useState(view.ballot?.first || "");
-  const [second, setSecond] = useState(view.ballot?.second || "");
-  const [message, setMessage] = useState("");
-  const eligible = view.studios.filter(
-    (studio) =>
-      studio.release &&
-      !studio.excludedReason &&
-      (host || studio.id !== me?.studioId),
+  const me = view.players.find((p) => p.id === view.me.playerId);
+  const [ballot, setBallot] = useState({
+    first: view.ballot?.first || "",
+    second: view.ballot?.second || "",
+  });
+  const [step, setStep] = useState<"first" | "second" | "review" | "receipt">(
+    view.ballot ? "receipt" : "first",
   );
-  const judging =
-    host && view.studios.filter((studio) => studio.release).length === 2;
-  const canVote = judging || (!!me && !me.spectator && eligible.length >= 2);
-  return (
-    <>
-      <div className="section-intro">
-        <span className="eyebrow">Listen. Choose. Celebrate.</span>
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+  const eligible = view.studios.filter(
+    (s) => s.release && !s.excludedReason && (host || s.id !== me?.studioId),
+  );
+  const judging = host && view.judged && !view.unranked;
+  const canVote =
+    judging ||
+    (!!me &&
+      !me.spectator &&
+      eligible.length >= 2 &&
+      !view.unranked &&
+      !view.judged);
+  const named = (id: string) =>
+    view.studios.find((s) => s.id === id)?.release?.title || "Not selected";
+  if (view.stage === "vote_closed")
+    return (
+      <section className="panel task-complete">
+        <h1>Ballots are locked.</h1>
+        <p>The host will reveal the charts next.</p>
+      </section>
+    );
+  if (!canVote)
+    return (
+      <section className="panel">
         <h1>
-          {view.stage === "vote_closed"
-            ? "Ballots are locked."
-            : "Which beat stays with you?"}
+          {view.unranked ? "Every studio is celebrated." : "Listen and enjoy."}
         </h1>
         <p>
-          {view.stage === "vote_closed"
-            ? "The host will reveal the charts next."
-            : judging
-              ? "Two-studio mode: authorized hosts/co-hosts judge the releases."
-              : "Rank two different studios outside your own. First choice earns 2 points, second choice 1. Each source studio has equal influence."}
+          {view.unranked
+            ? "This workshop is unranked. No ballot is needed."
+            : host
+              ? "Participants are choosing their favorite releases."
+              : "The host will reveal the results after voting."}
         </p>
         <span className="tag">
           {view.ballotCount}/{view.eligibleVoters} ballots received
         </span>
-      </div>
-      <div className="release-grid">
-        {view.studios
-          .filter((studio) => studio.release)
-          .map((studio) => (
-            <article className="panel" key={studio.id}>
-              <Cover
-                cover={studio.release!.cover}
-                title={studio.release!.title}
-              />
-              <h2>{studio.release!.title}</h2>
-              <p>{studio.name}</p>
-              {!host && studio.id === me?.studioId ? (
-                <span className="tag">Your studio · cannot vote</span>
-              ) : (
-                view.stage === "voting" &&
-                canVote && (
-                  <div className="button-row">
-                    <button
-                      className={first === studio.id ? "selected" : ""}
-                      onClick={() => {
-                        setFirst(studio.id);
-                        if (second === studio.id) setSecond("");
-                      }}
-                    >
-                      1st choice {first === studio.id ? "✓" : ""}
-                    </button>
-                    <button
-                      className={second === studio.id ? "selected" : ""}
-                      onClick={() => {
-                        setSecond(studio.id);
-                        if (first === studio.id) setFirst("");
-                      }}
-                    >
-                      2nd choice {second === studio.id ? "✓" : ""}
-                    </button>
-                  </div>
-                )
-              )}
-            </article>
-          ))}
-      </div>
-      {view.stage === "voting" && canVote && (
-        <section className="panel">
-          <button
-            className="primary"
-            disabled={
-              !first || !second || first === second || view.clock.paused
-            }
-            onClick={async () => {
-              const ack = await send(judging ? "judging.save" : "vote.save", {
-                first,
-                second,
-              });
-              setMessage(
-                ack.ok
-                  ? "Ballot saved. You can change it until the host closes voting."
-                  : ack.error || "Could not save ballot",
-              );
-            }}
-          >
-            {view.ballot ? "Update ballot" : "Submit ballot"}
-          </button>
-          <p role="status">
-            {message ||
-              (view.ballot
-                ? "Your current ballot is saved."
-                : "Select both choices to submit.")}
+      </section>
+    );
+  return (
+    <section className="ballot-workspace">
+      <span className="eyebrow">
+        {judging ? "Host judging" : "Your private ballot"}
+      </span>
+      <h1 ref={heading} tabIndex={-1}>
+        {step === "first"
+          ? "Choose your favorite."
+          : step === "second"
+            ? "Choose your runner-up."
+            : step === "review"
+              ? "Check your two choices."
+              : "Your ballot is saved ✓"}
+      </h1>
+      {(step === "first" || step === "second") && (
+        <>
+          <p>
+            {step === "first"
+              ? "Your first choice earns 2 points."
+              : "Your second choice earns 1 point. Choose a different studio."}{" "}
+            Your studio cannot vote for itself.
           </p>
-        </section>
+          {step === "second" && (
+            <button onClick={() => setStep("first")}>← Change favorite</button>
+          )}
+          <div className="release-grid">
+            {eligible
+              .filter((s) => step !== "second" || s.id !== ballot.first)
+              .map((s) => (
+                <article className="panel" key={s.id}>
+                  <Cover cover={s.release!.cover} title={s.release!.title} />
+                  <h2>{s.release!.title}</h2>
+                  <p>{s.name}</p>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setBallot(chooseRank(ballot, s.id, step));
+                      setStep(step === "first" ? "second" : "review");
+                    }}
+                  >
+                    Choose as {step === "first" ? "favorite" : "runner-up"}
+                  </button>
+                </article>
+              ))}
+          </div>
+        </>
       )}
-      {!canVote && view.stage === "voting" && (
-        <p className="notice">
-          {view.unranked
-            ? "This is an unranked workshop. No prize is awarded."
-            : eligible.length < 2
-              ? "This lineup needs host/co-host judging or unranked mode."
-              : "Spectators can listen; ballots are for eligible participants."}
-        </p>
+      {(step === "review" || step === "receipt") && (
+        <div className="panel ballot-receipt">
+          <ol>
+            <li>
+              <strong>Favorite · {named(ballot.first)}</strong>
+              <span>2 points</span>
+            </li>
+            <li>
+              <strong>Runner-up · {named(ballot.second)}</strong>
+              <span>1 point</span>
+            </li>
+          </ol>
+          {step === "review" ? (
+            <>
+              <div className="button-row">
+                <button onClick={() => setStep("first")}>Change choices</button>
+                <button
+                  onClick={() =>
+                    setBallot({ first: ballot.second, second: ballot.first })
+                  }
+                >
+                  Swap order
+                </button>
+              </div>
+              <button
+                className="primary"
+                disabled={
+                  busy ||
+                  !ballot.first ||
+                  !ballot.second ||
+                  ballot.first === ballot.second ||
+                  view.clock.paused
+                }
+                onClick={async () => {
+                  setBusy(true);
+                  const ack = await send(
+                    judging ? "judging.save" : "vote.save",
+                    ballot,
+                  );
+                  setBusy(false);
+                  setMessage(
+                    ack.ok
+                      ? "You can change your ballot until the host closes voting."
+                      : ack.error || "Could not save ballot",
+                  );
+                  if (ack.ok) setStep("receipt");
+                }}
+              >
+                {busy
+                  ? "Saving…"
+                  : view.ballot
+                    ? "Update ballot"
+                    : "Submit ballot"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>The host will close voting and reveal the charts.</p>
+              <button onClick={() => setStep("first")}>Change my vote</button>
+            </>
+          )}
+          <p role="status">{message}</p>
+        </div>
       )}
-    </>
+    </section>
   );
 }
 export function Charts({ view }: { view: RoomView }) {
@@ -658,176 +817,206 @@ export function Reveal({
   view: RoomView;
   preview: Preview;
 }) {
+  const me = view.players.find((p) => p.id === view.me.playerId);
   const [selected, setSelected] = useState(
-    view.studios.find((studio) =>
-      studio.members.includes(view.me.playerId || ""),
-    )?.id ||
+    view.studios.find((s) => s.id === me?.studioId)?.id ||
       view.studios[0]?.id ||
       "",
   );
-  const studio =
-    view.studios.find((item) => item.id === selected) || view.studios[0];
-  const result = view.results?.find((item) => item.studioId === studio?.id);
-  const me = view.players.find((player) => player.id === view.me.playerId);
-  const myStudio = studio?.members.includes(me?.id || "");
+  const studio = view.studios.find((s) => s.id === selected) || view.studios[0];
   if (!studio) return null;
+  const result = view.results?.find((r) => r.studioId === studio.id);
+  const personal = !!me && studio.members.includes(me.id);
+  const checkpoints = (
+    <div className="checkpoint-list">
+      {[
+        ["First melody", studio.originSnapshot],
+        ["Production", studio.productionSnapshot],
+        ["Final remix", studio.remixSnapshot],
+        ["Published release", studio.release?.music],
+      ].map(([label, music]) => (
+        <button
+          key={label as string}
+          disabled={!music}
+          onClick={() => void preview(music as Music)}
+        >
+          ▶ {label as string}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <>
-      <div className="section-intro">
-        <span className="eyebrow">Creation ≠ credit ≠ control</span>
-        <h1>
-          {view.stage === "history"
-            ? "Follow the contribution."
-            : "Who owns the beat?"}
-        </h1>
-        <p>
-          The rules assigned the outcome. This is a critique of the system, not
-          a judgment of the person playing Publisher.
-        </p>
-      </div>
+    <section className="reveal-workspace">
       <label>
         Explore a studio
-        <select
-          value={studio.id}
-          onChange={(event) => setSelected(event.target.value)}
-        >
-          {view.studios.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
+        <select value={studio.id} onChange={(e) => setSelected(e.target.value)}>
+          {view.studios.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+              {s.id === me?.studioId ? " · Your studio" : ""}
             </option>
           ))}
         </select>
       </label>
-      {view.stage === "ownership" && (
-        <>
-          <div className="reveal-grid">
-            <section className="panel">
-              <span className="eyebrow">Actual creation</span>
-              <h2>Many hands.</h2>
-              <p>
-                {studio.history?.length || 0} accepted contribution records
-                across melody, beat, bass, harmony, remix and branding.
-              </p>
-            </section>
-            <section className="panel">
-              <span className="eyebrow">Public release credit</span>
-              <h2>
-                {studio.release?.credit === "publisher"
-                  ? "Publisher"
-                  : studio.release?.credit === "studio"
-                    ? "Studio collective"
-                    : "All contributors"}
-              </h2>
-              <p>
-                {studio.release?.acknowledgment ||
-                  "Credit and compensation are independent."}
-              </p>
-            </section>
-            <section className="panel highlight">
-              <span className="eyebrow">Registered fictional rights</span>
-              <h2>Publisher · 100%</h2>
-              <p>
-                Publisher receives {dollars(result?.prizeCents || 0)}. Every
-                other responsibility receives $0 under the original rules.
-              </p>
-            </section>
-          </div>
-          {myStudio && me && (
-            <section className="panel personal-result">
-              <h2>{me.alias}, your contribution matters.</h2>
-              <p>
-                Your responsibility:{" "}
-                {me.roles.map((role) => ROLE_NAMES[role]).join(" + ")}.
-              </p>
-              <strong>
-                {dollars(
-                  me.roles.includes("publishing") ? result?.prizeCents || 0 : 0,
-                )}{" "}
-                fictional earnings
-              </strong>
-              <p>
-                {me.roles.includes("publishing")
-                  ? "100% registered in-game ownership. This does not claim you created the source tracks."
-                  : "0% registered in-game ownership, even though creative contributions are recorded."}
-              </p>
-              <p>
-                Public credit:{" "}
-                {studio.release?.credit === "contributors" ||
-                studio.release?.credit === "studio" ||
-                me.roles.includes("publishing")
-                  ? "Acknowledged"
-                  : "Not individually acknowledged"}
-                .
-              </p>
-            </section>
-          )}
-        </>
-      )}
-      <section className="panel">
-        <h2>Hear the work behind the release.</h2>
-        <div className="button-row">
-          {[
-            ["First submitted melody", studio.originSnapshot],
-            ["Production checkpoint", studio.productionSnapshot],
-            ["Final remix checkpoint", studio.remixSnapshot],
-            ["Locked release", studio.release?.music],
-          ].map(([label, music]) => (
-            <button
-              key={label as string}
-              disabled={!music}
-              onClick={() => void preview(music as Music)}
-            >
-              ▶ {label as string}
-            </button>
-          ))}
-        </div>
-        <p className="caption">
-          These are actual saved checkpoints, not an invented step-by-step
-          timeline. Missing checkpoints are unavailable.
-        </p>
-        <ol className="timeline">
-          {studio.history?.map((item) => (
-            <li key={item.id}>
-              <span>
-                {new Date(item.at).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                })}
-              </span>
-              <strong>{ROLE_NAMES[item.role]}</strong>
-              <p>
-                {item.action} ·{" "}
-                {item.playerId === "system"
-                  ? "Explicit system fallback"
-                  : view.me.kind === "projector"
-                    ? "Participant contribution"
-                    : view.players.find((player) => player.id === item.playerId)
-                        ?.alias || "Former participant"}{" "}
-                · revision {item.revision}
-              </p>
-              {item.snapshot && (
-                <button onClick={() => void preview(item.snapshot!)}>
-                  ▶ Play saved checkpoint
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section className="panel">
-        <h2>Who gets to turn sound into property?</h2>
-        <p>
-          What differs between creating, being acknowledged and receiving
-          payment? How might a sound carry community history beyond individual
-          ownership?
-        </p>
-        <p className="caption">
-          This simplified workshop is not a statement of current copyright law
-          or a recreation of historical financial arrangements.
-        </p>
-      </section>
-    </>
+      <TaskFlow
+        key={`${view.stage}:${studio.id}`}
+        label={
+          view.stage === "history"
+            ? "Follow the contribution"
+            : "Discover the rules"
+        }
+        screens={[
+          {
+            id: "result",
+            title:
+              view.stage === "history"
+                ? "Hear how your track grew"
+                : "Who owns the beat?",
+            content:
+              view.stage === "history" ? (
+                <div className="panel">
+                  <h2>{studio.name}</h2>
+                  {checkpoints}
+                  <p>These are actual saved checkpoints.</p>
+                </div>
+              ) : (
+                <>
+                  {personal && (
+                    <div className="panel personal-result">
+                      <h2>{me.alias}, your contribution matters.</h2>
+                      <p>{me.roles.map((r) => ROLE_NAMES[r]).join(" + ")}</p>
+                      <div className="personal-facts">
+                        <p>
+                          <span>Fictional earnings</span>
+                          <strong>
+                            {dollars(
+                              me.roles.includes("publishing")
+                                ? result?.prizeCents || 0
+                                : 0,
+                            )}
+                          </strong>
+                        </p>
+                        <p>
+                          <span>Registered in-game rights</span>
+                          <strong>
+                            {me.roles.includes("publishing") ? "100%" : "0%"}
+                          </strong>
+                        </p>
+                        <p>
+                          <span>Public credit</span>
+                          <strong>
+                            {studio.release?.credit === "contributors" ||
+                            studio.release?.credit === "studio" ||
+                            me.roles.includes("publishing")
+                              ? "Acknowledged"
+                              : "Not individually acknowledged"}
+                          </strong>
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="panel">
+                    <h2>Many hands. One registered owner.</h2>
+                    <p>
+                      {studio.history?.length || 0} accepted contribution
+                      records created this release.
+                    </p>
+                    <p>
+                      Public credit:{" "}
+                      {studio.release?.credit === "publisher"
+                        ? "Publisher"
+                        : studio.release?.credit === "studio"
+                          ? "Studio collective"
+                          : "All contributors"}
+                      .
+                    </p>
+                    <p>
+                      <strong>
+                        Publisher · 100% fictional ownership and{" "}
+                        {dollars(result?.prizeCents || 0)}.
+                      </strong>{" "}
+                      Other responsibilities receive $0 under the original
+                      rules.
+                    </p>
+                    <p className="caption">
+                      The system assigned this outcome. It does not mean the
+                      Publisher created every part.
+                    </p>
+                  </div>
+                  <TaskLink to="checkpoints">
+                    Listen to the contributions →
+                  </TaskLink>
+                </>
+              ),
+          },
+          ...(view.stage !== "history"
+            ? [
+                {
+                  id: "checkpoints",
+                  title: "Listen to the contributions",
+                  content: <section className="panel">{checkpoints}</section>,
+                },
+              ]
+            : []),
+          {
+            id: "timeline",
+            title: "Detailed contribution record",
+            description: "Accepted actions, attribution and saved versions",
+            content: (
+              <section className="panel">
+                <ol className="timeline">
+                  {studio.history?.map((h) => (
+                    <li key={h.id}>
+                      <strong>{ROLE_NAMES[h.role]}</strong>
+                      <p>
+                        {h.action} ·{" "}
+                        {h.playerId === "system"
+                          ? "Explicit system fallback"
+                          : view.me.kind === "projector"
+                            ? "Participant contribution"
+                            : view.players.find((p) => p.id === h.playerId)
+                                ?.alias || "Former participant"}
+                      </p>
+                      <small>
+                        {new Date(h.at).toLocaleTimeString()} · revision{" "}
+                        {h.revision}
+                      </small>
+                      {h.snapshot && (
+                        <button onClick={() => void preview(h.snapshot!)}>
+                          ▶ Play saved checkpoint
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ),
+          },
+          {
+            id: "reflect",
+            title: "Talk about the rules",
+            description: "Creation, acknowledgment, control and compensation",
+            content: (
+              <section className="panel">
+                <h2>Who gets to turn sound into property?</h2>
+                <p>
+                  What differs between creating, being acknowledged, and
+                  receiving payment?
+                </p>
+                <p>
+                  How might a sound carry community history beyond individual
+                  ownership?
+                </p>
+                <p className="caption">
+                  A fictional workshop, not a statement of current copyright law
+                  or historical financial arrangements.
+                </p>
+              </section>
+            ),
+          },
+        ]}
+      />
+    </section>
   );
 }
 export function Listening({
@@ -842,19 +1031,27 @@ export function Listening({
   send: Send;
   host: boolean;
   preview: Preview;
-  enableAudio: () => Promise<void>;
+  enableAudio: () => Promise<void | boolean>;
   outputId: string;
 }) {
-  const order = view.listeningOrder;
   const [now, setNow] = useState(Date.now());
-  const serverOffset = useRef(view.serverNow - Date.now());
+  const offset = useRef(view.serverNow - Date.now());
   useEffect(() => {
-    serverOffset.current = view.serverNow - Date.now();
+    offset.current = view.serverNow - Date.now();
   }, [view.serverNow]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 100);
+    const timer = setInterval(() => setNow(Date.now()), 150);
     return () => clearInterval(timer);
   }, []);
+  const [selected, setSelected] = useState(
+    view.playback.studioId || view.listeningOrder[0] || "",
+  );
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (view.playback.studioId) setSelected(view.playback.studioId);
+  }, [view.playback.studioId]);
+  const studio = view.studios.find((s) => s.id === selected);
   const duration = view.settings.listeningRepeats * 9.6;
   const position = Math.min(
     duration,
@@ -862,169 +1059,225 @@ export function Listening({
       0,
       view.playback.position +
         (view.playback.status === "playing"
-          ? (now + serverOffset.current - view.playback.startedAt) / 1000
+          ? (now + offset.current - view.playback.startedAt) / 1000
           : 0),
     ),
   );
-  const [selected, setSelected] = useState(
-    view.playback.studioId || order[0] || "",
-  );
-  const [status, setStatus] = useState("");
-  useEffect(() => {
-    if (view.playback.studioId) setSelected(view.playback.studioId);
-  }, [view.playback.studioId]);
-  const studio = view.studios.find((item) => item.id === selected);
-  return (
+  const playing = view.playback.status === "playing" && position < duration;
+  const card = (
     <>
       <div className="section-intro">
         <span className="eyebrow">The listening party</span>
-        <h1>
-          Give every studio
-          <br />
-          the same stage.
-        </h1>
-        <p>
-          Four bars. One original release. Equal listening time and normalized
-          classroom playback.
-        </p>
+        <h1>Hear every studio.</h1>
+        <p>Equal listening time. Original music made by the room.</p>
       </div>
-      {host && (
-        <label>
-          Listening order
-          <select
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            {order.map((id, index) => (
-              <option key={id} value={id}>
-                {index + 1}.{" "}
-                {view.studios.find((item) => item.id === id)?.release?.title ||
-                  "Release"}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {studio?.release && (
+      {studio?.release ? (
         <section className="listening-card panel">
           <Cover cover={studio.release.cover} title={studio.release.title} />
           <div>
             <span className="eyebrow">{studio.name}</span>
             <h2>{studio.release.title}</h2>
-            <p>
-              100 BPM · C minor ·{" "}
-              {view.settings.listeningRepeats === 2 ? "19.2" : "9.6"} seconds +
-              equal audio tail
+            <p className="playback-state">
+              {playing
+                ? "Playing in classroom"
+                : view.playback.status === "paused"
+                  ? "Classroom playback paused"
+                  : position >= duration
+                    ? "Track finished"
+                    : "Ready to listen"}
             </p>
-            <p className="tag">Classroom transport: {view.playback.status}</p>
             <label className="playback-progress">
               Classroom playback progress
               <progress max={duration} value={position} />
               <span>
-                {position.toFixed(1)} / {duration.toFixed(1)} seconds
+                {Math.floor(position)} / {Math.ceil(duration)} seconds
               </span>
             </label>
-            {host && (
+            {host ? (
               <>
-                <div className="button-row">
+                <div className="action-dock">
                   <button
-                    onClick={() =>
-                      void send("playback.control", { action: "previous" })
-                    }
-                  >
-                    ← Previous
-                  </button>
-                  <button
+                    disabled={busy}
                     className="primary"
                     onClick={async () => {
-                      await enableAudio();
-                      await send("playback.control", {
-                        action: "play",
-                        studioId: selected,
-                        outputId: view.playback.outputId || outputId,
-                      });
+                      if (busy) return;
+                      setBusy(true);
+                      try {
+                        if (playing) {
+                          await send("playback.control", { action: "pause" });
+                        } else {
+                          if ((await enableAudio()) === false) return;
+                          const ack = await send("playback.control", {
+                            action: "play",
+                            studioId: selected,
+                            outputId: view.playback.outputId || outputId,
+                            ...(position >= duration ? { position: 0 } : {}),
+                          });
+                          setStatus(
+                            ack.ok
+                              ? ""
+                              : ack.error || "Could not start playback",
+                          );
+                        }
+                      } finally {
+                        setBusy(false);
+                      }
                     }}
                   >
-                    ▶ Play in classroom
-                  </button>
-                  <button
-                    onClick={() =>
-                      void send("playback.control", { action: "pause" })
-                    }
-                  >
-                    Pause
-                  </button>
-                  <button
-                    onClick={() =>
-                      void send("playback.control", { action: "stop" })
-                    }
-                  >
-                    Stop
+                    {playing
+                      ? "Pause classroom playback"
+                      : view.playback.status === "paused"
+                        ? "Resume classroom playback"
+                        : "▶ Play in classroom"}
                   </button>
                   <button
                     onClick={() =>
                       void send("playback.control", { action: "next" })
                     }
                   >
-                    Next →
+                    Next track →
                   </button>
                 </div>
-                <div className="button-row">
-                  <button onClick={() => void preview(studio.release!.music)}>
-                    ▶ Private audition
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setStatus("Rendering and checking audio…");
-                      try {
-                        const rendered = await renderMusic(
-                          studio.release!.music,
-                          view.settings.listeningRepeats,
-                        );
-                        downloadBlob(
-                          rendered.wav,
-                          `${studio.release!.title.replace(/[^a-z0-9-]/gi, "_")}.wav`,
-                        );
-                        setStatus(
-                          `WAV ready · ${rendered.duration.toFixed(1)}s · peak ${rendered.peak.toFixed(3)}`,
-                        );
-                      } catch (error) {
-                        setStatus((error as Error).message);
-                      }
-                    }}
-                  >
-                    Render / download WAV
-                  </button>
-                </div>
+                <TaskLink to="queue">Choose a release</TaskLink>
                 <p role="status">{status}</p>
               </>
+            ) : view.settings.personalListening &&
+              view.me.kind !== "projector" ? (
+              <button onClick={() => void preview(studio.release!.music)}>
+                ▶ Personal replay · headphones
+              </button>
+            ) : (
+              <p>Listen to the classroom speakers. Your device stays silent.</p>
             )}
-            {!host &&
-              view.settings.personalListening &&
-              view.me.kind !== "projector" && (
-                <button onClick={() => void preview(studio.release!.music)}>
-                  ▶ Personal replay (use headphones)
-                </button>
-              )}
           </div>
         </section>
+      ) : (
+        <p className="notice">No released track is available yet.</p>
       )}
-      <div className="listening-order">
-        {order.map((id, index) => (
-          <span
-            key={id}
-            className={id === view.playback.studioId ? "selected" : ""}
-          >
-            {index + 1}. {view.studios.find((item) => item.id === id)?.name}
-          </span>
-        ))}
-      </div>
-      <p className="caption">
-        Only the designated host/projector browser plays classroom audio. Enable
-        audio there with a gesture. Participant devices stay silent unless
-        personal replay is explicitly enabled.
-      </p>
     </>
+  );
+  if (!host) return card;
+  return (
+    <TaskFlow
+      label="Listening party"
+      screens={[
+        { id: "listen", title: "Play for the room", content: card },
+        {
+          id: "queue",
+          title: "Choose a release",
+          description: "Shuffled listening order and transport controls",
+          content: (
+            <div className="panel">
+              <ol className="listening-queue">
+                {view.listeningOrder.map((id, i) => {
+                  const release = view.studios.find((s) => s.id === id);
+                  return (
+                    <li key={id}>
+                      <button
+                        aria-pressed={selected === id}
+                        onClick={async () => {
+                          if (
+                            id !== view.playback.studioId &&
+                            view.playback.status !== "stopped"
+                          )
+                            await send("playback.control", {
+                              action: "stop",
+                              studioId: id,
+                            });
+                          setSelected(id);
+                        }}
+                      >
+                        {i + 1}. {release?.release?.title || release?.name}
+                        {selected === id ? " · Selected" : ""}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <TaskLink to="listen" primary>
+                Back to playback →
+              </TaskLink>
+              <div className="button-row">
+                <button
+                  onClick={() =>
+                    void send("playback.control", { action: "previous" })
+                  }
+                >
+                  Previous track
+                </button>
+                <button
+                  onClick={() =>
+                    void send("playback.control", { action: "stop" })
+                  }
+                >
+                  Restart from beginning
+                </button>
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: "audition",
+          title: "Listen privately",
+          description: "Use headphones for an individual audition",
+          content: (
+            <div className="panel">
+              <p>{studio?.release?.title}</p>
+              <button
+                disabled={!studio?.release}
+                onClick={() => {
+                  if (studio?.release) void preview(studio.release.music);
+                }}
+              >
+                ▶ Private audition
+              </button>
+              <p>Only this device plays this preview.</p>
+            </div>
+          ),
+        },
+        {
+          id: "export",
+          title: "Download this track",
+          description: "Render a WAV for local, consented use",
+          content: (
+            <div className="panel">
+              <p>{studio?.release?.title}</p>
+              <p>
+                Keep downloads private unless participants have agreed to
+                sharing.
+              </p>
+              <button
+                className="primary"
+                disabled={busy || !studio?.release}
+                onClick={async () => {
+                  if (!studio?.release) return;
+                  setBusy(true);
+                  setStatus("Preparing your WAV…");
+                  try {
+                    const rendered = await renderMusic(
+                      studio.release.music,
+                      view.settings.listeningRepeats,
+                    );
+                    downloadBlob(
+                      rendered.wav,
+                      `${studio.release.title.replace(/[^a-z0-9-]/gi, "_")}.wav`,
+                    );
+                    setStatus("WAV ready ✓");
+                  } catch (e) {
+                    setStatus((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Download WAV
+              </button>
+              <p role="status">{status}</p>
+            </div>
+          ),
+        },
+      ]}
+    />
   );
 }
 export function StudioMix({
@@ -1039,6 +1292,28 @@ export function StudioMix({
   const [mute, setMute] = useState<string[]>([]);
   const [solo, setSolo] = useState<string | null>(null);
   const music = musicOf(studio);
+  const [playing, setPlaying] = useState(false);
+  const audition = (muted: string[], isolated: string | null) => {
+    if (music)
+      void preview({
+        ...music,
+        tracks: Object.fromEntries(
+          Object.entries(music.tracks).map(([kind, track]) => [
+            kind,
+            {
+              ...track,
+              volume:
+                muted.includes(kind) || (isolated && isolated !== kind)
+                  ? 0
+                  : track.volume,
+            },
+          ]),
+        ) as Music["tracks"],
+      });
+  };
+  useEffect(() => {
+    if (playing && preview.isPlaying?.()) audition(mute, solo);
+  }, [mute, solo]);
   return (
     <section className="panel mix-panel">
       <div className="panel-title">
@@ -1049,22 +1324,8 @@ export function StudioMix({
         <button
           disabled={!music}
           onClick={() => {
-            if (music)
-              void preview({
-                ...music,
-                tracks: Object.fromEntries(
-                  Object.entries(music.tracks).map(([kind, track]) => [
-                    kind,
-                    {
-                      ...track,
-                      volume:
-                        mute.includes(kind) || (solo && solo !== kind)
-                          ? 0
-                          : track.volume,
-                    },
-                  ]),
-                ) as Music["tracks"],
-              });
+            setPlaying(true);
+            audition(mute, solo);
           }}
         >
           ▶ Preview working mix
@@ -1088,10 +1349,7 @@ export function StudioMix({
                     .join(", ") || "Not assigned"}
                 </span>
               )}
-              <span>
-                {track.notes.length} notes · {track.instrument} · r
-                {track.revision}
-              </span>
+              <span>{track.notes.length} saved notes</span>
               <div
                 className="pattern-mini"
                 role="img"

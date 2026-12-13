@@ -684,6 +684,26 @@ export function mutateRoom(room: Room, p: Principal, command: Command): Ack {
       audit(room, p, "Assigned roles manually");
       break;
     }
+    case "help.request": {
+      const player = room.players.find((x) => x.id === p.playerId);
+      requireThat(
+        player && !player.spectator,
+        "Only participants can request host help.",
+      );
+      room.helpRequests = [
+        ...(room.helpRequests || []).filter((r) => r.playerId !== player.id),
+        { playerId: player.id, at: Date.now() },
+      ];
+      break;
+    }
+    case "help.resolve": {
+      hostOnly(p);
+      const playerId = z.string().parse(data.playerId);
+      room.helpRequests = (room.helpRequests || []).filter(
+        (r) => r.playerId !== playerId,
+      );
+      break;
+    }
     case "player.ready":
     case "player.ack": {
       const player = room.players.find((x) => x.id === p.playerId);
@@ -691,9 +711,14 @@ export function mutateRoom(room: Room, p: Principal, command: Command): Ack {
         player && !player.spectator,
         "Only participants can mark readiness.",
       );
-      if (command.type === "player.ready")
+      if (command.type === "player.ready") {
+        if (data.expectedPhaseEpoch !== undefined)
+          requireThat(
+            data.expectedPhaseEpoch === room.phaseEpoch,
+            "The activity changed. Review your current task.",
+          );
         player.ready = z.boolean().parse(data.ready);
-      else player.acknowledged = true;
+      } else player.acknowledged = true;
       break;
     }
     case "phase.next":
@@ -761,6 +786,9 @@ export function mutateRoom(room: Room, p: Principal, command: Command): Ack {
       track.revision = (previous?.revision || 0) + 1;
       if (share) {
         studio.tracks[kind] = track;
+        // A shared save consumes this player's saved working draft for this part.
+        // Never remove another player's draft or any historical checkpoint.
+        if (studio.drafts[player.id]) delete studio.drafts[player.id][kind];
         record(room, p, studio, kind, "Applied source track");
         if (
           room.stage === "origin" &&
@@ -772,7 +800,19 @@ export function mutateRoom(room: Room, p: Principal, command: Command): Ack {
         studio.drafts[player.id] ||= {};
         studio.drafts[player.id][kind] = track;
       }
-      player.ready = false;
+      // Finish the source task atomically with its accepted save. Combined-role
+      // players are not ready until their other assigned source parts are saved.
+      player.ready =
+        data.finish === true &&
+        player.roles
+          .filter((role): role is TrackKind =>
+            ["melody", "drums", "bass", "harmony"].includes(role),
+          )
+          .every((role) =>
+            room.stage === "origin" && role !== "melody"
+              ? (studio.drafts[player.id]?.[role]?.revision ?? 0) > 0
+              : studio.tracks[role].revision > 0,
+          );
       break;
     }
     case "arrangement.save": {
