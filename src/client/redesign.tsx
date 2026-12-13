@@ -219,26 +219,28 @@ export function RedesignWorkspace({
     );
     if (ack.ok) setDirty(false);
   };
-  return (
-    <>
-      <div className="split">
-        <section className="panel">
-          <span className="eyebrow">Rewrite the rules · together</span>
-          <h2>What would a fair industry look like?</h2>
-          <p>
-            Revenue, control and credit answer three different questions. Every
-            studio has one proposal and an equal voice in the final model.
-          </p>
-          <p>
-            <strong>Facilitator:</strong>{" "}
-            {view.players.find((player) => player.id === redesign.facilitatorId)
-              ?.alias || "Assigned studio member"}{" "}
-            ·{" "}
-            <strong>
-              {redesign.approvals.length}/{required}
-            </strong>{" "}
-            approvals needed
-          </p>
+  const overview = (
+    <div className="split">
+      <section className="panel">
+        <span className="eyebrow">Rewrite the rules · together</span>
+        <h2>What would a fair industry look like?</h2>
+        <p>
+          {facilitator
+            ? "Save your plan, ask your studio to approve it, then submit."
+            : "Review your studio’s plan. Approve it or ask for a change."}
+        </p>
+        <p>
+          <strong>Facilitator:</strong>{" "}
+          {view.players.find((player) => player.id === redesign.facilitatorId)
+            ?.alias || "Assigned studio member"}{" "}
+          ·{" "}
+          <strong>
+            {redesign.approvals.length}/{required}
+          </strong>{" "}
+          approvals needed
+        </p>
+        <details>
+          <summary>Approval details</summary>
           <div className="member-list">
             {members.map((player) => (
               <span key={player!.id}>
@@ -257,69 +259,79 @@ export function RedesignWorkspace({
             approvals. Your private edits below do not change the shared
             proposal until saved or adopted.
           </p>
-          <div className="button-row">
+        </details>
+        <div className="button-row">
+          <button
+            disabled={view.clock.paused}
+            onClick={async () => {
+              const ack = await send(
+                "redesign.approve",
+                { approve: true },
+                redesign.draft.revision,
+              );
+              setMessage(
+                ack.ok
+                  ? "You approved the current shared proposal."
+                  : ack.error || "Could not approve",
+              );
+            }}
+          >
+            Approve shared proposal
+          </button>
+          <button
+            disabled={view.clock.paused}
+            onClick={async () => {
+              const ack = await send(
+                "redesign.approve",
+                { approve: false },
+                redesign.draft.revision,
+              );
+              setMessage(
+                ack.ok
+                  ? "Revision requested."
+                  : ack.error || "Could not request",
+              );
+            }}
+          >
+            Request revision
+          </button>
+          {facilitator && (
             <button
-              disabled={view.clock.paused}
+              className="primary"
+              disabled={
+                redesign.approvals.length < required || view.clock.paused
+              }
               onClick={async () => {
-                const ack = await send(
-                  "redesign.approve",
-                  { approve: true },
-                  redesign.draft.revision,
-                );
+                const ack = await send("redesign.submit");
                 setMessage(
                   ack.ok
-                    ? "You approved the current shared proposal."
-                    : ack.error || "Could not approve",
+                    ? "Studio proposal submitted."
+                    : ack.error || "Could not submit",
                 );
               }}
             >
-              Approve shared proposal
+              {redesign.submitted
+                ? "Proposal submitted ✓"
+                : "Submit studio proposal"}
             </button>
-            <button
-              disabled={view.clock.paused}
-              onClick={async () => {
-                const ack = await send(
-                  "redesign.approve",
-                  { approve: false },
-                  redesign.draft.revision,
-                );
-                setMessage(
-                  ack.ok
-                    ? "Revision requested."
-                    : ack.error || "Could not request",
-                );
-              }}
-            >
-              Request revision
-            </button>
-            {facilitator && (
-              <button
-                className="primary"
-                disabled={
-                  redesign.approvals.length < required || view.clock.paused
-                }
-                onClick={async () => {
-                  const ack = await send("redesign.submit");
-                  setMessage(
-                    ack.ok
-                      ? "Studio proposal submitted."
-                      : ack.error || "Could not submit",
-                  );
-                }}
-              >
-                {redesign.submitted
-                  ? "Proposal submitted ✓"
-                  : "Submit studio proposal"}
-              </button>
-            )}
-          </div>
-        </section>
-        <ProposalCard
-          title="Current shared proposal"
-          proposal={redesign.draft}
-          note={`Revision ${redesign.draft.revision} · ${redesign.submitted ? "Submitted" : redesign.unresolved ? "Host-confirmed unresolved" : "In discussion"}`}
-        />
-      </div>
+          )}
+        </div>
+        <p role="status">{message}</p>
+      </section>
+      <ProposalCard
+        title="Current shared proposal"
+        proposal={redesign.draft}
+        note={`Revision ${redesign.draft.revision} · ${redesign.submitted ? "Submitted" : redesign.unresolved ? "Host-confirmed unresolved" : "In discussion"}`}
+      />
+    </div>
+  );
+  const editor = (
+    <details className="workspace-extra proposal-editor" open={facilitator}>
+      <summary>
+        {facilitator
+          ? "Build your studio’s proposal"
+          : "Suggest a different plan"}
+      </summary>
       <section className="panel">
         <div className="panel-title">
           <h2>
@@ -382,65 +394,72 @@ export function RedesignWorkspace({
                 Equal responsibility gives each task one share. Equal people
                 gives each person one share and splits it across their tasks.
               </p>
-              {ROLES.map((role) => (
-                <div className="allocation-row" key={role}>
-                  <label htmlFor={`revenue-${role}`}>
-                    {ROLE_NAMES[role]}
-                    <small>
-                      {members
-                        .filter((person) => person!.roles.includes(role))
-                        .map((person) => person!.alias)
-                        .join(", ") || "Unassigned"}
-                    </small>
-                  </label>
-                  <input
-                    id={`revenue-${role}`}
-                    type="number"
-                    step=".01"
-                    min="0"
-                    max="100"
-                    value={draft.revenue[role] / 100}
-                    onChange={(event) =>
+              <ShareBars shares={draft.revenue} />
+              <details className="allocation-custom">
+                <summary>Adjust revenue percentages</summary>
+                {ROLES.map((role) => (
+                  <div className="allocation-row" key={role}>
+                    <label htmlFor={`revenue-${role}`}>
+                      {ROLE_NAMES[role]}
+                      <small>
+                        {members
+                          .filter((person) => person!.roles.includes(role))
+                          .map((person) => person!.alias)
+                          .join(", ") || "Unassigned"}
+                      </small>
+                    </label>
+                    <input
+                      id={`revenue-${role}`}
+                      type="number"
+                      step=".01"
+                      min="0"
+                      max="100"
+                      value={draft.revenue[role] / 100}
+                      onChange={(event) =>
+                        edit({
+                          ...draft,
+                          revenue: {
+                            ...draft.revenue,
+                            [role]: Math.round(
+                              Number(event.target.value) * 100,
+                            ),
+                          },
+                        })
+                      }
+                    />
+                    <span>
+                      % ·{" "}
+                      {dollars(
+                        Math.floor((preview * draft.revenue[role]) / 10000),
+                      )}
+                    </span>
+                  </div>
+                ))}
+                <p className={revenueTotal === 10000 ? "success" : "warn"}>
+                  Allocated {pct(revenueTotal)} · remaining{" "}
+                  {pct(10000 - revenueTotal)}
+                </p>
+                <button
+                  onClick={() => {
+                    const last = ROLES[ROLES.length - 1];
+                    const value =
+                      10000 -
+                      ROLES.filter((role) => role !== last).reduce(
+                        (sum, role) => sum + draft.revenue[role],
+                        0,
+                      );
+                    if (value >= 0)
                       edit({
                         ...draft,
-                        revenue: {
-                          ...draft.revenue,
-                          [role]: Math.round(Number(event.target.value) * 100),
-                        },
-                      })
-                    }
-                  />
-                  <span>
-                    % ·{" "}
-                    {dollars(
-                      Math.floor((preview * draft.revenue[role]) / 10000),
-                    )}
-                  </span>
-                </div>
-              ))}
-              <p className={revenueTotal === 10000 ? "success" : "warn"}>
-                Allocated {pct(revenueTotal)} · remaining{" "}
-                {pct(10000 - revenueTotal)}
-              </p>
-              <button
-                onClick={() => {
-                  const last = ROLES[ROLES.length - 1];
-                  const value =
-                    10000 -
-                    ROLES.filter((role) => role !== last).reduce(
-                      (sum, role) => sum + draft.revenue[role],
-                      0,
-                    );
-                  if (value >= 0)
-                    edit({
-                      ...draft,
-                      revenue: { ...draft.revenue, [last]: value },
-                    });
-                  else setMessage("Reduce the other shares below 100% first.");
-                }}
-              >
-                Balance remaining share to Publisher
-              </button>
+                        revenue: { ...draft.revenue, [last]: value },
+                      });
+                    else
+                      setMessage("Reduce the other shares below 100% first.");
+                  }}
+                >
+                  Balance remaining share to Publisher
+                </button>
+              </details>
             </>
           )}
           {tab === "control" && (
@@ -465,55 +484,61 @@ export function RedesignWorkspace({
                   </button>
                 ))}
               </div>
-              {[...ROLES, "common" as const].map((role) => (
-                <div className="allocation-row" key={role}>
-                  <label htmlFor={`control-${role}`}>
-                    {role === "common"
-                      ? "Common / open control"
-                      : ROLE_NAMES[role]}
-                  </label>
-                  <input
-                    id={`control-${role}`}
-                    type="number"
-                    min="0"
-                    max="100"
-                    step=".01"
-                    value={draft.control[role] / 100}
-                    onChange={(event) =>
+              <ShareBars shares={draft.control} control />
+              <details className="allocation-custom">
+                <summary>Adjust control percentages</summary>
+                {[...ROLES, "common" as const].map((role) => (
+                  <div className="allocation-row" key={role}>
+                    <label htmlFor={`control-${role}`}>
+                      {role === "common"
+                        ? "Common / open control"
+                        : ROLE_NAMES[role]}
+                    </label>
+                    <input
+                      id={`control-${role}`}
+                      type="number"
+                      min="0"
+                      max="100"
+                      step=".01"
+                      value={draft.control[role] / 100}
+                      onChange={(event) =>
+                        edit({
+                          ...draft,
+                          control: {
+                            ...draft.control,
+                            [role]: Math.round(
+                              Number(event.target.value) * 100,
+                            ),
+                          },
+                        })
+                      }
+                    />
+                    <span>%</span>
+                  </div>
+                ))}
+                <p className={controlTotal === 10000 ? "success" : "warn"}>
+                  Allocated {pct(controlTotal)} · remaining{" "}
+                  {pct(10000 - controlTotal)}
+                </p>
+                <button
+                  onClick={() => {
+                    const value =
+                      10000 -
+                      ROLES.reduce((sum, role) => sum + draft.control[role], 0);
+                    if (value >= 0)
                       edit({
                         ...draft,
-                        control: {
-                          ...draft.control,
-                          [role]: Math.round(Number(event.target.value) * 100),
-                        },
-                      })
-                    }
-                  />
-                  <span>%</span>
-                </div>
-              ))}
-              <p className={controlTotal === 10000 ? "success" : "warn"}>
-                Allocated {pct(controlTotal)} · remaining{" "}
-                {pct(10000 - controlTotal)}
-              </p>
-              <button
-                onClick={() => {
-                  const value =
-                    10000 -
-                    ROLES.reduce((sum, role) => sum + draft.control[role], 0);
-                  if (value >= 0)
-                    edit({
-                      ...draft,
-                      control: { ...draft.control, common: value },
-                    });
-                  else
-                    setMessage(
-                      "Reduce the responsibility control shares first.",
-                    );
-                }}
-              >
-                Balance remaining to common control
-              </button>
+                        control: { ...draft.control, common: value },
+                      });
+                    else
+                      setMessage(
+                        "Reduce the responsibility control shares first.",
+                      );
+                  }}
+                >
+                  Balance remaining to common control
+                </button>
+              </details>
               <label>
                 Access policy
                 <select
@@ -538,6 +563,13 @@ export function RedesignWorkspace({
                 Whose contribution deserves acknowledgment? Credit does not
                 automatically grant revenue or control.
               </p>
+              <button
+                onClick={() =>
+                  edit({ ...draft, credits: [...ROLES], community: true })
+                }
+              >
+                Credit everyone
+              </button>
               <div className="checks">
                 {ROLES.map((role) => (
                   <label key={role}>
@@ -604,8 +636,22 @@ export function RedesignWorkspace({
             </button>
           </div>
         </fieldset>
-        <p role="status">{message}</p>
       </section>
+    </details>
+  );
+  return (
+    <>
+      {facilitator ? (
+        <>
+          {editor}
+          {overview}
+        </>
+      ) : (
+        <>
+          {overview}
+          {editor}
+        </>
+      )}
       {Object.entries(redesign.suggestions).map(([id, proposal]) => (
         <div key={id}>
           <ProposalCard

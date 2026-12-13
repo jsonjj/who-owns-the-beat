@@ -157,19 +157,7 @@ test("explicit solo practice exercises real sequencer editing and audio controls
     .click();
   await expect(page.locator(".practice-banner")).toBeVisible();
   await page
-    .getByRole("button", { name: "Lock lobby & assign roles →", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Meet your roles", exact: true }).last(),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Next screen →", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Origin briefing", exact: true }).last(),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Start activity →", exact: true })
+    .getByRole("button", { name: "Start making music →", exact: true })
     .click();
   const editor = page.getByRole("region", { name: "Originator editor" });
   await expect(editor).toBeVisible();
@@ -186,7 +174,9 @@ test("explicit solo practice exercises real sequencer editing and audio controls
   );
   await editor.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(note).toHaveAttribute("aria-pressed", before!);
+  await editor.getByText("More sound & editing tools", { exact: true }).click();
   await editor.getByRole("button", { name: "Redo", exact: true }).click();
+  await editor.getByText("More sound & editing tools", { exact: true }).click();
   await editor
     .getByRole("button", { name: "Simple starter", exact: true })
     .click();
@@ -248,4 +238,110 @@ test("hash navigation refreshes join prefill and host form without a page reload
   await expect(
     page.getByLabel("Host setup secret", { exact: true }),
   ).toBeVisible();
+});
+
+test("practice focuses on one task with optional tools and one-click audio", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Try solo practice ↗", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Start making music →", exact: true })
+    .click();
+  const editor = page.getByRole("region", { name: "Originator editor" });
+  await expect(editor).toBeVisible();
+  await expect(page.locator(".host-controls")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Make the drop yours.", exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    page.getByLabel("Release title", { exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    page.getByLabel("New note strength", { exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    editor.getByRole("button", { name: "Simple starter", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Enable audio", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "♫ Audio", exact: true }),
+  ).toBeVisible();
+  await editor.getByText("More sound & editing tools", { exact: true }).click();
+  await expect(
+    editor.getByLabel("New note strength", { exact: true }),
+  ).toBeVisible();
+  await editor.getByLabel("New note strength", { exact: true }).fill("0.6");
+  await editor.getByText("More sound & editing tools", { exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Simple starter", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Share first melody", exact: true })
+    .click();
+  await expect(editor.getByRole("status")).toContainText(
+    "Shared with your studio",
+  );
+  await expect(
+    page.getByRole("button", { name: "Share in Production", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight),
+  ).toBeLessThan(2200);
+  const skipLink = page.locator(".skip-link");
+  await expect(skipLink).toHaveCSS("clip-path", "inset(50%)");
+  await skipLink.focus();
+  await expect(skipLink).toHaveCSS("clip-path", "none");
+  await editor
+    .getByRole("button", { name: "Simple starter", exact: true })
+    .click();
+  await fits(page);
+  await accessible(page);
+  await page.screenshot({
+    path: evidence("focused-editor-mobile"),
+    fullPage: true,
+  });
+  await page.getByText("Practice options", { exact: true }).click();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page
+    .getByRole("button", { name: "Start over practice", exact: true })
+    .click();
+  await expect(page.getByLabel("Room code", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Try solo practice ↗", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Start making music →", exact: true }),
+  ).toBeVisible();
+});
+
+test("host setup starts with essentials and retains optional workshop settings", async ({
+  page,
+}) => {
+  await page.goto("/#/host");
+  await expect(
+    page.getByLabel("Host setup secret", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Workshop name", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Creation time", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Team formation", exact: true }),
+  ).not.toBeVisible();
+  await page.getByText("Workshop options", { exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Team formation", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Team formation", exact: true })
+    .selectOption("auto");
+  await page
+    .getByRole("combobox", { name: "Role assignment", exact: true })
+    .selectOption("preferences");
+  await fits(page);
+  await accessible(page);
 });

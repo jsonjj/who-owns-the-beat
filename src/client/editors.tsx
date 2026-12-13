@@ -39,6 +39,7 @@ export function TrackEditor({
   send,
   preview,
   playhead,
+  stop,
 }: {
   kind: TrackKind;
   studio: StudioView;
@@ -46,6 +47,7 @@ export function TrackEditor({
   send: Send;
   preview: Preview;
   playhead: number;
+  stop: () => void;
 }) {
   const base = view.ownDrafts?.[kind] ?? studio.tracks?.[kind];
   const [track, setTrack] = useState<Track>(base!);
@@ -88,6 +90,7 @@ export function TrackEditor({
     setMessage("Private unsaved edits");
     localStorage.setItem(key, JSON.stringify(next));
   };
+  const privateOnly = view.stage === "origin" && kind !== "melody";
   if (!base || !track) return <p>Waiting for your studio instruments.</p>;
   const size = kind === "drums" ? 16 : kind === "harmony" ? 4 : 8,
     total = kind === "drums" ? 32 : kind === "harmony" ? 4 : 16;
@@ -222,7 +225,10 @@ export function TrackEditor({
           </button>
         </div>
       )}
-      <div className="controls">
+      <p className="editor-hint">
+        Tap a square to add or remove a note. Start with a pattern if you like.
+      </p>
+      <div className="editor-quick-controls">
         <label>
           Sound
           <select
@@ -238,56 +244,20 @@ export function TrackEditor({
             ))}
           </select>
         </label>
-        <label>
-          Track volume
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step=".01"
-            value={track.volume}
-            onChange={(event) =>
-              change({ ...track, volume: Number(event.target.value) })
-            }
-          />
-        </label>
-        {kind !== "drums" && kind !== "harmony" && (
-          <>
-            <label>
-              Note length
-              <select
-                value={length}
-                onChange={(event) => setLength(Number(event.target.value))}
-              >
-                <option value="1">Short · ⅛</option>
-                <option value="2">Medium · ¼</option>
-                <option value="4">Long · ½</option>
-              </select>
-            </label>
-            <label>
-              Octave
-              <select
-                value={octave}
-                onChange={(event) => setOctave(Number(event.target.value))}
-              >
-                <option value="-12">Low</option>
-                <option value="0">Middle</option>
-                {kind !== "bass" && <option value="12">High</option>}
-              </select>
-            </label>
-          </>
-        )}
-        <label>
-          New note strength
-          <input
-            type="range"
-            min=".1"
-            max="1"
-            step=".05"
-            value={velocity}
-            onChange={(event) => setVelocity(Number(event.target.value))}
-          />
-        </label>
+        <div className="button-row">
+          <button onClick={() => preset("minimal")}>Simple starter</button>
+          <button
+            disabled={!undo.length}
+            onClick={() => {
+              setRedo([...redo, track]);
+              setTrack(undo[undo.length - 1]);
+              setUndo(undo.slice(0, -1));
+              setDirty(true);
+            }}
+          >
+            Undo
+          </button>
+        </div>
       </div>
       {kind !== "harmony" && (
         <div className="tabs" aria-label="Bar">
@@ -352,124 +322,168 @@ export function TrackEditor({
           })}
         </div>
       </div>
-      <div className="button-row">
-        <button onClick={() => preset("minimal")}>Simple starter</button>
-        <button onClick={() => preset("syncopated")}>Moving starter</button>
-        <button
-          onClick={() => {
-            const notes = Array.from({ length: total }, (_, step) => ({
-              step,
-              pitch:
-                pitches[kind][
-                  Math.floor(Math.random() * pitches[kind].length)
-                ] + (kind === "melody" || kind === "bass" ? octave : 0),
-              length: 1,
-              velocity: 0.5 + Math.random() * 0.3,
-            })).filter(() => Math.random() < 0.35);
-            change({ ...track, notes });
-          }}
-        >
-          Randomize this track
-        </button>
-        {kind !== "harmony" && (
+      {kind !== "harmony" && (
+        <p className="grid-scroll-hint">Swipe sideways for more steps →</p>
+      )}
+      <details className="editor-tools">
+        <summary>More sound & editing tools</summary>
+        <div className="controls">
+          <label>
+            Track volume
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={track.volume}
+              onChange={(event) =>
+                change({ ...track, volume: Number(event.target.value) })
+              }
+            />
+          </label>
+          {kind !== "drums" && kind !== "harmony" && (
+            <>
+              <label>
+                Note length
+                <select
+                  value={length}
+                  onChange={(event) => setLength(Number(event.target.value))}
+                >
+                  <option value="1">Short · ⅛</option>
+                  <option value="2">Medium · ¼</option>
+                  <option value="4">Long · ½</option>
+                </select>
+              </label>
+              <label>
+                Octave
+                <select
+                  value={octave}
+                  onChange={(event) => setOctave(Number(event.target.value))}
+                >
+                  <option value="-12">Low</option>
+                  <option value="0">Middle</option>
+                  {kind !== "bass" && <option value="12">High</option>}
+                </select>
+              </label>
+            </>
+          )}
+          <label>
+            New note strength
+            <input
+              type="range"
+              min=".1"
+              max="1"
+              step=".05"
+              value={velocity}
+              onChange={(event) => setVelocity(Number(event.target.value))}
+            />
+          </label>
+        </div>
+        <div className="button-row">
+          <button onClick={() => preset("syncopated")}>Moving starter</button>
           <button
             onClick={() => {
-              const start = bar * size;
-              const notes = track.notes
-                .filter(
-                  (note) => note.step >= start && note.step < start + size,
-                )
-                .map((note) => ({
-                  ...note,
-                  step: note.step - start + (1 - bar) * size,
-                }));
-              change({
-                ...track,
-                notes: [
-                  ...track.notes.filter(
-                    (note) => note.step >= start && note.step < start + size,
-                  ),
-                  ...notes,
-                ],
-              });
+              const notes = Array.from({ length: total }, (_, step) => ({
+                step,
+                pitch:
+                  pitches[kind][
+                    Math.floor(Math.random() * pitches[kind].length)
+                  ] + (kind === "melody" || kind === "bass" ? octave : 0),
+                length: 1,
+                velocity: 0.5 + Math.random() * 0.3,
+              })).filter(() => Math.random() < 0.35);
+              change({ ...track, notes });
             }}
           >
-            Copy bar to other bar
+            Randomize this track
           </button>
+          {kind !== "harmony" && (
+            <button
+              onClick={() => {
+                const start = bar * size;
+                const notes = track.notes
+                  .filter(
+                    (note) => note.step >= start && note.step < start + size,
+                  )
+                  .map((note) => ({
+                    ...note,
+                    step: note.step - start + (1 - bar) * size,
+                  }));
+                change({
+                  ...track,
+                  notes: [
+                    ...track.notes.filter(
+                      (note) => note.step >= start && note.step < start + size,
+                    ),
+                    ...notes,
+                  ],
+                });
+              }}
+            >
+              Copy bar to other bar
+            </button>
+          )}
+          <button
+            disabled={!redo.length}
+            onClick={() => {
+              setUndo([...undo, track]);
+              setTrack(redo[redo.length - 1]);
+              setRedo(redo.slice(0, -1));
+              setDirty(true);
+            }}
+          >
+            Redo
+          </button>
+          <button
+            onClick={() => {
+              if (
+                !dirty ||
+                confirm(
+                  "Replace unsaved edits with the latest accepted version? Your device draft remains available until you save.",
+                )
+              ) {
+                setTrack(base);
+                setDirty(false);
+                setUndo([]);
+                setRedo([]);
+                setMessage("Latest accepted version loaded.");
+              }
+            }}
+          >
+            Reload accepted version
+          </button>
+          <button
+            onClick={() => {
+              if (confirm("Clear this track? You can undo."))
+                change({ ...track, notes: [] });
+            }}
+          >
+            Clear
+          </button>
+        </div>
+        {!privateOnly && (
+          <button onClick={() => void save(false)}>Save private draft</button>
         )}
-        <button
-          disabled={!undo.length}
-          onClick={() => {
-            setRedo([...redo, track]);
-            setTrack(undo[undo.length - 1]);
-            setUndo(undo.slice(0, -1));
-            setDirty(true);
-          }}
-        >
-          Undo
-        </button>
-        <button
-          disabled={!redo.length}
-          onClick={() => {
-            setUndo([...undo, track]);
-            setTrack(redo[redo.length - 1]);
-            setRedo(redo.slice(0, -1));
-            setDirty(true);
-          }}
-        >
-          Redo
-        </button>
-        <button
-          onClick={() => {
-            if (
-              !dirty ||
-              confirm(
-                "Replace unsaved edits with the latest accepted version? Your device draft remains available until you save.",
-              )
-            ) {
-              setTrack(base);
-              setDirty(false);
-              setUndo([]);
-              setRedo([]);
-              setMessage("Latest accepted version loaded.");
-            }
-          }}
-        >
-          Reload accepted version
-        </button>
-        <button
-          onClick={() => {
-            if (confirm("Clear this track? You can undo."))
-              change({ ...track, notes: [] });
-          }}
-        >
-          Clear
-        </button>
-      </div>
+      </details>
       <div className="save-row">
-        <button onClick={() => void audition()}>▶ Preview my edits</button>
-        <button onClick={() => void save(false)}>Save private draft</button>
-        <button
-          className="primary"
-          disabled={view.stage === "origin" && kind !== "melody"}
-          onClick={() => void save(true)}
-        >
-          {view.stage === "origin"
-            ? kind === "melody"
+        <button onClick={() => (playhead >= 0 ? stop() : void audition())}>
+          {playhead >= 0 ? "■ Stop preview" : "▶ Preview my edits"}
+        </button>
+        <button className="primary" onClick={() => void save(!privateOnly)}>
+          {privateOnly
+            ? "Save private draft"
+            : view.stage === "origin"
               ? "Share first melody"
-              : "Share in Production"
-            : "Apply to studio"}
+              : "Apply to studio"}
         </button>
         <span role="status" className={dirty ? "warn" : "muted"}>
-          {message || `Saved revision ${base.revision}`}
+          {message || "Ready when you are"}
         </span>
       </div>
       <p className="caption">
-        {view.stage === "origin" && kind !== "melody"
-          ? "During Origin your work stays private. Apply it when Production opens. "
-          : ""}
-        Only this instrument changes. Other studio tracks stay intact. Sharing
-        records your contribution; private drafts are only visible to you.
+        {privateOnly
+          ? "Only you can hear this draft. Share it when production opens."
+          : "Sharing saves your part to the studio. You can keep editing until the host moves on."}
       </p>
     </section>
   );
@@ -479,11 +493,13 @@ export function RemixEditor({
   send,
   preview,
   editable,
+  finalSelection = false,
 }: {
   studio: StudioView;
   send: Send;
   preview: Preview;
   editable: boolean;
+  finalSelection?: boolean;
 }) {
   const [candidate, setCandidate] = useState<0 | 1>(0);
   const base = studio.remixCandidates?.[candidate] ?? studio.arrangement;
@@ -639,35 +655,31 @@ export function RemixEditor({
           ▶ Compare original
         </button>
         {editable ? (
-          <>
-            <button
-              className="primary"
-              onClick={async () => {
-                const ack = await send(
-                  "arrangement.save",
-                  { arrangement, candidate },
-                  base?.revision,
-                );
+          <button
+            className="primary"
+            onClick={async () => {
+              const saved = await send(
+                "arrangement.save",
+                { arrangement, candidate },
+                base?.revision,
+              );
+              if (!saved.ok) {
+                setMessage(saved.error || "Could not save");
+                return;
+              }
+              if (finalSelection) {
+                const selected = await send("remix.select", { candidate });
                 setMessage(
-                  ack.ok ? "Candidate saved" : ack.error || "Could not save",
-                );
-              }}
-            >
-              Save candidate
-            </button>
-            <button
-              onClick={async () => {
-                const ack = await send("remix.select", { candidate });
-                setMessage(
-                  ack.ok
+                  selected.ok
                     ? "Final candidate selected"
-                    : ack.error || "Could not select",
+                    : selected.error ||
+                        "Saved, but could not select. Try again.",
                 );
-              }}
-            >
-              Select as final
-            </button>
-          </>
+              } else setMessage("Arrangement idea saved");
+            }}
+          >
+            {finalSelection ? "Use this remix" : "Save arrangement idea"}
+          </button>
         ) : (
           <button
             onClick={async () => {

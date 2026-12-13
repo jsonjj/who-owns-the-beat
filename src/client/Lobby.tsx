@@ -145,24 +145,39 @@ export default function Lobby({
           studio needs 4–6 people
         </p>
       </div>
-      <JoinCard view={view} />
+      {host || projector ? (
+        <JoinCard view={view} />
+      ) : (
+        <details className="workspace-extra">
+          <summary>Invite someone to this room</summary>
+          <JoinCard view={view} />
+        </details>
+      )}
       {canCreate && (
-        <form className="inline-form panel" onSubmit={create}>
-          <label>
-            New studio name
-            <input
-              required
-              minLength={1}
-              maxLength={40}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Name your sound"
-            />
-          </label>
-          <button type="submit" className="primary">
-            Create studio
-          </button>
-        </form>
+        <details
+          className="studio-create"
+          open={
+            host || !view.studios.some((studio) => studio.members.length < 6)
+          }
+        >
+          <summary>Create a new studio</summary>
+          <form className="inline-form panel" onSubmit={create}>
+            <label>
+              New studio name
+              <input
+                required
+                minLength={1}
+                maxLength={40}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Name your sound"
+              />
+            </label>
+            <button type="submit" className="primary">
+              Create studio
+            </button>
+          </form>
+        </details>
       )}
       <div className="studio-grid">
         {view.studios.map((studio, index) => (
@@ -533,6 +548,7 @@ export default function Lobby({
           </p>
           <button
             className={me.ready ? "selected" : "primary"}
+            disabled={!me.studioId}
             onClick={() => void send("player.ready", { ready: !me.ready })}
           >
             {me.ready ? "Ready ✓ · keep exploring" : "I’m ready"}

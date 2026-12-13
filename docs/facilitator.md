@@ -14,7 +14,7 @@ Set self-selected teams or review an auto/manual proposal. All competing studios
 
 ## Suggested facilitation
 
-Aim for15–22 minutes of core activity after rehearsal, allowing more for beginners and discussion. Default creation time8minutes excludes orientation/briefings: Origin1:30, Production3:30, Remix2:00, Release1:00. Use +15/+30/custom extensions freely. A red/overtime timer means time to check progress, not that people lost work. Every stage needs your explicit Start/Next; pause freezes countdown and editing.
+Aim for15–22 minutes of core activity after rehearsal, allowing more for beginners and discussion. Default creation time8minutes excludes orientation/briefings: Origin1:30, Production3:30, Remix2:00, Release1:00. Use +30s directly; +15s and custom extensions are in Session tools, output & recovery. A red/overtime timer means time to check progress, not that people lost work. Every live stage needs your explicit named next-step action; pause freezes countdown and editing.
 
 Introduce the six responsibilities. Four-person studios combine bass/harmony/remix; five combine bass/harmony; six separate them. Same tools and track duration in each studio. Explain equal capabilities without claiming identical workload.
 
@@ -26,7 +26,7 @@ Listen equally to each shuffled release. Keep phones silent unless personal repl
 
 Celebrate charts first. Then reveal the independent categories: actual creation, public credit, and registered fictional ownership/payment. The publisher receives100% under the original rule even if everyone is credited; credit is not payment. Avoid blaming that person: the institution assigned the outcome. Nonwinners have0money but the same fictional ownership rule. Play saved original/production/remix history; explain that concurrent contributions did not necessarily happen in additive sequence.
 
-Give every studio time to redesign. Ask separately: Who receives revenue? Who controls access? Who should receive recognition? Show six comparable responsibility shares, combined-person totals, common control and hypothetical preview for nonwinners. Creative-member facilitator edits, members suggest/approve; changing the shared version invalidates prior approvals. Majority is3/4,3/5,4/6; unresolved host-included proposals must be labeled. Do not report consensus that never happened.
+Give every studio time to redesign. Ask separately: Who receives revenue? Who controls access? Who should receive recognition? Show six comparable responsibility shares, combined-person totals, common control and hypothetical preview for nonwinners. Creative-member facilitator edits presets or opens exact percentage controls; members review/approve or open Suggest a different plan; changing the shared version invalidates prior approvals. Majority is3/4,3/5,4/6; unresolved host-included proposals must be labeled. Do not report consensus that never happened.
 
 Show all individual studio proposals before averaging. Explain equal studio weight regardless of size. Then reveal aggregate and compare the same awards across actual people, control and credit. Missing proposals are excluded, not treated as zeros. An average is not unanimous agreement.
 

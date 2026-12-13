@@ -211,15 +211,15 @@ export default function Home({
                       </label>
                     ))}
                   </div>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={spectator}
+                      onChange={(event) => setSpectator(event.target.checked)}
+                    />
+                    Join as a read-only spectator
+                  </label>
                 </details>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={spectator}
-                    onChange={(event) => setSpectator(event.target.checked)}
-                  />
-                  Join as a read-only spectator
-                </label>
               </>
             ) : (
               <>
@@ -246,36 +246,6 @@ export default function Home({
                     onChange={(event) => setName(event.target.value)}
                   />
                 </label>
-                <div className="form-pair">
-                  <label>
-                    Team formation
-                    <select
-                      value={formation}
-                      onChange={(event) =>
-                        setFormation(
-                          event.target.value as Settings["formation"],
-                        )
-                      }
-                    >
-                      <option value="self">Self-selected</option>
-                      <option value="auto">Auto-balanced proposal</option>
-                      <option value="manual">Host arranged</option>
-                    </select>
-                  </label>
-                  <label>
-                    Role assignment
-                    <select
-                      value={roleMode}
-                      onChange={(event) =>
-                        setRoleMode(event.target.value as Settings["roles"])
-                      }
-                    >
-                      <option value="random">Seeded random</option>
-                      <option value="preferences">Respect preferences</option>
-                      <option value="manual">Manual assignment</option>
-                    </select>
-                  </label>
-                </div>
                 <label>
                   Creation time
                   <select
@@ -295,7 +265,38 @@ export default function Home({
                   </select>
                 </label>
                 <details>
-                  <summary>Prizes, listening & classroom preset</summary>
+                  <summary>Workshop options</summary>
+                  <div className="form-pair">
+                    <label>
+                      Team formation
+                      <select
+                        value={formation}
+                        onChange={(event) =>
+                          setFormation(
+                            event.target.value as Settings["formation"],
+                          )
+                        }
+                      >
+                        <option value="self">Self-selected</option>
+                        <option value="auto">Auto-balanced proposal</option>
+                        <option value="manual">Host arranged</option>
+                      </select>
+                    </label>
+                    <label>
+                      Role assignment
+                      <select
+                        value={roleMode}
+                        onChange={(event) =>
+                          setRoleMode(event.target.value as Settings["roles"])
+                        }
+                      >
+                        <option value="random">Seeded random</option>
+                        <option value="preferences">Respect preferences</option>
+                        <option value="manual">Manual assignment</option>
+                      </select>
+                    </label>
+                  </div>
+
                   <p className="caption">
                     Fictional dollars only. Every transition remains manual.
                   </p>

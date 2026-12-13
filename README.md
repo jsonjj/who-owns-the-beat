@@ -81,6 +81,16 @@ Pages alone offers **explicit solo practice**, with local starter music and all 
 
 For live multiplayer from Pages, open **Connect to a live backend**, enter your real HTTPS backend origin, and join/create there. The backend must allow exactly `https://jsonjj.github.io` in `ALLOWED_ORIGINS`. Set `PUBLIC_JOIN_URL=https://jsonjj.github.io/who-owns-the-beat/` if the QR should direct participants to Pages; each device must configure the same backend first. Prefer sending participants the self-hosted HTTPS frontend URL for the simplest single-origin experience. A secure frontend rejects insecure HTTP backends. The backend speaks this application's versioned Socket.IO protocol; an arbitrary other game server is not compatible.
 
+## A simpler workspace
+
+Each activity starts with a short instruction and the current role’s tools. In the note editor, use a starter or tap the squares, preview, and share. Detailed note settings, private drafts and utilities are under **More sound & editing tools**. The shared mix and studio notes are below the main task. Remixer’s **Use this remix** saves and selects the current candidate together; publishing still confirms before locking a release.
+
+Host setup defaults are ready to use; team formation, roles, prizes and presets are under **Workshop options**. Named next-step buttons keep every live transition manual. **+30s** and pause appear during timed activities; other extensions and recovery remain under session tools.
+
+Solo practice starts making music in one click, shows one activity at a time and uses an **At your pace** indicator. Its next-activity action sits below the workspace and traverses introductory practice screens; live classroom briefings are unchanged. **Practice options → Start over practice** resets local practice after confirmation.
+
+During redesign, the facilitator edits presets and can open **Adjust revenue percentages** or **Adjust control percentages** for exact changes. Teammates review and approve the shared model, or open **Suggest a different plan**. Saving, consensus, revenue/control/credit independence and exact allocation math are unchanged.
+
 ## Facilitating a session
 
 See [facilitator guide](docs/facilitator.md), [architecture and game rules](docs/architecture.md), the preserved [complete specification](CODEX_BUILD_PROMPT.md), [implementation plan](docs/superpowers/plans/2026-12-10-who-owns-the-beat.md), and [original audio provenance](docs/audio-provenance.md), and [verification record](docs/qa.md).

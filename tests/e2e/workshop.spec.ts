@@ -170,12 +170,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       holder = (index: number, role: Role) =>
         group(index).find((p) => p.roles.includes(role))!;
     const advance = async (stage: Stage) => {
-      await hostPage
-        .locator(".host-main")
-        .getByRole("button", {
-          name: /^(Lock lobby & assign roles|Start activity|Next screen) →$/,
-        })
-        .click();
+      await hostPage.getByTestId("advance-phase").click();
       await expect.poll(() => host.view().stage).toBe(stage);
       expect(unexpectedDialogs).toEqual([]);
     };
@@ -208,9 +203,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await advance("origin");
     const editor = async (participant: Participant, kind: TrackKind) => {
       const page = participant.page!;
-      await page
-        .getByRole("button", { name: ROLE_NAMES[kind], exact: true })
-        .click();
+      const roleTab = page.getByRole("button", {
+        name: ROLE_NAMES[kind],
+        exact: true,
+      });
+      if (await roleTab.count()) await roleTab.click();
       const region = page.getByRole("region", {
         name: `${ROLE_NAMES[kind]} editor`,
       });
@@ -241,7 +238,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
               name: "Share in Production",
               exact: true,
             }),
-          ).toBeDisabled();
+          ).toHaveCount(0);
           await region
             .getByRole("button", { name: "Save private draft", exact: true })
             .click();
@@ -280,7 +277,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       melody.getByRole("region", { name: "Originator editor" }),
     ).toHaveCount(0);
-    await hostPage.getByRole("button", { name: "+15s", exact: true }).click();
+    await hostPage.getByRole("button", { name: "+30s", exact: true }).click();
     await hostPage
       .getByRole("button", { name: "Resume activity", exact: true })
       .click();
@@ -313,13 +310,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .getByRole("combobox", { name: "Effect", exact: true })
         .selectOption("echo");
       await page
-        .getByRole("button", { name: "Save candidate", exact: true })
-        .click();
-      await expect(
-        page.getByText("Candidate saved", { exact: true }),
-      ).toBeVisible();
-      await page
-        .getByRole("button", { name: "Select as final", exact: true })
+        .getByRole("button", { name: "Use this remix", exact: true })
         .click();
       await expect(
         page.getByText("Final candidate selected", { exact: true }),
@@ -369,23 +360,6 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       hostPage.getByRole("heading", { name: /Give every studio/ }),
     ).toBeVisible();
-    await hostPage
-      .getByText("Session tools, output & recovery", { exact: true })
-      .click();
-    await hostPage
-      .getByRole("button", {
-        name: "Use this browser for classroom audio",
-        exact: true,
-      })
-      .click();
-    await hostPage
-      .getByRole("button", { name: "Enable audio", exact: true })
-      .first()
-      .click();
-    await hostPage
-      .locator(".audio-menu")
-      .getByRole("button", { name: "Enable audio", exact: true })
-      .click();
     await hostPage.evaluate(() => {
       const state = window as unknown as Window & {
         classroomStarts: number;
@@ -426,6 +400,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ),
       )
       .toBeGreaterThan(0);
+    await hostPage
+      .getByText("Session tools, output & recovery", { exact: true })
+      .click();
     await hostPage
       .getByLabel("Projector audio-output ID", { exact: true })
       .fill("another-classroom-output");
@@ -526,6 +503,44 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         )!;
       expect(facilitator.roles).not.toContain("publishing");
       const page = facilitator.page!;
+      const reviewer = members.find((person) => person !== facilitator)!;
+      await expect(
+        reviewer.page!.getByRole("heading", {
+          name: "Design your suggestion",
+          exact: true,
+        }),
+      ).not.toBeVisible();
+      await expect(page.locator("#revenue-melody")).not.toBeVisible();
+      if (i === 0) {
+        await reviewer
+          .page!.getByText("Suggest a different plan", { exact: true })
+          .click();
+        await reviewer
+          .page!.getByRole("button", { name: "Equal people", exact: true })
+          .click();
+        await reviewer
+          .page!.getByRole("button", {
+            name: "Send my suggestion",
+            exact: true,
+          })
+          .click();
+        await expect(
+          reviewer.page!.getByText("Suggestion sent to your facilitator.", {
+            exact: true,
+          }),
+        ).toBeVisible();
+        await reviewer
+          .page!.getByText("Suggest a different plan", { exact: true })
+          .click();
+        await page
+          .getByText("Adjust revenue percentages", { exact: true })
+          .click();
+        await expect(page.locator("#revenue-melody")).toBeVisible();
+        await page
+          .getByText("Adjust revenue percentages", { exact: true })
+          .click();
+      }
+
       await page
         .getByRole("button", {
           name:
@@ -552,6 +567,14 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       await page
         .getByRole("button", { name: "C · Recognition", exact: true })
         .click();
+      if (i === 2) {
+        await page
+          .getByRole("button", { name: "Credit everyone", exact: true })
+          .click();
+        await expect(
+          page.getByLabel("Studio / community acknowledgment", { exact: true }),
+        ).toBeChecked();
+      }
       await page
         .getByLabel("Studio / community acknowledgment", { exact: true })
         .check();

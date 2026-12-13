@@ -15,6 +15,7 @@ import {
   type Send,
 } from "./api";
 import Home from "./Home";
+import { nextAction, practiceSteps, playerObjective } from "./experience";
 import Lobby from "./Lobby";
 import { musicOf, RemixEditor, TrackEditor } from "./editors";
 import { RedesignWorkspace, EndModels } from "./redesign";
@@ -81,12 +82,14 @@ function HostControls({
   session,
   onExit,
   outputId,
+  practice,
 }: {
   view: RoomView;
   send: Send;
   session: Session | null;
   onExit: () => void;
   outputId: string;
+  practice: boolean;
 }) {
   const [reason, setReason] = useState("");
   const [extra, setExtra] = useState(30);
@@ -97,22 +100,71 @@ function HostControls({
   const [recoveryToken, setRecoveryToken] = useState("");
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState("");
+  const [advancing, setAdvancing] = useState(false);
   const next = async () => {
-    const ack = await send("phase.next", { confirm: false, reason: "" });
-    if (
-      !ack.ok &&
-      confirm(
-        `${ack.error}\n\nAdvance with explicitly recorded fallback or incomplete-work confirmation?`,
-      )
-    ) {
-      const explanation = prompt(
-        "Why is the host closing this phase? This reason is recorded.",
-        "Reviewed incomplete work with the studio",
-      );
-      if (explanation)
-        await send("phase.next", { confirm: true, reason: explanation });
+    setAdvancing(true);
+    try {
+      for (
+        let step = 0;
+        step < (practice ? practiceSteps(view.stage) : 1);
+        step++
+      ) {
+        let ack = await send("phase.next", { confirm: false, reason: "" });
+        if (
+          !ack.ok &&
+          confirm(
+            `${ack.error}\n\nContinue with incomplete work? This will be recorded.`,
+          )
+        ) {
+          const explanation = prompt(
+            "Why are you closing this phase?",
+            "Reviewed incomplete work with the studio",
+          );
+          if (explanation)
+            ack = await send("phase.next", {
+              confirm: true,
+              reason: explanation,
+            });
+        }
+        if (!ack.ok) break;
+      }
+    } finally {
+      setAdvancing(false);
     }
   };
+  if (practice)
+    return (
+      <div className="practice-navigation">
+        <aside className="practice-controls" aria-label="Practice progress">
+          <span>
+            {view.stage === "lobby"
+              ? "Try every role, at your own pace."
+              : "Keep experimenting, or move to the next activity."}
+          </span>
+          <button
+            className={view.stage === "lobby" ? "primary" : ""}
+            data-testid="advance-phase"
+            disabled={advancing || view.stage === "ended"}
+            onClick={() => void next()}
+          >
+            {view.stage === "lobby"
+              ? "Start making music →"
+              : nextAction(view.stage)}
+          </button>
+        </aside>
+        <details className="practice-options">
+          <summary>Practice options</summary>
+          <button
+            onClick={() => {
+              if (confirm("Start over and discard this practice session?"))
+                void send("practice.reset");
+            }}
+          >
+            Start over practice
+          </button>
+        </details>
+      </div>
+    );
   return (
     <aside className="host-controls">
       <div className="host-main">
@@ -127,25 +179,23 @@ function HostControls({
           </p>
         </div>
         <div className="button-row">
-          <button onClick={() => void send("phase.pause")}>
-            {view.clock.paused ? "Resume activity" : "Pause activity"}
-          </button>
-          <button onClick={() => void send("phase.extend", { seconds: 15 })}>
-            +15s
-          </button>
-          <button onClick={() => void send("phase.extend", { seconds: 30 })}>
-            +30s
-          </button>
+          {(view.clock.deadline !== null || view.clock.paused) && (
+            <button onClick={() => void send("phase.pause")}>
+              {view.clock.paused ? "Resume activity" : "Pause activity"}
+            </button>
+          )}
+          {(view.clock.deadline !== null || view.clock.paused) && (
+            <button onClick={() => void send("phase.extend", { seconds: 30 })}>
+              +30s
+            </button>
+          )}
           <button
             className="primary"
-            disabled={view.stage === "ended"}
+            data-testid="advance-phase"
+            disabled={advancing || view.stage === "ended"}
             onClick={() => void next()}
           >
-            {view.stage === "lobby"
-              ? "Lock lobby & assign roles →"
-              : view.stage.endsWith("_briefing")
-                ? "Start activity →"
-                : "Next screen →"}
+            {nextAction(view.stage)}
           </button>
         </div>
       </div>
@@ -240,6 +290,11 @@ function HostControls({
       </details>
       <details>
         <summary>Session tools, output & recovery</summary>
+        <div className="button-row">
+          <button onClick={() => void send("phase.extend", { seconds: 15 })}>
+            +15s
+          </button>
+        </div>
         <div className="form-pair">
           <label>
             Custom extension (seconds)
@@ -611,8 +666,10 @@ function Room({
     !view.clock.paused &&
     (view.stage === "origin" || view.stage === "production");
   const roleTracks =
-    me?.roles.filter((role): role is TrackKind =>
-      ["melody", "drums", "bass", "harmony"].includes(role),
+    me?.roles.filter(
+      (role): role is TrackKind =>
+        ["melody", "drums", "bass", "harmony"].includes(role) &&
+        (!practice || view.stage !== "origin" || role === "melody"),
     ) || [];
   const editorKind = roleTracks.includes(tab) ? tab : roleTracks[0];
   const sharedRevision = studio
@@ -633,8 +690,8 @@ function Room({
       </a>
       {practice && (
         <div className="practice-banner">
-          SOLO PRACTICE · stored in this browser · no live participants or
-          awarded money <button onClick={onExit}>Leave practice</button>
+          SOLO PRACTICE · saved on this device{" "}
+          <button onClick={onExit}>Leave practice</button>
         </div>
       )}
       <header className="room-header">
@@ -657,10 +714,16 @@ function Room({
         <div className="room-context">
           <strong>{view.settings.name}</strong>
           <span>
-            {studio?.name || "Workshop"} · room {view.code}
+            {practice
+              ? "Solo practice · just you"
+              : `${studio?.name || "Workshop"} · room ${view.code}`}
           </span>
         </div>
-        <Timer view={view} />
+        {practice ? (
+          <span className="tag">At your pace</span>
+        ) : (
+          <Timer view={view} />
+        )}
         <div className="header-actions">
           <span
             className={`connection ${status === "Connected" ? "success" : "warn"}`}
@@ -677,7 +740,13 @@ function Room({
             >
               Role guide
             </button>
-            <button onClick={() => setAudioMenu(!audioMenu)}>
+            <button
+              onClick={() => {
+                if (!audio) void enable();
+                else setAudioMenu(!audioMenu);
+              }}
+              aria-expanded={audio ? audioMenu : undefined}
+            >
               {audio ? "♫ Audio" : "Enable audio"}
             </button>
             {projector && (
@@ -739,40 +808,73 @@ function Room({
           {audioError}
         </p>
       )}
-      <div className="objective">
-        <span className="eyebrow">{STAGE_NAMES[view.stage]}</span>
-        <p>{OBJECTIVES[view.stage]}</p>
-        {me && !me.spectator && (
-          <span className="tag">
-            {me.roles.length
-              ? me.roles.map((role) => ROLE_NAMES[role]).join(" + ")
-              : "Choose a studio"}
-          </span>
-        )}
-      </div>
+      {!isGuide && (
+        <div className="objective">
+          <span className="eyebrow">{STAGE_NAMES[view.stage]}</span>
+          <p>
+            {(me && !me.spectator
+              ? playerObjective(view.stage, me.roles)
+              : null) || OBJECTIVES[view.stage]}
+          </p>
+          {me && !me.spectator && (
+            <span className="tag">
+              {me.roles.length
+                ? practice && active
+                  ? view.stage === "origin"
+                    ? ROLE_NAMES.melody
+                    : view.stage === "remix"
+                      ? ROLE_NAMES.remix
+                      : view.stage === "release"
+                        ? ROLE_NAMES.publishing
+                        : "Choose an instrument below"
+                  : me.roles.map((role) => ROLE_NAMES[role]).join(" + ")
+                : "Choose a studio"}
+            </span>
+          )}
+        </div>
+      )}
       {view.clock.paused && (
         <div className="notice">
           Activity paused. Shared editing and the countdown are paused; private
           audio preview remains available.
         </div>
       )}
-      {host && (
+      {host && !practice && (
         <HostControls
           view={view}
           send={send}
           session={session}
           onExit={onExit}
           outputId={outputId}
+          practice={practice}
         />
       )}
-      <main id="main-content" className="activity-content">
+      <main id="main-content" className="activity-content" tabIndex={-1}>
         {view.stage === "lobby" ? (
-          <Lobby view={view} send={send} host={host} projector={projector} />
+          practice ? (
+            <section className="panel practice-welcome">
+              <span className="eyebrow">No experience needed</span>
+              <h1>
+                Make a beat,
+                <br />
+                one part at a time.
+              </h1>
+              <p>
+                Start with a melody. Then add a groove, shape the remix, and
+                give your track a name.
+              </p>
+              <p className="caption">
+                This practice is just for you. Your music stays in this browser.
+              </p>
+            </section>
+          ) : (
+            <Lobby view={view} send={send} host={host} projector={projector} />
+          )
         ) : isGuide ? (
           <Guide view={view} send={send} />
         ) : active ? (
           <>
-            {host && view.studios.length > 0 && (
+            {host && !practice && view.studios.length > 0 && (
               <label>
                 Inspect studio
                 <select
@@ -823,21 +925,22 @@ function Room({
                 </p>
               </section>
             ) : (
-              <>
-                <StudioMix studio={studio} preview={preview} view={view} />
+              <div className="player-workspace">
                 {canEdit && editorKind && (
                   <>
-                    <div className="tabs">
-                      {roleTracks.map((kind) => (
-                        <button
-                          key={kind}
-                          className={editorKind === kind ? "selected" : ""}
-                          onClick={() => setTab(kind)}
-                        >
-                          {ROLE_NAMES[kind]}
-                        </button>
-                      ))}
-                    </div>
+                    {roleTracks.length > 1 && (
+                      <div className="tabs" aria-label="Your instruments">
+                        {roleTracks.map((kind) => (
+                          <button
+                            key={kind}
+                            className={editorKind === kind ? "selected" : ""}
+                            onClick={() => setTab(kind)}
+                          >
+                            {ROLE_NAMES[kind]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <TrackEditor
                       key={`${studio.id}-${editorKind}-${view.stage}`}
                       kind={editorKind}
@@ -846,21 +949,32 @@ function Room({
                       send={send}
                       preview={preview}
                       playhead={playhead}
+                      stop={stop}
                     />
                   </>
                 )}
-                {me?.roles.includes("remix") &&
-                  ["origin", "production", "remix"].includes(view.stage) && (
-                    <RemixEditor
-                      studio={studio}
-                      send={send}
-                      preview={preview}
-                      editable={
-                        !view.clock.paused &&
-                        ["origin", "production", "remix"].includes(view.stage)
-                      }
-                    />
-                  )}{" "}
+                {me?.roles.includes("remix") && view.stage === "remix" && (
+                  <RemixEditor
+                    studio={studio}
+                    send={send}
+                    preview={preview}
+                    editable={!view.clock.paused}
+                    finalSelection
+                  />
+                )}
+                {!practice &&
+                  me?.roles.includes("remix") &&
+                  ["origin", "production"].includes(view.stage) && (
+                    <details className="workspace-extra">
+                      <summary>Plan your remix</summary>
+                      <RemixEditor
+                        studio={studio}
+                        send={send}
+                        preview={preview}
+                        editable={!view.clock.paused}
+                      />
+                    </details>
+                  )}
                 {!me?.roles.includes("remix") && view.stage === "remix" && (
                   <RemixEditor
                     studio={studio}
@@ -868,10 +982,18 @@ function Room({
                     preview={preview}
                     editable={false}
                   />
-                )}{" "}
-                {me?.roles.includes("publishing") && (
-                  <Branding studio={studio} view={view} send={send} />
-                )}{" "}
+                )}
+                {me?.roles.includes("publishing") &&
+                  (view.stage === "release" ? (
+                    <Branding studio={studio} view={view} send={send} />
+                  ) : (
+                    !practice && (
+                      <details className="workspace-extra">
+                        <summary>Plan your release</summary>
+                        <Branding studio={studio} view={view} send={send} />
+                      </details>
+                    )
+                  ))}
                 {view.stage === "release" &&
                   !me?.roles.includes("publishing") && (
                     <section className="panel">
@@ -890,27 +1012,38 @@ function Room({
                       </button>
                     </section>
                   )}
+                <details className="workspace-extra">
+                  <summary>Studio mix & teammates</summary>
+                  <StudioMix studio={studio} preview={preview} view={view} />
+                </details>
                 {me && !me.spectator && (
                   <>
-                    <Feedback studio={studio} view={view} send={send} />
-                    <div className="ready-bar">
-                      <span>
-                        {me.ready
-                          ? "You’re ready. You can keep editing until the host closes."
-                          : "Happy with your part? Let the host know."}
-                      </span>
-                      <button
-                        className={me.ready ? "selected" : "primary"}
-                        onClick={() =>
-                          void send("player.ready", { ready: !me.ready })
-                        }
-                      >
-                        {me.ready ? "Ready ✓ · return to work" : "I’m ready"}
-                      </button>
-                    </div>
+                    {!practice && (
+                      <details className="workspace-extra">
+                        <summary>Send a note to your studio</summary>
+                        <Feedback studio={studio} view={view} send={send} />
+                      </details>
+                    )}
+                    {!practice && (
+                      <div className="ready-bar">
+                        <span>
+                          {me.ready
+                            ? "You’re ready. You can keep editing until the host closes."
+                            : "Happy with your part? Let the host know."}
+                        </span>
+                        <button
+                          className={me.ready ? "selected" : ""}
+                          onClick={() =>
+                            void send("player.ready", { ready: !me.ready })
+                          }
+                        >
+                          {me.ready ? "Ready ✓ · return to work" : "I’m ready"}
+                        </button>
+                      </div>
+                    )}
                   </>
                 )}
-              </>
+              </div>
             )}
           </>
         ) : view.stage === "listening" ? (
@@ -1001,6 +1134,17 @@ function Room({
           </section>
         )}
       </main>
+      {host && practice && (
+        <HostControls
+          view={view}
+          send={send}
+          session={session}
+          onExit={onExit}
+          outputId={outputId}
+          practice={practice}
+        />
+      )}
+
       <footer>
         <span>
           WHO OWNS THE BEAT? ·{" "}

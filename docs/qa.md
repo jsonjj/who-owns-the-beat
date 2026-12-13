@@ -1,4 +1,4 @@
-# Verification record — December 10, 2026
+# Verification record — December 12, 2026
 
 ## Local release verification
 
@@ -7,13 +7,19 @@ Environment: macOS, Node 24.22.0, npm 11.19.1, pinned dependencies/lockfile, act
 - `npm run lint`: pass.
 - `npm run typecheck`: pass.
 - `npm run build`: pass.
-- `npm test`: **52 tests passed across 8 files**, no skipped tests. Includes exact rational score/rounding math, exhaustive small team partitions, randomized invariants, real Socket.IO mixed 4/5/6 workshop, schema/authorization/privacy/foreign-room protections, co-host/projector revocation, token recovery, SQLite restart, editing after an expired server deadline without automatic transition, real WebAudio synthesis/rendering/transport and launch diagnostics.
-- `npm run test:e2e`: **5 browser scenarios passed**. Desktop/360px phone/640px landscape, keyboardSpace/focus/native dialogEscape, reduced-motion and axe checks; actual host+player+QR/projector/reload; explicit local practice editing/audio; same-page hash join/host navigation and reload; and **16 independent browser contexts (host plus 15 players)** completing a full mixed 4/5/6 game through ended.
+- `npm test`: **55 tests passed across 9 files**, no skipped tests. Includes exact rational score/rounding math, exhaustive small team partitions, randomized invariants, real Socket.IO mixed 4/5/6 workshop, schema/authorization/privacy/foreign-room protections, co-host/projector revocation, token recovery, SQLite restart, editing after an expired server deadline without automatic transition, real WebAudio synthesis/rendering/transport and launch diagnostics.
+- `npm run test:e2e`: **7 browser scenarios passed**. Desktop/360px phone/640px landscape, keyboardSpace/focus/native dialogEscape, reduced-motion and axe checks; actual host+player+QR/projector/reload; explicit local practice editing/audio; same-page hash join/host navigation and reload; and **16 independent browser contexts (host plus 15 players)** completing a full mixed 4/5/6 game through ended.
 - Complete browser path authors all 12 source tracks using actual editors, including combined-role tabs and private drafts; exercises pause/extend/resume, three remixes, three publisher releases, normalized classroom playback, stopping the previous browser on output handoff, and a downloaded RIFF/WAVE file,15 UI ballots, separate charts/ownership/history, three facilitator drafts with majority approvals, gallery/aggregate and conserved actual-person payout comparisons.
 - `npm run build:pages`: pass with repository base path and relative asset loading. Actual public Pages status is recorded by the deployment workflow, not inferred from a local build.
 - `npm audit --omit=dev`: **zero known vulnerabilities** at verification. A patched ws 8.23.0 override resolves the audit finding present during initial dependency installation.
 - Production startup on loopback test port 3200 and `PORT=3200 npm run check`: pass, compatible health protocol. Test instance stopped after verification. No public tunnel or firewall/router change.
 - Original specification remains unchanged, blob028ce3f3eccd8553b3c70d74a875eb6de8027e65.
+
+## December 12 experience simplification
+
+New regressions were observed failing against the previous screens before implementing the change. Browser checks cover one-click practice entry, role/phase-specific presentation, optional sound controls with working edits, one-click audio enabling, a single remix save/select action, optional exact allocation inputs, reviewer suggestions/approval, a credit-everyone shortcut, host setup disclosures, and confirmed local practice reset. The full mixed 4/5/6 multiplayer game still traverses each live briefing and host-controlled transition. Pure tests cover next-action wording, role-specific instructions and practice-only transition counts. Keyboard skip navigation remains visible when focused and clipped otherwise.
+
+At the same 360px viewport, the synthetic solo editor capture fell from 6,048px tall to roughly 1,800px; exact height varies with visible notices and viewport. The editor is the first workspace; mixing, planning, detailed sound settings and feedback remain accessible on demand. Original visual identity, backend permission/scoring rules and audio synthesis remain unchanged. The measurements below are the prior December 10 local load rehearsal; CI repeats both load scenarios on each verified push.
 
 ## Measured 60-client rehearsal
 
