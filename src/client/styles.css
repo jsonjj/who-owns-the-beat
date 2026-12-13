@@ -14,6 +14,16 @@
   --muted: #c1b6cc;
   --pink: #eaa8d5;
   --blue: #a7c7fa;
+  --button-bg: #33293e;
+  --button-fg: #f8f5fc;
+  --button-hover: #473653;
+  --button-primary-bg: var(--violet);
+  --button-primary-fg: #21132e;
+  --button-primary-hover: #d0b9ff;
+  --button-selected-bg: #4b3a65;
+  --button-selected-hover: #59467a;
+  --button-disabled-bg: #302938;
+  --button-disabled-fg: #c9bdd4;
   color-scheme: dark;
 }
 * {
@@ -38,8 +48,8 @@ textarea {
 button {
   min-height: 44px;
   padding: 10px 16px;
-  color: var(--fg, #f4f0f8);
-  background: #33293e;
+  color: var(--button-fg);
+  background: var(--button-bg);
   border: 1px solid #635171;
   border-radius: 9px;
   cursor: pointer;
@@ -49,26 +59,27 @@ button {
     border-color 0.15s;
 }
 button:hover:not(:disabled) {
-  background: #473653;
+  color: var(--button-fg);
+  background: var(--button-hover);
   border-color: #c3a5f4;
 }
 button:disabled {
-  opacity: 0.48;
   cursor: not-allowed;
 }
 button.primary {
-  background: var(--violet);
-  border-color: var(--violet);
-  color: #21132e;
+  background: var(--button-primary-bg);
+  border-color: var(--button-primary-bg);
+  color: var(--button-primary-fg);
 }
 button.primary:hover:not(:disabled) {
-  background: #d0b9ff;
+  background: var(--button-primary-hover);
+  color: var(--button-primary-fg);
 }
 button.selected,
 button[aria-pressed="true"] {
-  background: #4b3a65;
+  background: var(--button-selected-bg);
   border-color: #cfb1ff;
-  color: #f9f4ff;
+  color: var(--button-fg);
 }
 button.danger {
   color: #ffc8c8;
@@ -545,7 +556,6 @@ tfoot {
 .practice-entry button {
   width: 100%;
   text-align: left;
-  background: transparent;
 }
 .practice-entry p {
   margin-bottom: 8px;

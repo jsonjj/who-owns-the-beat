@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { auditScreen } from "./usability";
+import { auditContrast } from "./contrast";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 
@@ -82,10 +83,12 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
     .click();
   await host.getByLabel("Host setup secret").fill("test-host-secret");
   await host.getByLabel("Workshop name").fill("Synthetic browser rehearsal");
+  await auditContrast(host, "host-setup-filled", true);
   await host.getByRole("button", { name: "Create workshop →" }).click();
   await expect(
     host.getByRole("heading", { name: "Bring everyone together" }),
   ).toBeVisible();
+  await auditContrast(host, "host-invite", true);
   const code = (await host.locator(".room-code:visible").innerText()).trim();
   expect(code).toMatch(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/);
   const qr = host.getByRole("img", { name: "QR code to join room " + code });
@@ -149,6 +152,7 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   await host.getByRole("button", { name: "Create projector link" }).click();
   const link = host.getByRole("link", { name: "Open invited window →" });
   await expect(link).toBeVisible();
+  await auditContrast(host, "host-projector-invitation", true);
   const projectorUrl = await link.getAttribute("href");
   expect(projectorUrl).toContain("#/projector?invite=");
   const displayContext = await browser.newContext({
@@ -198,6 +202,7 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   await editor.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(note).toHaveAttribute("aria-pressed", before!);
   await openEditorTools(page);
+  await auditContrast(page, "editor-tools", true);
   await expect(note).not.toBeVisible();
   await editor.getByRole("button", { name: "Redo", exact: true }).click();
   await editor.getByLabel("New note strength").fill("0.6");
@@ -219,6 +224,7 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   await editor.getByRole("button", { name: "Previous beats" }).click();
   await editor.getByRole("button", { name: "Simple starter" }).click();
   await editor.getByRole("button", { name: "Change sound" }).click();
+  await auditContrast(page, "editor-sound-picker", true);
   await expect(note).not.toBeVisible();
   await editor
     .getByRole("combobox", { name: "Sound", exact: true })
@@ -237,9 +243,15 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   });
   await page.getByRole("button", { name: "Role guide" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await auditContrast(page, "role-guide-dialog", true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Role guide" })).toBeFocused();
+  await page.getByRole("button", { name: "♫ Audio", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await auditContrast(page, "audio-settings-dialog", true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 640, height: 360 });
   await fits(page);
   await accessible(page);
@@ -329,6 +341,18 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await save.click();
   await page.getByLabel("Release title").fill("Solo test track");
   await auditScreen(page, "solo-04-release-identity");
+  // Exercise each available cover on the actual review screen.
+  for (let i = 1; i <= 6; i++) {
+    await page.getByRole("button", { name: "Geometric cover " + i }).click();
+    await page.getByRole("button", { name: "Next: choose credits →" }).click();
+    await page
+      .getByRole("button", { name: "Review release →", exact: true })
+      .click();
+    await auditContrast(page, "release-cover-" + i);
+    await page
+      .getByRole("button", { name: "Edit title & cover", exact: true })
+      .click();
+  }
   await page.getByRole("button", { name: "Geometric cover 3" }).click();
   await page.getByRole("button", { name: "Next: choose credits →" }).click();
   await auditScreen(page, "solo-05-release-credit");
@@ -474,6 +498,14 @@ test("host setup starts with essentials and keeps workshop options in a separate
   await expect(page.getByLabel("Host setup secret")).not.toBeVisible();
   await page.getByLabel("Team formation").selectOption("auto");
   await page.getByLabel("Role assignment").selectOption("preferences");
+  await auditContrast(page, "host-workshop-options", true);
+  await page.getByRole("button", { name: "Set fictional prizes" }).click();
+  await auditContrast(page, "host-prize-settings", true);
+  await page
+    .getByRole("button", { name: "Back to workshop options →" })
+    .click();
+  await page.getByRole("button", { name: "Listening settings" }).click();
+  await auditContrast(page, "host-listening-settings", true);
   await fits(page);
   await accessible(page);
 });

@@ -62,3 +62,13 @@ Resolved dependency advisory, mismatched audio/editor instrument IDs and harmony
 No physical second-device, iPhone/iPad, actual Safari, Bluetooth, speaker output or institutional Wi-Fi rehearsal was performed by these automated tests. A 360px/landscape browser viewport is not a physical phone test. Perform the README venue checklist before class. Public HTTPS tunneling requires the presenter's explicit runtime choice; a stable event URL/account/domain is not provisioned automatically. Balancing above 12 participants is a tested deterministic heuristic, not a proven globally optimal assignment. Public source/specification can reveal the concept to deliberate readers. Browser-only practice does not promise a cold offline visit without loading the app. The open practice tab was inspected read-only; interaction testing used isolated synthetic Playwright sessions rather than the presenter’s saved practice.
 
 Screenshots in `docs/qa-screenshots/` contain only explicit practice or synthetic test participants. A full-browser comparison screenshot is retained under ignored `test-results/` during local QA. CI runs fresh checkout/install, lint/types/unit/integration/audio/browser/load/build/Pages-build checks and retains failure evidence.
+
+
+## December 12 contrast regression pass
+
+A real GitHub Pages-style static build reproduced the unreadable saved-practice button at 1.05:1: the practice-entry container removed the primary background but left dark primary text. Paired foreground/background variants now cover normal, hovered, pressed, disabled, danger and light-surface controls. Disabled labels no longer lose contrast through group opacity. Placeholder contrast and artwork text over decorative shapes were strengthened.
+
+- The published practice landing regression passed for new practice, saved practice, hover, focus and mobile.
+- 8/8 Playwright scenarios and 60/60 unit/integration/audio tests passed. TypeScript and lint passed.
+- The expanded contrast audit produced 215 screen/interaction snapshots and 7,193 text measurements, with zero failures or unmeasured entries among the sampled text. Minimum measured contrast was 4.96:1, above the 4.5:1 target. The original Continue my practice button now measures 8.64:1 (10.08:1 hovered).
+- The audit includes main journeys, secondary editor and host screens, dialogs, disabled controls, six artwork palettes, and forced hover/focus/active states. The published screenshot is docs/qa-screenshots/pages-saved-practice.png. This is a scoped Chromium contrast audit, not a guarantee for every browser, OS-native widget, or unvisited combination of app state.

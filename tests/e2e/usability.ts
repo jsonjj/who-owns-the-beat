@@ -1,9 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { auditContrast } from "./contrast";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 export async function auditScreen(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await auditContrast(page, name, true);
   const metrics = await page.evaluate(() => {
     const visible = (e: Element) => {
       const r = e.getBoundingClientRect();

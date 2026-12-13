@@ -13,17 +13,26 @@ export default defineConfig({
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
   },
-  webServer: {
-    command: "npm run build && npm start",
-    url: "http://127.0.0.1:3100/api/health",
-    timeout: 120000,
-    reuseExistingServer: false,
-    env: {
-      PORT: "3100",
-      HOST: "127.0.0.1",
-      HOST_SETUP_SECRET: "test-host-secret",
-      DATA_DIR: ".data/e2e",
-      PUBLIC_JOIN_URL: "http://127.0.0.1:3100/",
+  webServer: [
+    {
+      command: "npm run build && npm start",
+      url: "http://127.0.0.1:3100/api/health",
+      timeout: 120000,
+      reuseExistingServer: false,
+      env: {
+        PORT: "3100",
+        HOST: "127.0.0.1",
+        HOST_SETUP_SECRET: "test-host-secret",
+        DATA_DIR: ".data/e2e",
+        PUBLIC_JOIN_URL: "http://127.0.0.1:3100/",
+      },
     },
-  },
+    {
+      command:
+        "npm run build:pages -- --outDir .data/e2e-pages && npm exec -- vite preview --host 127.0.0.1 --port 3101 --strictPort --base=/who-owns-the-beat/ --outDir .data/e2e-pages",
+      url: "http://127.0.0.1:3101/who-owns-the-beat/",
+      timeout: 120000,
+      reuseExistingServer: false,
+    },
+  ],
 });

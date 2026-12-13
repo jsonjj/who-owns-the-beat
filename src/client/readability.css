@@ -26,8 +26,9 @@ button:not(.note) {
 button.primary {
   min-height: 58px;
   font-size: 18px;
-  color: #21132e;
-  border-color: var(--violet);
+  color: var(--button-primary-fg);
+  background: var(--button-primary-bg);
+  border-color: var(--button-primary-bg);
 }
 button.selected,
 button[aria-pressed="true"]:not(.note) {
@@ -35,7 +36,7 @@ button[aria-pressed="true"]:not(.note) {
   box-shadow: inset 0 0 0 1px #e1c9ff;
 }
 button:disabled {
-  opacity: 0.58;
+  opacity: 1;
 }
 button:focus-visible,
 a:focus-visible,
@@ -414,7 +415,7 @@ small,
   font-size: 13px;
   margin-top: 24px;
 }
-.app .stop-preview {
+.app .stop-preview:not(:disabled) {
   color: var(--mint);
 }
 @media (max-width: 760px) {
@@ -717,4 +718,87 @@ small,
   .action-dock > .primary {
     flex-basis: 155px;
   }
+}
+
+/* Color variants must change foreground and background together. Keep these
+   state rules after layout overrides so primary, pressed, and disabled text
+   remains readable in every container (including the static practice entry). */
+button.primary:not(.note) {
+  color: var(--button-primary-fg);
+  background: var(--button-primary-bg);
+  border-color: var(--button-primary-bg);
+}
+button.primary:not(.note):hover:not(:disabled) {
+  color: var(--button-primary-fg);
+  background: var(--button-primary-hover);
+}
+button.selected:not(.note),
+button[aria-pressed="true"]:not(.note) {
+  color: var(--button-fg);
+  background: var(--button-selected-bg);
+}
+button.selected:not(.note):hover:not(:disabled),
+button[aria-pressed="true"]:not(.note):hover:not(:disabled) {
+  color: var(--button-fg);
+  background: var(--button-selected-hover);
+}
+button.danger:not(:disabled),
+button.danger:hover:not(:disabled) {
+  color: #ffd4db;
+  background: #4b2839;
+  border-color: #c58d9d;
+}
+button:not(.note):disabled {
+  color: var(--button-disabled-fg);
+  background: var(--button-disabled-bg);
+  border-color: #786b83;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+button:disabled small,
+button:disabled strong {
+  color: inherit;
+}
+button.note:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+/* The mint banner and skip link use light surfaces instead of dark panels. */
+.practice-banner button:not(:disabled) {
+  color: #17382e;
+  background: #b6f1dd;
+  border-color: #477f6c;
+}
+.practice-banner button:hover:not(:disabled) {
+  color: #17382e;
+  background: #d3faec;
+}
+.practice-banner button:focus-visible {
+  outline-color: #17382e;
+}
+.skip-link:hover,
+.skip-link:focus-visible {
+  color: #17141d;
+  background: #f4f0f8;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #c9bdd4;
+  opacity: 1;
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: var(--button-disabled-fg);
+  -webkit-text-fill-color: var(--button-disabled-fg);
+  opacity: 1;
+}
+
+/* Every artwork palette is light. The orbit overlay must remain light enough
+   beneath the darkest text, even where several decorative shapes meet. */
+.cover {
+  color: #21132e;
+}
+.cover-orbits {
+  opacity: 0.16;
 }

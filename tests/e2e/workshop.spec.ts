@@ -1,4 +1,5 @@
 import { auditScreen } from "./usability";
+import { auditContrast } from "./contrast";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { readFile } from "node:fs/promises";
@@ -182,6 +183,13 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         exact: true,
       }),
     ).toBeVisible();
+    await auditContrast(holder(0, "bass").page!, "live-role-briefing", true);
+    await expect(
+      holder(0, "bass").page!.getByRole("heading", {
+        name: "Producer",
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(
       holder(0, "bass").page!.getByRole("heading", {
         name: "Harmony Artist",
@@ -295,6 +303,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       melody.getByText("Activity paused.", { exact: false }),
     ).toBeVisible();
+    await auditContrast(melody, "live-paused", true);
     await expect(
       melody.getByRole("region", { name: "Originator editor" }),
     ).toHaveCount(0);
@@ -347,6 +356,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .getByRole("button", { name: "More shape the remix options" })
         .click();
       await page.getByRole("button", { name: /Try another version/ }).click();
+      if (i === 0) await auditContrast(page, "live-remix-versions", true);
       await page
         .locator(".version-choices .panel:visible")
         .filter({ has: page.getByRole("heading", { name: /^Version 2/ }) })
@@ -404,6 +414,8 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .getByRole("button", { name: "More release planning options" })
         .click();
       await page.getByRole("button", { name: /Extra release details/ }).click();
+      if (i === 0)
+        await auditContrast(page, "live-release-extra-details", true);
       await page.getByLabel("Mood / direction").fill("Joyful collaboration");
       await page
         .getByRole("button", { name: "Review release →", exact: true })
@@ -468,6 +480,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await hostPage
       .getByRole("button", { name: "Choose a release", exact: true })
       .click();
+    await auditContrast(hostPage, "host-listening-queue", true);
     const order = host.view().listeningOrder;
     const target = host.view().studios.find((s) => s.id === order[1])!.release!
       .title;
@@ -516,6 +529,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await hostPage
       .getByRole("button", { name: /Choose classroom speakers/ })
       .click();
+    await auditContrast(hostPage, "host-audio-output", true);
     await hostPage
       .getByLabel("Playback device")
       .selectOption({ label: "Projector" });
@@ -679,6 +693,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           page.getByLabel("Revenue percentage for melody"),
         ).toBeVisible();
         await page.getByLabel("Revenue percentage for melody").fill("30");
+        await auditContrast(page, "live-custom-allocation", true);
         await expect(
           page.getByText(/Allocated 100%/).filter({ visible: true }),
         ).toBeVisible();
@@ -800,6 +815,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await hostPage
       .getByRole("button", { name: /Detailed person-by-person comparison/ })
       .click();
+    await auditContrast(hostPage, "live-detailed-comparison", true);
     for (let i = 0; i < 3; i++) {
       await hostPage
         .getByRole("combobox", { name: "Studio comparison", exact: true })
