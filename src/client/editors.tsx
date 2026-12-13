@@ -276,7 +276,11 @@ export function TrackEditor({
             title:
               kind === "harmony"
                 ? "Choose your chords"
-                : "Tap to make your part",
+                : kind === "drums"
+                  ? "Build your rhythm"
+                  : kind === "bass"
+                    ? "Create a bass line"
+                    : "Create your melody",
             content: (
               <>
                 {!track.notes.length && (
@@ -284,39 +288,39 @@ export function TrackEditor({
                     Tap a square to add a note, or try a starter.
                   </p>
                 )}
-                <div className="beat-pagination">
-                  <button
-                    disabled={window.start === 0}
-                    onClick={() =>
-                      setPage(
-                        Math.max(
-                          0,
-                          Math.floor(window.start / window.count) - 1,
-                        ),
-                      )
-                    }
-                    aria-label="Previous beats"
-                  >
-                    ←
-                  </button>
-                  <span>
-                    {kind === "harmony"
-                      ? "Four chord sections"
-                      : `Bar ${Math.floor(window.start / perBar) + 1} · steps ${(window.start % perBar) + 1}–${(window.start % perBar) + window.count}`}
-                  </span>
-                  <button
-                    disabled={
-                      window.start + window.count >=
-                      (kind === "drums" ? 32 : kind === "harmony" ? 4 : 16)
-                    }
-                    onClick={() =>
-                      setPage(Math.floor(window.start / window.count) + 1)
-                    }
-                    aria-label="Next beats"
-                  >
-                    →
-                  </button>
-                </div>
+                {kind !== "harmony" && (
+                  <div className="beat-pagination">
+                    <button
+                      disabled={window.start === 0}
+                      onClick={() =>
+                        setPage(
+                          Math.max(
+                            0,
+                            Math.floor(window.start / window.count) - 1,
+                          ),
+                        )
+                      }
+                      aria-label="Previous beats"
+                    >
+                      ←
+                    </button>
+                    <span>
+                      {`Bar ${Math.floor(window.start / perBar) + 1} · steps ${(window.start % perBar) + 1}–${(window.start % perBar) + window.count}`}
+                    </span>
+                    <button
+                      disabled={
+                        window.start + window.count >=
+                        (kind === "drums" ? 32 : 16)
+                      }
+                      onClick={() =>
+                        setPage(Math.floor(window.start / window.count) + 1)
+                      }
+                      aria-label="Next beats"
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
                 {kind === "harmony" ? (
                   <div className="chord-sections">
                     {Array.from({ length: 4 }, (_, step) => (
@@ -360,7 +364,7 @@ export function TrackEditor({
                   <div
                     className="note-grid beat-grid"
                     style={{
-                      gridTemplateColumns: `minmax(48px,64px) repeat(${window.count}, minmax(44px,1fr))`,
+                      gridTemplateColumns: `minmax(52px,64px) repeat(${window.count}, minmax(48px,1fr))`,
                     }}
                   >
                     <span className="grid-label">
@@ -438,21 +442,8 @@ export function TrackEditor({
                 {controls}
                 <p role="status" className="save-status">
                   {message ||
-                    (dirty
-                      ? "Recovered your private edits"
-                      : "Your edits stay private until you finish")}
+                    (dirty ? "Private draft recovered" : "Private until saved")}
                 </p>
-                {otherParts.length > 0 && !practice && (
-                  <p className="caption">
-                    Your other parts:{" "}
-                    {otherParts
-                      .map(
-                        (r) =>
-                          `${ROLE_NAMES[r]} ${(studio.tracks?.[r].revision ?? 0) > 0 ? "✓" : "still to do"}`,
-                      )
-                      .join(" · ")}
-                  </p>
-                )}
               </>
             ),
           },
@@ -905,6 +896,7 @@ export function RemixEditor({
       <TaskFlow
         label="Shape the remix"
         menuText="Remix options"
+        compactIntro
         screens={[
           {
             id: "arrange",

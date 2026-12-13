@@ -53,6 +53,12 @@ export function startPractice(
     room.studios = [studio];
     room.unranked = true;
   }
+  // A browser reload creates a new audio engine/output. Do not retain a phantom
+  // playing state or a device ID belonging to a previous page.
+  room.playback.status = "stopped";
+  room.playback.position = 0;
+  room.playback.outputId = null;
+  room.playback.generation++;
   const principal: Principal = {
     id: "solo-practice-host",
     kind: "host",

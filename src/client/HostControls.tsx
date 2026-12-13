@@ -86,61 +86,19 @@ export function HostControls({
   if (practice)
     return (
       <aside className="practice-navigation">
-        <button
-          className={view.stage === "lobby" ? "primary" : ""}
-          data-testid="advance-phase"
-          disabled={advancing || view.stage === "ended"}
-          onClick={() => void next()}
-        >
-          {view.stage === "lobby"
-            ? "Start making music →"
-            : nextAction(view.stage)}
-        </button>
-        {issue && <p role="alert">{issue}</p>}
-        <details className="practice-options">
-          <summary>Practice options</summary>
-          <label>
-            Revisit an activity
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value)
-                  void send("practice.goto", { stage: e.target.value });
-              }}
-            >
-              <option value="">Choose an unlocked activity</option>
-              {(
-                (view as RoomView & { practiceVisited?: string[] })
-                  .practiceVisited || []
-              )
-                .filter((stage) =>
-                  [
-                    "origin",
-                    "production",
-                    "remix",
-                    "release",
-                    "listening",
-                    "ownership",
-                    "history",
-                    "redesign",
-                  ].includes(stage),
-                )
-                .map((stage) => (
-                  <option key={stage} value={stage}>
-                    {STAGE_NAMES[stage]}
-                  </option>
-                ))}
-            </select>
-          </label>
+        {view.stage !== "ended" && (
           <button
-            onClick={() => {
-              if (confirm("Start over and discard this practice session?"))
-                void send("practice.reset");
-            }}
+            className="primary full"
+            data-testid="advance-phase"
+            disabled={advancing}
+            onClick={() => void next()}
           >
-            Start over practice
+            {view.stage === "lobby"
+              ? "Start making music →"
+              : nextAction(view.stage)}
           </button>
-        </details>
+        )}
+        {issue && <p role="alert">{issue}</p>}
       </aside>
     );
   const summary = tasks(view);

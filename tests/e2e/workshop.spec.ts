@@ -1,3 +1,4 @@
+import { auditScreen } from "./usability";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { readFile } from "node:fs/promises";
@@ -201,6 +202,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       .click();
     await advance("origin_briefing");
     await advance("origin");
+    await expect(
+      holder(0, "bass").page!.getByRole("region", { name: "Producer editor" }),
+    ).toBeVisible();
+    await auditScreen(holder(0, "bass").page!, "live-combined-origin");
+    await auditScreen(hostPage, "live-host-origin");
     const editor = async (participant: Participant, kind: TrackKind) => {
       const page = participant.page!;
       const returnButton = page.getByRole("button", {
@@ -433,6 +439,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       hostPage.getByRole("heading", { name: "Hear every studio." }),
     ).toBeVisible();
+    await auditScreen(hostPage, "live-host-listening");
     await hostPage.evaluate(() => {
       const state = window as unknown as Window & {
         classroomStarts: number;
@@ -459,6 +466,20 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       };
     });
     await hostPage
+      .getByRole("button", { name: "Choose a release", exact: true })
+      .click();
+    const order = host.view().listeningOrder;
+    const target = host.view().studios.find((s) => s.id === order[1])!.release!
+      .title;
+    await hostPage
+      .getByRole("button", { name: new RegExp("^2\\. " + target) })
+      .click();
+    await expect.poll(() => host.view().playback.studioId).toBe(order[1]);
+    await hostPage.getByRole("button", { name: "Back to playback →" }).click();
+    await expect(
+      hostPage.getByRole("heading", { name: target, exact: true }),
+    ).toBeVisible();
+    await hostPage
       .getByRole("button", { name: "▶ Play in classroom", exact: true })
       .click();
     await expect(
@@ -473,6 +494,22 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ),
       )
       .toBeGreaterThan(0);
+    await hostPage
+      .getByRole("button", { name: "More listening party options" })
+      .click();
+    await hostPage.getByRole("button", { name: /Listen privately/ }).click();
+    await hostPage.getByRole("button", { name: "▶ Private audition" }).click();
+    await expect(
+      hostPage.getByText(
+        "Pause classroom audio before playing a private preview.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    expect(host.view().playback.status).toBe("playing");
+    await hostPage
+      .getByRole("region", { name: "Listening party" })
+      .getByRole("button", { name: "← Your task" })
+      .click();
     await hostPage
       .getByRole("button", { name: "More host controls options" })
       .click();
@@ -523,6 +560,12 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     ).toBeVisible();
     await advance("voting_briefing");
     await advance("voting");
+    await expect(
+      holder(0, "bass").page!.getByRole("heading", {
+        name: "Choose your favorite.",
+      }),
+    ).toBeVisible();
+    await auditScreen(holder(0, "bass").page!, "live-ballot-mobile");
     for (const participant of participants) {
       const page = participant.page!,
         others = titles.filter((_, i) => i !== participant.studioIndex);
@@ -552,6 +595,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     ).toBeVisible();
     await advance("charts");
     await expect(hostPage.locator(".chart-row")).toHaveCount(3);
+    await auditScreen(hostPage, "live-host-charts");
     await expect(
       melody.getByText("Publisher · 100%", { exact: true }),
     ).toHaveCount(0);
@@ -595,6 +639,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         }),
       ).toBeVisible();
       if (i === 0) {
+        await auditScreen(reviewer.page!, "live-redesign-review");
         const other = reviewer.page!;
         await other
           .getByRole("button", { name: "More build a fairer industry options" })
@@ -646,7 +691,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
               ? "Equal people"
               : i === 1
                 ? "Creator weighted"
-                : "Equal responsibilities",
+                : "Equal roles",
           exact: true,
         })
         .click();

@@ -253,13 +253,13 @@ export default function Home({
                                   autoFocus={!!invitedCode}
                                 />
                               </label>
-                              <p className="caption">
-                                {spectator
-                                  ? "Joining as a spectator"
-                                  : "Audio is optional. You can participate silently."}
-                              </p>
+                              {spectator && (
+                                <p className="caption">
+                                  Joining as a spectator
+                                </p>
+                              )}
                               <TaskLink to="participation">
-                                Participation & role preferences
+                                Participation options
                               </TaskLink>
                             </>
                           ) : (
@@ -310,8 +310,8 @@ export default function Home({
                             </>
                           )}
                           <p className="fiction">
-                            Fictional money and rights. Unequal rules are
-                            revealed in stages. No real contracts or payments.
+                            Fictional money and rights only. Rules are revealed
+                            during the game.
                           </p>
                           {error && (
                             <p className="error" role="alert">
@@ -330,6 +330,16 @@ export default function Home({
                                 : "Create workshop →"}
                           </button>
                         </form>
+                        {!invitedCode && (
+                          <button
+                            className="full solo-entry"
+                            onClick={() => onPractice()}
+                          >
+                            {hasPractice
+                              ? "Continue solo practice"
+                              : "Try solo practice"}
+                          </button>
+                        )}
                       </>
                     )}
                   </>

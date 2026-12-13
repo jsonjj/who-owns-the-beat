@@ -13,7 +13,7 @@ import {
   type Send,
 } from "./api";
 import Home from "./Home";
-import { practiceSteps, playerObjective } from "./experience";
+import { practiceSteps } from "./experience";
 import Lobby from "./Lobby";
 import { HostControls } from "./HostControls";
 import { PlayerWorkspace } from "./PlayerWorkspace";
@@ -134,6 +134,7 @@ function Room({
   useEffect(() => {
     engine.current?.stop();
     setPlayhead(-1);
+    setAudioError("");
   }, [view.stage]);
   useEffect(() => {
     const music = view.studios.find(
@@ -175,6 +176,16 @@ function Room({
   const preview = Object.assign(
     async (music: Music) => {
       try {
+        if (
+          !practice &&
+          view.playback.outputId === outputId &&
+          view.playback.status === "playing"
+        ) {
+          setAudioError(
+            "Pause classroom audio before playing a private preview.",
+          );
+          return;
+        }
         await engine.current?.enable();
         setAudio(true);
         if (engine.current?.isPlaying && !engine.current.isRendered)
@@ -226,12 +237,27 @@ function Room({
         projector ? "app projector" : practice ? "app practice" : "app"
       }
     >
-      <a className="skip-link" href="#main-content">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("main-content");
+          if (main && !main.hidden) {
+            main.focus();
+            main.scrollIntoView({ block: "start" });
+          } else {
+            document
+              .querySelector<HTMLElement>(".host-controls button")
+              ?.focus();
+          }
+        }}
+      >
         Skip to activity
       </a>
       {practice && (
         <div className="practice-banner">
-          SOLO PRACTICE · saved on this device{" "}
+          <span>Solo practice · saved</span>
           <button onClick={onExit}>Leave practice</button>
         </div>
       )}
@@ -254,19 +280,15 @@ function Room({
         </a>
         <div className="room-context">
           <strong>
-            {practice ? "Solo practice" : studio?.name || view.settings.name}
-          </strong>
-          <span>
             {practice
               ? STAGE_NAMES[view.stage]
-              : `${studio?.name || "Workshop"} · room ${view.code}`}
-          </span>
+              : studio?.name || view.settings.name}
+          </strong>
+          {!practice && (
+            <span>{STAGE_NAMES[view.stage] + " · " + view.code}</span>
+          )}
         </div>
-        {practice ? (
-          <span className="tag">At your pace</span>
-        ) : (
-          <Timer view={view} />
-        )}
+        {!practice && <Timer view={view} />}
         <div className="header-actions">
           <span
             className={`connection ${status === "Connected" ? "success" : "warn"}`}
@@ -295,6 +317,11 @@ function Room({
             {practice && (
               <button onClick={() => setPracticeMenu(true)}>
                 Practice menu
+              </button>
+            )}
+            {playhead >= 0 && (
+              <button className="stop-preview" onClick={stop}>
+                ■ Stop local audio
               </button>
             )}
             {projector && (
@@ -342,8 +369,8 @@ function Room({
               />
             </label>
             <p>
-              Use headphones or one device per studio. During the listening
-              party only the designated display plays classroom audio.
+              Use headphones or one device per studio. Classroom playback uses
+              one designated device.
             </p>
             <p className="caption">
               {view.playback.outputId === outputId
@@ -359,8 +386,8 @@ function Room({
           onClose={() => setPracticeMenu(false)}
         >
           <p>
-            Revisit a completed activity. Returning to music editing clears
-            later releases and results so they can be rebuilt from your changes.
+            Revisit an activity. Editing earlier music resets later releases and
+            results.
           </p>
           <div className="task-menu">
             {view.practiceVisited
@@ -404,35 +431,15 @@ function Room({
         </p>
       )}
       <Journey stage={view.stage} />
-      {!isGuide && !active && (
+      {!practice && view.stage === "lobby" && (host || projector) && (
         <div className="objective">
           <span className="eyebrow">{STAGE_NAMES[view.stage]}</span>
-          <p>
-            {(me && !me.spectator
-              ? playerObjective(view.stage, me.roles)
-              : null) || OBJECTIVES[view.stage]}
-          </p>
-          {me && !me.spectator && (
-            <span className="tag">
-              {me.roles.length
-                ? practice && active
-                  ? view.stage === "origin"
-                    ? ROLE_NAMES.melody
-                    : view.stage === "remix"
-                      ? ROLE_NAMES.remix
-                      : view.stage === "release"
-                        ? ROLE_NAMES.publishing
-                        : "Choose an instrument below"
-                  : me.roles.map((role) => ROLE_NAMES[role]).join(" + ")
-                : "Choose a studio"}
-            </span>
-          )}
+          <p>{OBJECTIVES[view.stage]}</p>
         </div>
       )}
       {view.clock.paused && (
         <div className="notice">
-          Activity paused. Shared editing and the countdown are paused; private
-          audio preview remains available.
+          Activity paused. You can still listen privately.
         </div>
       )}
       {host && !practice && (
@@ -711,16 +718,19 @@ function Room({
           />
         )}
       </main>
-      {host && practice && !active && (
-        <HostControls
-          view={view}
-          send={send}
-          session={session}
-          onExit={onExit}
-          outputId={outputId}
-          practice={practice}
-        />
-      )}
+      {host &&
+        practice &&
+        !active &&
+        (view.stage !== "redesign" || own?.redesign?.submitted) && (
+          <HostControls
+            view={view}
+            send={send}
+            session={session}
+            onExit={onExit}
+            outputId={outputId}
+            practice={practice}
+          />
+        )}
 
       <footer>
         <span>
@@ -731,7 +741,6 @@ function Room({
               ? "SOLO PRACTICE"
               : "LIVE WORKSHOP"}
         </span>
-        {playhead >= 0 && <button onClick={stop}>■ Stop local audio</button>}
       </footer>
       {help && (
         <dialog

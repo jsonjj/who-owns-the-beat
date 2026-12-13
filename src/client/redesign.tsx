@@ -248,41 +248,62 @@ export function RedesignWorkspace({
       setBusy(false);
     }
   };
-  const people = (proposal: Proposal) => (
-    <div className="person-shares">
-      <p className="caption">
-        {prize
-          ? "Your studio’s fictional award"
-          : "Example only · hypothetical award"}
-        : {dollars(example)}
-      </p>
-      {members.map((person) => (
-        <div key={person.id}>
-          <span>
-            {person.alias}
-            <small>
-              {person.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
-            </small>
-          </span>
-          <strong>
-            {pct(
-              person.roles.reduce(
-                (sum, role) => sum + proposal.revenue[role],
-                0,
-              ),
-            )}
-          </strong>
+  const people = (proposal: Proposal) => {
+    const weights = ROLES.map((role) => proposal.revenue[role]);
+    const balanced =
+      weights.every((n) => Number.isInteger(n) && n >= 0) &&
+      weights.reduce((sum, n) => sum + n, 0) === 10000;
+    const payouts = balanced ? largestRemainder(example, weights) : [];
+    return (
+      <details className="person-payouts">
+        <summary>
+          {prize ? "See payouts by person" : "See example payouts"}
+        </summary>
+        <div className="person-shares">
+          <p className="caption">
+            {prize
+              ? "Your studio’s fictional award"
+              : "Example only · hypothetical award"}
+            : {dollars(example)}
+          </p>
+          {!balanced && (
+            <p className="caption">
+              Balance the allocation to 100% to see payouts.
+            </p>
+          )}
+          {balanced &&
+            members.map((person) => (
+              <div key={person.id}>
+                <span>
+                  {person.alias}
+                  <small>
+                    {person.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
+                  </small>
+                </span>
+                <strong>
+                  {dollars(
+                    person.roles.reduce(
+                      (sum, role) => sum + payouts[ROLES.indexOf(role)],
+                      0,
+                    ),
+                  )}
+                  <small>
+                    {pct(
+                      person.roles.reduce(
+                        (sum, role) => sum + proposal.revenue[role],
+                        0,
+                      ),
+                    )}
+                  </small>
+                </strong>
+              </div>
+            ))}
         </div>
-      ))}
-    </div>
-  );
+      </details>
+    );
+  };
   const presets = (control: boolean) => (
     <div className="panel">
-      <p>
-        {control
-          ? "Who can decide how the music is used?"
-          : "Who should receive the money?"}
-      </p>
       <div className="preset-choices">
         {(control
           ? [
@@ -292,7 +313,7 @@ export function RedesignWorkspace({
               ["control-publisher", "Publisher"],
             ]
           : [
-              ["roles", "Equal responsibilities"],
+              ["roles", "Equal roles"],
               ["people", "Equal people"],
               ["creator", "Creator weighted"],
               ["publisher", "Publisher weighted"],
@@ -309,7 +330,7 @@ export function RedesignWorkspace({
       </div>
       {previewPreset && previewPreset.startsWith("control-") === control && (
         <div className="preset-preview">
-          <p>Preview this choice before applying:</p>
+          <h3>Preview your choice</h3>
           <ShareBars
             shares={
               control
@@ -320,6 +341,7 @@ export function RedesignWorkspace({
           />
           {!control && people(preset(previewPreset, studio, view, draft))}
           <button
+            className="primary full"
             onClick={() => {
               edit(preset(previewPreset, studio, view, draft));
               setPreviewPreset("");
@@ -327,18 +349,26 @@ export function RedesignWorkspace({
           >
             Use this allocation
           </button>
+          <button className="full" onClick={() => setPreviewPreset("")}>
+            Keep current allocation
+          </button>
         </div>
       )}
       <p className="caption">
         {control
-          ? "Control is independent of money and credit. Community control is a simplified shared-access model."
-          : "Equal responsibilities divides by tasks. Equal people divides by studio members, combining their tasks."}
+          ? "Control is separate from money and credit. Community control means shared access."
+          : "Equal roles splits by contribution. Equal people splits by person."}
       </p>
-      <ShareBars
-        shares={control ? draft.control : draft.revenue}
-        control={control}
-      />
-      {!control && people(draft)}
+      {!(previewPreset && previewPreset.startsWith("control-") === control) && (
+        <>
+          <h3>Current allocation</h3>
+          <ShareBars
+            shares={control ? draft.control : draft.revenue}
+            control={control}
+          />
+          {!control && people(draft)}
+        </>
+      )}
       {control && (
         <label>
           Reuse policy
@@ -514,6 +544,8 @@ export function RedesignWorkspace({
       <TaskFlow
         initial={facilitator ? "revenue" : "review"}
         label="Build a fairer industry"
+        menuText="Plan options"
+        compactIntro
         homeLabel={facilitator ? "Build our proposal" : "Shared proposal"}
         onChange={(id) => {
           if (["revenue", "control", "credit"].includes(id)) review(id);
@@ -1093,19 +1125,24 @@ function Comparison({ view }: { view: RoomView }) {
           distribution changes.
         </p>
       </div>
-      <label>
-        Studio comparison
-        <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-          <option value="all">All studios · overall totals</option>
-          {view.studios.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.id === me?.studioId ? " · Your studio" : ""}
-              {award(s.id) > 0 ? " · Award-winning" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      {view.studios.length > 1 && (
+        <label>
+          Studio comparison
+          <select
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            <option value="all">All studios · overall totals</option>
+            {view.studios.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.id === me?.studioId ? " · Your studio" : ""}
+                {award(s.id) > 0 ? " · Award-winning" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <TaskFlow
         label="Compare the systems"
         screens={[

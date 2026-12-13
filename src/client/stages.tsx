@@ -129,44 +129,40 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
   const stage = view.stage.replace("_briefing", "");
   return (
     <section className="panel guide">
-      <span className="eyebrow">
-        {view.stage === "orientation"
-          ? "Meet your studio responsibilities"
-          : "Before the beat drops"}
-      </span>
       <h1>{STAGE_NAMES[view.stage]}</h1>
       <p className="lead">{OBJECTIVES[view.stage]}</p>
-      <div className="role-guide">
-        {(me?.roles.length ? me.roles : ROLES).map((role) => (
-          <article className={`role-${role}`} key={role}>
-            <span className="role-dot" />
-            <h2>{ROLE_NAMES[role]}</h2>
-            <p>
-              {TASKS[stage]?.[role] ||
-                {
-                  melody: "Creates the melody.",
-                  drums: "Creates the percussion.",
-                  bass: "Creates the bass line.",
-                  harmony: "Creates chords and textures.",
-                  remix: "Shapes the four-bar arrangement.",
-                  publishing: "Creates the release identity and publishes.",
-                }[role]}
-            </p>
-          </article>
-        ))}
-      </div>
+      {(view.stage === "orientation" || TASKS[stage]) && (
+        <div className="role-guide">
+          {(me?.roles.length ? me.roles : ROLES).map((role) => (
+            <article className={`role-${role}`} key={role}>
+              <span className="role-dot" />
+              <h2>{ROLE_NAMES[role]}</h2>
+              <p>
+                {TASKS[stage]?.[role] ||
+                  {
+                    melody: "Creates the melody.",
+                    drums: "Creates the percussion.",
+                    bass: "Creates the bass line.",
+                    harmony: "Creates chords and textures.",
+                    remix: "Shapes the four-bar arrangement.",
+                    publishing: "Creates the release identity and publishes.",
+                  }[role]}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
       {view.stage === "voting_briefing" && (
         <p>
-          Ballots from each studio have equal total influence, regardless of
-          team size. Missing-vote studios are excluded and disclosed. Exact ties
-          share the pooled prizes for the ranks they occupy.
+          Each studio has equal voting weight. Studios with missing votes are
+          disclosed and excluded as voting sources. Ties share the pooled
+          prizes.
         </p>
       )}
       {view.stage === "redesign_briefing" && (
         <p>
-          Your studio facilitator edits the shared model. Everyone can propose
-          alternatives, approve, or ask for a revision. A majority of your full
-          studio is required. The host starts and closes the workspace manually.
+          Your facilitator edits the plan. Everyone can suggest changes and
+          approve. A majority of the whole studio is required.
         </p>
       )}
       {me && !me.spectator && (
@@ -174,10 +170,7 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
           {me.acknowledged ? "Understood ✓" : "I understand my next step"}
         </button>
       )}
-      <p className="caption">
-        Tools unlock when the host starts the activity. No timer or readiness
-        button advances the workshop.
-      </p>
+      <p className="caption">Wait for the host to start.</p>
     </section>
   );
 }
@@ -263,6 +256,8 @@ export function Branding({
     <section className="release-workspace">
       <TaskFlow
         label="Release planning"
+        menuText="Release options"
+        compactIntro
         screens={[
           {
             id: "identity",
@@ -330,10 +325,7 @@ export function Branding({
                       <option value="publisher">Name the Publisher only</option>
                     </select>
                   </label>
-                  <p>
-                    This controls the credit shown after the reveal. Credit and
-                    fictional ownership are separate.
-                  </p>
+                  <p>Public credit is separate from fictional ownership.</p>
                   {view.publisherRule && (
                     <details>
                       <summary>Your private registration rule</summary>
@@ -368,6 +360,10 @@ export function Branding({
               <div className="panel release-review">
                 <Cover cover={draft.cover} title={draft.title || "Untitled"} />
                 <h3>{draft.title || "Add a title before publishing"}</h3>
+                <div className="button-row review-edit-links">
+                  <TaskLink to="identity">Edit title & cover</TaskLink>
+                  <TaskLink to="credit">Edit credits</TaskLink>
+                </div>
                 <p>
                   Credit:{" "}
                   {draft.credit === "contributors"
@@ -388,8 +384,8 @@ export function Branding({
                 </button>
                 <p>
                   {view.stage === "release"
-                    ? "Publishing locks this fictional release’s music and details."
-                    : "Share this plan now. You will publish during the release activity."}
+                    ? "Publishing locks your music and release details."
+                    : "Share your plan now; publish later."}
                 </p>
                 <button
                   className="primary"
@@ -847,18 +843,25 @@ export function Reveal({
   );
   return (
     <section className="reveal-workspace">
-      <label>
-        Explore a studio
-        <select value={studio.id} onChange={(e) => setSelected(e.target.value)}>
-          {view.studios.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.id === me?.studioId ? " · Your studio" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      {view.studios.length > 1 && (
+        <label>
+          Explore a studio
+          <select
+            value={studio.id}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {view.studios.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.id === me?.studioId ? " · Your studio" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <TaskFlow
+        compactIntro
+        menuText="Details"
         key={`${view.stage}:${studio.id}`}
         label={
           view.stage === "history"
@@ -875,13 +878,12 @@ export function Reveal({
             content:
               view.stage === "history" ? (
                 <div className="panel">
-                  <h2>{studio.name}</h2>
+                  {view.studios.length > 1 && <h2>{studio.name}</h2>}
                   {checkpoints}
-                  <p>These are actual saved checkpoints.</p>
                 </div>
               ) : (
                 <>
-                  {personal && (
+                  {personal && !view.practiceVisited && (
                     <div className="panel personal-result">
                       <h2>{me.alias}, your contribution matters.</h2>
                       <p>{me.roles.map((r) => ROLE_NAMES[r]).join(" + ")}</p>
@@ -918,8 +920,10 @@ export function Reveal({
                   <div className="panel">
                     <h2>Many hands. One registered owner.</h2>
                     <p>
-                      {studio.history?.length || 0} accepted contribution
-                      records created this release.
+                      {view.practiceVisited
+                        ? "You played every role in practice. In a live studio, several people create the track."
+                        : (studio.history?.length || 0) +
+                          " recorded contributions."}
                     </p>
                     <p>
                       Public credit:{" "}
@@ -935,12 +939,10 @@ export function Reveal({
                         Publisher · 100% fictional ownership and{" "}
                         {dollars(result?.prizeCents || 0)}.
                       </strong>{" "}
-                      Other responsibilities receive $0 under the original
-                      rules.
+                      Other roles receive $0.
                     </p>
                     <p className="caption">
-                      The system assigned this outcome. It does not mean the
-                      Publisher created every part.
+                      The rules assign ownership, not creative authorship.
                     </p>
                   </div>
                   <TaskLink to="checkpoints">
@@ -1064,30 +1066,34 @@ export function Listening({
     ),
   );
   const playing = view.playback.status === "playing" && position < duration;
+  const solo = !!view.practiceVisited;
   const card = (
     <>
       <div className="section-intro">
-        <span className="eyebrow">The listening party</span>
-        <h1>Hear every studio.</h1>
-        <p>Equal listening time. Original music made by the room.</p>
+        <h1>{solo ? "Your finished track." : "Hear every studio."}</h1>
+        {!solo && <p>Every studio gets equal listening time.</p>}
       </div>
       {studio?.release ? (
         <section className="listening-card panel">
           <Cover cover={studio.release.cover} title={studio.release.title} />
           <div>
-            <span className="eyebrow">{studio.name}</span>
+            {!solo && <span className="eyebrow">{studio.name}</span>}
             <h2>{studio.release.title}</h2>
             <p className="playback-state">
               {playing
-                ? "Playing in classroom"
+                ? solo
+                  ? "Playing"
+                  : "Playing in classroom"
                 : view.playback.status === "paused"
-                  ? "Classroom playback paused"
+                  ? solo
+                    ? "Paused"
+                    : "Classroom playback paused"
                   : position >= duration
                     ? "Track finished"
                     : "Ready to listen"}
             </p>
             <label className="playback-progress">
-              Classroom playback progress
+              {solo ? "Playback progress" : "Classroom playback progress"}
               <progress max={duration} value={position} />
               <span>
                 {Math.floor(position)} / {Math.ceil(duration)} seconds
@@ -1110,7 +1116,9 @@ export function Listening({
                           const ack = await send("playback.control", {
                             action: "play",
                             studioId: selected,
-                            outputId: view.playback.outputId || outputId,
+                            outputId: solo
+                              ? outputId
+                              : view.playback.outputId || outputId,
                             ...(position >= duration ? { position: 0 } : {}),
                           });
                           setStatus(
@@ -1125,20 +1133,36 @@ export function Listening({
                     }}
                   >
                     {playing
-                      ? "Pause classroom playback"
+                      ? solo
+                        ? "Pause track"
+                        : "Pause classroom playback"
                       : view.playback.status === "paused"
-                        ? "Resume classroom playback"
-                        : "▶ Play in classroom"}
+                        ? solo
+                          ? "Resume track"
+                          : "Resume classroom playback"
+                        : solo
+                          ? "▶ Play track"
+                          : "▶ Play in classroom"}
                   </button>
-                  <button
-                    onClick={() =>
-                      void send("playback.control", { action: "next" })
-                    }
-                  >
-                    Next track →
-                  </button>
+                  {solo ? (
+                    <button
+                      onClick={() =>
+                        void send("playback.control", { action: "stop" })
+                      }
+                    >
+                      Stop track
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() =>
+                        void send("playback.control", { action: "next" })
+                      }
+                    >
+                      Next track →
+                    </button>
+                  )}
                 </div>
-                <TaskLink to="queue">Choose a release</TaskLink>
+                {!solo && <TaskLink to="queue">Choose a release</TaskLink>}
                 <p role="status">{status}</p>
               </>
             ) : view.settings.personalListening &&
@@ -1160,10 +1184,17 @@ export function Listening({
   return (
     <TaskFlow
       label="Listening party"
+      menuText="Audio options"
+      compactIntro
       screens={[
-        { id: "listen", title: "Play for the room", content: card },
+        {
+          id: "listen",
+          title: solo ? "Listen" : "Play for the room",
+          content: card,
+        },
         {
           id: "queue",
+          menu: !solo,
           title: "Choose a release",
           description: "Shuffled listening order and transport controls",
           content: (
@@ -1176,14 +1207,16 @@ export function Listening({
                       <button
                         aria-pressed={selected === id}
                         onClick={async () => {
-                          if (
-                            id !== view.playback.studioId &&
-                            view.playback.status !== "stopped"
-                          )
-                            await send("playback.control", {
+                          if (id !== view.playback.studioId) {
+                            const ack = await send("playback.control", {
                               action: "stop",
                               studioId: id,
                             });
+                            if (!ack.ok) {
+                              setStatus(ack.error || "Could not select track");
+                              return;
+                            }
+                          }
                           setSelected(id);
                         }}
                       >
@@ -1194,6 +1227,7 @@ export function Listening({
                   );
                 })}
               </ol>
+              {status && <p role="status">{status}</p>}
               <TaskLink to="listen" primary>
                 Back to playback →
               </TaskLink>
@@ -1218,6 +1252,7 @@ export function Listening({
         },
         {
           id: "audition",
+          menu: !solo,
           title: "Listen privately",
           description: "Use headphones for an individual audition",
           content: (

@@ -31,8 +31,12 @@ export function PlayerWorkspace({
       ["melody", "drums", "bass", "harmony"].includes(r) &&
       (!practice || view.stage !== "origin" || r === "melody"),
   );
+  const partSaved = (r: TrackKind) =>
+    view.stage === "origin" && r !== "melody"
+      ? (view.ownDrafts?.[r]?.revision ?? 0) > 0
+      : (studio.tracks?.[r]?.revision ?? 0) > 0;
   const [part, setPart] = useState<TrackKind>(
-    roles.find((r) => !studio.tracks?.[r].revision) || roles[0] || "melody",
+    roles.find((r) => !partSaved(r)) || roles[0] || "melody",
   );
   const [done, setDone] = useState(me.ready);
   const [message, setMessage] = useState("");
@@ -50,13 +54,7 @@ export function PlayerWorkspace({
       await onPracticeNext();
       return;
     }
-    const next = roles.find(
-      (r) =>
-        r !== part &&
-        (view.stage === "origin"
-          ? !view.ownDrafts?.[r]?.revision
-          : !studio.tracks?.[r].revision),
-    );
+    const next = roles.find((r) => r !== part && !partSaved(r));
     if (next) {
       setPart(next);
       setMessage("Part saved. Next, finish your other instrument.");
@@ -84,7 +82,6 @@ export function PlayerWorkspace({
   };
   const task = done ? (
     <div className="panel task-complete">
-      <span className="eyebrow">Your part is finished ✓</span>
       <h2>
         {view.stage === "release" && studio.release && publisher
           ? "Published and locked"
@@ -104,7 +101,7 @@ export function PlayerWorkspace({
           </button>
         </>
       ) : (
-        <p>You can keep experimenting until the host moves on.</p>
+        <p>Ready. Keep exploring while you wait for the host.</p>
       )}
       {!(publisher && view.stage === "release" && studio.release) && (
         <button className="primary" onClick={() => void editAgain()}>
@@ -130,16 +127,10 @@ export function PlayerWorkspace({
                 <button
                   key={r}
                   className={part === r ? "selected" : ""}
+                  aria-pressed={part === r}
                   onClick={() => setPart(r)}
                 >
-                  {ROLE_NAMES[r]}{" "}
-                  {(
-                    view.stage === "origin"
-                      ? view.ownDrafts?.[r]?.revision
-                      : studio.tracks?.[r].revision
-                  )
-                    ? "✓"
-                    : "○"}
+                  {ROLE_NAMES[r]} {partSaved(r) ? "✓" : "○"}
                 </button>
               ))}
             </nav>
@@ -251,7 +242,9 @@ export function PlayerWorkspace({
                   ? "Plan your release"
                   : remixer && !canSource
                     ? "Plan your remix"
-                    : "Make your part",
+                    : canSource
+                      ? ROLE_NAMES[part]
+                      : "Your task",
           content: (
             <>
               <div hidden={view.clock.paused}>{task}</div>

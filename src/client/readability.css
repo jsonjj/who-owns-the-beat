@@ -1,0 +1,720 @@
+/* Readability pass: keep the violet/mint identity and enlarge interactive targets. */
+:root {
+  --fg: #f8f5fc;
+  --muted: #d7ccdf;
+  --border: #675871;
+  --violet: #c5a7ff;
+  --mint: #b6f1dd;
+  color: var(--fg);
+  font-size: 17px;
+}
+body {
+  line-height: 1.5;
+}
+button:not(.note) {
+  min-height: 52px;
+  min-width: 48px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 12px 16px;
+  border-radius: 11px;
+  border-color: #827095;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+button.primary {
+  min-height: 58px;
+  font-size: 18px;
+  color: #21132e;
+  border-color: var(--violet);
+}
+button.selected,
+button[aria-pressed="true"]:not(.note) {
+  border-color: #e1c9ff;
+  box-shadow: inset 0 0 0 1px #e1c9ff;
+}
+button:disabled {
+  opacity: 0.58;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+input:not([type="checkbox"]):not([type="range"]),
+select,
+textarea {
+  font-size: 17px;
+  min-height: 54px;
+  border-color: #8a779b;
+}
+input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+}
+input[type="range"] {
+  min-height: 44px;
+}
+label,
+legend,
+summary {
+  font-size: 16px;
+}
+summary {
+  min-height: 48px;
+}
+.check,
+.checks label {
+  min-height: 44px;
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+  letter-spacing: -0.025em;
+}
+h1 {
+  font-size: clamp(34px, 4vw, 58px);
+  line-height: 1.08;
+}
+h2 {
+  font-size: clamp(24px, 2.7vw, 34px);
+  line-height: 1.18;
+}
+h3 {
+  font-size: 21px;
+}
+p {
+  line-height: 1.5;
+}
+small,
+.caption,
+.tag,
+.eyebrow,
+.connection,
+.save-status,
+.editor-hint,
+.objective p,
+.feedback p,
+.timeline li p,
+.timeline li > strong {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.eyebrow {
+  letter-spacing: 0.07em;
+  margin-bottom: 8px;
+}
+.caption,
+.save-status {
+  color: var(--muted);
+}
+.task-navigation {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.task-navigation > .eyebrow {
+  font-size: 14px;
+  margin: 0;
+}
+.task-heading {
+  font-size: clamp(27px, 3vw, 36px);
+  margin-bottom: 16px;
+}
+.task-navigation .compact-task-heading {
+  font-size: clamp(23px, 2.5vw, 30px);
+  flex: 1 1 120px;
+}
+.task-navigation button {
+  background: #2d2537;
+}
+.task-menu {
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.task-menu > button {
+  min-height: 76px;
+  padding: 16px;
+  gap: 5px;
+}
+.task-menu > button strong {
+  font-size: 18px;
+}
+.task-menu > button small {
+  font-size: 15px;
+}
+.activity-content {
+  max-width: 960px;
+}
+.panel {
+  padding: 22px;
+}
+.task-flow .panel > :last-child {
+  margin-bottom: 0;
+}
+.panel > fieldset:first-child {
+  margin-top: 0;
+}
+.panel fieldset:only-child {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.notice,
+.error {
+  font-size: 16px;
+  padding: 15px;
+}
+.room-header {
+  gap: 12px;
+}
+.room-header .room-context strong {
+  font-size: 18px;
+}
+.room-header .room-context span {
+  font-size: 14px;
+}
+.room-header .timer span {
+  font-size: 12px;
+}
+.room-header .timer strong {
+  font-size: 30px;
+}
+.header-actions button {
+  font-size: 16px;
+  padding: 10px 14px;
+}
+.journey {
+  font-size: 15px;
+  padding: 10px 0 14px;
+  max-width: 960px;
+}
+.journey-dots i {
+  height: 6px;
+}
+.practice-banner {
+  font-size: 14px;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+.practice-banner button {
+  min-height: 48px;
+  font-size: 15px;
+}
+.practice-navigation {
+  max-width: 960px;
+  margin: 12px auto;
+}
+.practice-navigation:empty {
+  display: none;
+}
+.practice-navigation > button {
+  width: 100%;
+}
+.solo-entry {
+  margin-top: 12px;
+}
+.fiction {
+  font-size: 15px;
+  line-height: 1.4;
+  padding: 12px;
+}
+.guided-landing .task-heading {
+  font-size: 30px;
+}
+.tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.tabs button {
+  white-space: normal;
+  flex: 1 1 120px;
+}
+.editor {
+  padding: 0;
+}
+.editor .task-navigation .compact-task-heading {
+  font-size: clamp(23px, 2.7vw, 30px);
+}
+.beat-grid {
+  gap: 5px;
+  overflow: visible;
+}
+.beat-grid .note {
+  min-width: 48px;
+  min-height: 48px;
+  height: clamp(48px, 5vw, 64px);
+  color: #d8cde4;
+  border-color: #877298;
+  background: #382e45;
+  border-radius: 9px;
+  font-size: 20px;
+}
+.beat-grid button.note.on {
+  color: #231431;
+  background: var(--violet);
+  border-color: #f1dcff;
+}
+.beat-grid .note.playhead {
+  outline: 3px solid var(--mint);
+  outline-offset: -3px;
+}
+.beat-grid .grid-label {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.beat-grid .grid-label small {
+  font-size: 12px;
+}
+.beat-grid .step-label {
+  font-size: 14px;
+}
+.beat-pagination {
+  font-size: 16px;
+}
+.beat-pagination button {
+  min-width: 52px;
+  font-size: 22px;
+}
+.compact-tools {
+  gap: 7px;
+}
+.compact-tools button {
+  font-size: 16px;
+  flex: 1 1 auto;
+  padding: 10px;
+}
+.action-dock {
+  align-items: stretch;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  gap: 10px;
+}
+.action-dock > button {
+  flex: 1 1 110px;
+}
+.action-dock > .primary {
+  flex: 2 1 175px;
+}
+.part-checklist button {
+  font-size: 16px;
+  flex: 1 1 130px;
+}
+.chord-sections label {
+  min-width: 0;
+  padding: 12px;
+}
+.chord-sections select {
+  font-size: 16px;
+}
+.cover-thumbnails button {
+  padding: 5px;
+  min-width: 0;
+}
+.cover-thumbnails .cover > span,
+.cover-thumbnails .cover > strong,
+.cover-thumbnails .cover > small {
+  display: none;
+}
+.cover-thumbnails button[aria-pressed="true"] {
+  border: 3px solid var(--mint);
+}
+.cover-thumbnails .cover {
+  aspect-ratio: 1;
+  min-height: 0;
+}
+.cover > small {
+  font-size: 12px;
+}
+.release-review button.primary,
+.release-workspace .panel fieldset > button.primary,
+.consensus button.primary,
+.ballot-receipt button.primary {
+  width: 100%;
+}
+.release-review .review-edit-links {
+  margin: 8px 0 16px;
+}
+.release-review .review-edit-links button {
+  flex: 1 1 130px;
+}
+.release-grid .panel > button {
+  width: 100%;
+}
+.release-grid h2 {
+  font-size: 24px;
+}
+.playback-state {
+  color: var(--mint);
+  font-size: 18px;
+  font-weight: 700;
+}
+.checkpoint-list button {
+  text-align: left;
+  min-height: 60px;
+  font-size: 18px;
+}
+.share-legend span,
+.share-legend strong {
+  font-size: 15px;
+}
+.share-legend span {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.preset-choices button {
+  min-height: 64px;
+}
+.preset-preview > .full {
+  margin-top: 10px;
+}
+.person-shares small {
+  font-size: 14px;
+}
+.person-shares strong {
+  font-size: 18px;
+}
+.timeline li > small {
+  display: block;
+  margin-bottom: 8px;
+}
+.gallery-pagination {
+  flex-wrap: wrap;
+}
+.gallery-pagination button {
+  flex: 1 1 110px;
+}
+.track-strip strong {
+  font-size: 16px;
+}
+.track-strip > span {
+  font-size: 14px;
+}
+.host-controls {
+  padding: 18px;
+}
+.host-controls .task-heading {
+  font-size: 28px;
+}
+.host-controls [data-testid="advance-phase"] {
+  min-height: 60px;
+  flex: 1 1 240px;
+}
+.host-controls .button-row {
+  align-items: stretch;
+}
+.app > footer,
+.landing footer {
+  font-size: 13px;
+  margin-top: 24px;
+}
+.app .stop-preview {
+  color: var(--mint);
+}
+@media (max-width: 760px) {
+  :root {
+    font-size: 16px;
+  }
+  h1 {
+    font-size: clamp(30px, 8vw, 40px);
+  }
+  .panel,
+  .host-controls .panel {
+    padding: 16px;
+  }
+  .room-header {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+  }
+  .room-header .room-context strong {
+    display: block;
+    font-size: 16px;
+  }
+  .room-header .room-context span {
+    font-size: 13px;
+  }
+  .room-header .timer {
+    min-width: 66px;
+    padding: 4px;
+  }
+  .room-header .timer strong {
+    font-size: 26px;
+  }
+  .header-actions {
+    display: block;
+  }
+  .header-actions .connection {
+    margin-bottom: 6px;
+    max-width: none;
+    text-align: left;
+  }
+  .header-actions .button-row,
+  .app.practice .header-actions .button-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .app.practice
+    .header-actions
+    .button-row:has(> button:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .header-actions .button-row button,
+  .app.practice .header-actions .button-row button {
+    white-space: normal;
+    min-width: 0;
+    padding: 8px;
+    font-size: 15px;
+  }
+  .practice-banner {
+    font-size: 13px;
+  }
+  .practice-banner button {
+    font-size: 15px;
+  }
+  .task-heading {
+    font-size: 27px;
+  }
+  .task-navigation .compact-task-heading {
+    font-size: 23px;
+  }
+  .task-navigation button {
+    padding: 10px;
+  }
+  .editor .task-navigation .compact-task-heading {
+    font-size: 23px;
+  }
+  .guided-landing .entry-panel {
+    padding: 16px;
+  }
+  .guided-landing .hero-copy h1 {
+    font-size: 38px;
+  }
+  .guided-landing .hero-copy p {
+    font-size: 17px;
+  }
+  .button-row > button {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
+  .beat-grid {
+    gap: 4px;
+  }
+  .beat-grid .note {
+    height: 50px;
+  }
+  .action-dock {
+    position: static;
+  }
+  .chord-sections {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .chord-sections label {
+    padding: 9px;
+  }
+  .chord-sections select {
+    padding: 8px;
+  }
+  .release-review > .cover,
+  .published-release > .cover,
+  .listening-card > .cover {
+    max-width: 190px;
+    margin: 0 auto 12px;
+  }
+  .listening-card {
+    gap: 12px;
+  }
+  .listening-card h2 {
+    font-size: 28px;
+  }
+  .release-grid .cover {
+    max-width: 160px;
+    margin: 0 auto 12px;
+  }
+  .release-grid {
+    gap: 12px;
+  }
+  .share-legend,
+  .task-flow .share-legend {
+    grid-template-columns: 1fr;
+  }
+  .share-legend span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .share-legend span strong {
+    margin-left: auto;
+  }
+  .preset-choices {
+    gap: 8px;
+  }
+  .preset-choices button {
+    padding: 10px;
+  }
+  .allocation-stepper {
+    grid-template-columns: minmax(0, 1fr) 80px 16px;
+    gap: 6px;
+  }
+  .allocation-stepper input {
+    font-size: 16px;
+    padding: 8px;
+  }
+  .personal-facts p {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .personal-facts strong {
+    font-size: 20px;
+  }
+  .focus-dialog,
+  dialog.modal {
+    padding: 18px;
+    max-width: 94vw;
+  }
+  .section-intro {
+    margin-bottom: 16px;
+  }
+  .section-intro h1 {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .app {
+    padding-inline: 12px;
+  }
+  .practice-banner {
+    padding-inline: 8px;
+  }
+  .practice-banner button {
+    padding-inline: 8px;
+  }
+  .beat-grid .grid-label {
+    font-size: 13px;
+  }
+  .part-checklist button {
+    flex-basis: 115px;
+  }
+}
+@media (min-width: 1000px) {
+  .projector .activity-content {
+    max-width: 1400px;
+  }
+  .projector .caption,
+  .projector .tag,
+  .projector .share-legend span,
+  .projector .share-legend strong {
+    font-size: 20px;
+  }
+  .projector .panel p {
+    font-size: 22px;
+  }
+  .projector .task-heading {
+    font-size: 38px;
+  }
+}
+/* Keep context compact enough that bigger controls do not crowd the task. */
+.playback-progress,
+.playback-progress span,
+.chart-row p {
+  font-size: 16px;
+}
+.person-payouts {
+  margin: 8px 0 16px;
+}
+.person-payouts summary {
+  color: var(--mint);
+}
+.person-payouts .person-shares {
+  margin-top: 8px;
+}
+.person-shares > div > strong {
+  text-align: right;
+  flex-shrink: 0;
+}
+.proposal-progress {
+  padding-top: 0;
+  margin-top: 12px;
+}
+.share-display {
+  margin: 12px 0 16px;
+}
+.share-legend {
+  margin-top: 10px;
+  gap: 8px 12px;
+}
+.preset-choices button {
+  overflow-wrap: normal;
+}
+.arrangement fieldset {
+  margin-block: 8px;
+}
+.arrangement {
+  margin-block: 12px;
+}
+@media (max-width: 760px) {
+  .app.practice .room-header {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .app.practice .room-context strong {
+    font-size: 18px;
+  }
+  .app.practice .room-header {
+    padding-block: 8px;
+  }
+  .app.practice .header-actions .button-row {
+    margin-top: 0;
+  }
+  .practice-banner {
+    padding-block: 3px;
+  }
+  .app.practice .practice-banner span {
+    white-space: normal;
+  }
+  .task-navigation > .eyebrow {
+    flex: 1 1 100px;
+  }
+  .task-navigation .compact-task-heading {
+    flex-basis: 110px;
+  }
+  .share-legend,
+  .task-flow .share-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .share-legend > span {
+    display: grid;
+    grid-template-columns: 9px minmax(0, 1fr);
+    gap: 2px 6px;
+    align-items: baseline;
+    line-height: 1.25;
+  }
+  .share-legend > span > i {
+    align-self: center;
+  }
+  .share-legend > span > strong {
+    grid-column: 2;
+    margin-left: 0;
+    font-size: 17px;
+  }
+  .checkpoint-list {
+    gap: 10px;
+  }
+  .checkpoint-list button {
+    min-height: 56px;
+  }
+  .action-dock > button {
+    flex-basis: 100px;
+  }
+  .action-dock > .primary {
+    flex-basis: 155px;
+  }
+}

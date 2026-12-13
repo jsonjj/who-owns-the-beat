@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { auditScreen } from "./usability";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 
@@ -49,6 +50,10 @@ test("landing has accessible forms and fits desktop, portrait and landscape", as
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(
+    page.getByRole("button", { name: "Try solo practice" }),
+  ).toBeVisible();
+  await auditScreen(page, "landing-desktop");
+  await expect(
     page.getByRole("heading", { name: /WHO OWNS THE BEAT/i }),
   ).toBeVisible();
   await expect(page.getByLabel("Room code", { exact: true })).toBeVisible();
@@ -56,6 +61,7 @@ test("landing has accessible forms and fits desktop, portrait and landscape", as
   await fits(page);
   await page.screenshot({ path: evidence("landing-desktop"), fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
+  await auditScreen(page, "landing-mobile");
   await fits(page);
   await accessible(page);
   await page.screenshot({ path: evidence("landing-mobile"), fullPage: true });
@@ -131,6 +137,7 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   await expect(
     player.getByRole("heading", { name: "Browser Beats" }),
   ).toBeVisible();
+  await auditScreen(player, "live-player-lobby");
   await fits(player);
   await accessible(player);
   await host
@@ -156,6 +163,7 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   await expect(
     display.getByRole("region", { name: "Host controls" }),
   ).toHaveCount(0);
+  await auditScreen(display, "projector-lobby");
   await fits(display);
   await accessible(display);
   await display.screenshot({
@@ -171,8 +179,9 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 320, height: 740 });
   await practice(page);
+  await auditScreen(page, "solo-small-phone");
   const editor = page.getByRole("region", { name: "Originator editor" });
   await expect(editor).toBeVisible();
   const note = editor.getByRole("button", {
@@ -269,7 +278,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 360, height: 800 });
   await practice(page);
   const save = page.getByRole("button", {
     name: "Save & continue →",
@@ -280,6 +289,12 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   ).toBeVisible();
   await expect(page.getByLabel("Release title")).not.toBeVisible();
   await expect(page.getByLabel("New note strength")).not.toBeVisible();
+  await auditScreen(page, "solo-01-melody");
+  const hash = await page.evaluate(() => location.hash);
+  await page.getByRole("link", { name: "Skip to activity" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+  expect(await page.evaluate(() => location.hash)).toBe(hash);
   await page.getByRole("button", { name: "Enable audio", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "♫ Audio", exact: true }),
@@ -297,6 +312,10 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     await expect(
       page.getByRole("region", { name: role + " editor" }),
     ).toBeVisible();
+    await auditScreen(
+      page,
+      "solo-02-" + role.toLowerCase().replaceAll(" ", "-"),
+    );
     await page
       .getByRole("button", { name: "Simple starter", exact: true })
       .click();
@@ -305,11 +324,14 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await expect(
     page.getByRole("heading", { name: "Shape the two halves" }),
   ).toBeVisible();
+  await auditScreen(page, "solo-03-remix");
   await page.getByRole("button", { name: "Build then drop" }).click();
   await save.click();
   await page.getByLabel("Release title").fill("Solo test track");
+  await auditScreen(page, "solo-04-release-identity");
   await page.getByRole("button", { name: "Geometric cover 3" }).click();
   await page.getByRole("button", { name: "Next: choose credits →" }).click();
+  await auditScreen(page, "solo-05-release-credit");
   await page.getByLabel("Public release credit").selectOption("contributors");
   await page
     .getByRole("button", { name: "Review release →", exact: true })
@@ -317,39 +339,104 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await expect(
     page.getByRole("button", { name: "▶ Listen to this track" }),
   ).toBeVisible();
+  await auditScreen(page, "solo-06-release-review");
+  await page.getByRole("button", { name: "Edit credits", exact: true }).click();
+  await expect(page.getByLabel("Public release credit")).toHaveValue(
+    "contributors",
+  );
+  await page
+    .getByRole("button", { name: "Review release →", exact: true })
+    .click();
   await page.getByRole("button", { name: "Publish & lock release" }).click();
   await expect(
-    page.getByRole("heading", { name: "Hear every studio." }),
+    page.getByRole("heading", { name: "Your finished track." }),
+  ).toBeVisible();
+  await auditScreen(page, "solo-07-listening");
+  // Solo transport must survive a reload without retaining a stale output ID.
+  await page.getByRole("button", { name: "▶ Play track" }).click();
+  await expect(page.getByRole("button", { name: "Pause track" })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "▶ Play track" }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    const key = "who-owns-the-beat:solo-practice:v1";
+    if (JSON.parse(localStorage.getItem(key)!).playback.outputId !== null)
+      throw new Error("Stale audio output after reload");
+  });
+  await page.getByRole("button", { name: "▶ Play track" }).click();
+  await expect(page.getByRole("button", { name: "Pause track" })).toBeVisible();
+  await page.getByRole("button", { name: "Pause track" }).click();
+  await expect(
+    page.getByRole("button", { name: "Resume track" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Resume track" }).click();
+  await page.getByRole("button", { name: "Stop track" }).click();
+  await expect(
+    page.getByRole("button", { name: "▶ Play track" }),
   ).toBeVisible();
   await page.getByTestId("advance-phase").click();
+  await expect(page.locator(".chart-list")).toBeVisible();
+  await auditScreen(page, "solo-08-charts");
   await page.getByTestId("advance-phase").click();
   await expect(
     page.getByRole("heading", { name: "Who owns the beat?", exact: true }),
   ).toBeVisible();
+  await auditScreen(page, "solo-09-ownership");
   await page.getByTestId("advance-phase").click();
   await expect(
     page.getByRole("button", { name: "▶ First melody" }),
   ).toBeEnabled();
+  await expect(page.getByLabel("Explore a studio")).toHaveCount(0);
+  await expect(page.locator(".practice-options")).toHaveCount(0);
+  await auditScreen(page, "solo-10-history");
   await page.getByTestId("advance-phase").click();
+  await expect(
+    page.getByRole("button", { name: "Equal people", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("advance-phase")).toHaveCount(0);
+  await auditScreen(page, "solo-11-money");
+  await page.getByText("See example payouts", { exact: true }).click();
+  await expect(page.locator(".person-shares strong:visible")).toContainText(
+    "$1,500.00",
+  );
+  await page.getByText("See example payouts", { exact: true }).click();
+  await page.getByRole("button", { name: "Equal people", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Current allocation" }),
+  ).not.toBeVisible();
+  await auditScreen(page, "solo-12-preset-preview");
+  await page.getByRole("button", { name: "Keep current allocation" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Current allocation" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Equal people", exact: true }).click();
   await page.getByRole("button", { name: "Use this allocation" }).click();
   await page.getByRole("button", { name: "Next: choose control →" }).click();
+  await auditScreen(page, "solo-13-control");
   await page.getByRole("button", { name: "All contributors" }).click();
   await page.getByRole("button", { name: "Use this allocation" }).click();
   await page.getByRole("button", { name: "Next: choose credit →" }).click();
+  await auditScreen(page, "solo-14-credit");
   await page.getByRole("button", { name: "Credit everyone" }).click();
   await page.getByRole("button", { name: "Review our plan →" }).click();
+  await auditScreen(page, "solo-15-redesign-review");
   await page.getByRole("button", { name: "Share & approve my plan" }).click();
   await page.getByRole("button", { name: "Submit & continue →" }).click();
   await expect(
     page.getByRole("heading", { name: "All studio proposals." }),
   ).toBeVisible();
-  for (let i = 0; i < 4; i++) await page.getByTestId("advance-phase").click();
+  await auditScreen(page, "solo-16-proposals");
+  for (const name of ["aggregate", "comparison", "closing", "ended"]) {
+    await page.getByTestId("advance-phase").click();
+    await auditScreen(page, "solo-17-" + name);
+  }
   await expect(
     page.getByRole("heading", { name: "Take the question with you." }),
   ).toBeVisible();
   await fits(page);
   await accessible(page);
+  await expect(page.getByTestId("advance-phase")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Practice menu", exact: true })
     .click();
