@@ -1,0 +1,729 @@
+/* Single-screen participant layout. The activity area can scroll when the
+   content cannot fit (large text, short landscape, long lists), but the
+   essential action shelf is outside that scrolling area. */
+.player-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-width: 1120px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 max(12px, 3%) max(6px, env(safe-area-inset-bottom));
+}
+.player-shell > .room-header,
+.player-shell > .journey,
+.player-shell > .practice-navigation,
+.player-shell > .notice,
+.player-shell > .error {
+  flex-shrink: 0;
+}
+.player-shell > footer {
+  display: none;
+}
+.player-shell .room-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 6px 0;
+  margin: 0;
+}
+.player-shell .room-header .wordmark {
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.player-shell .room-header .room-context {
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+.player-shell .room-header .room-context strong {
+  font-size: 17px;
+  line-height: 1.2;
+}
+.player-shell .room-header .room-context span {
+  font-size: 12px;
+}
+.player-shell .practice-banner {
+  display: inline;
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+  margin: 0;
+}
+.player-shell .header-actions {
+  display: flex;
+  width: auto;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+}
+.player-shell .header-actions .connection {
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+}
+.player-options {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: none;
+  flex-shrink: 0;
+}
+.player-options > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--button-bg);
+  border: 1px solid #827095;
+  border-radius: 9px;
+  min-height: 48px;
+  padding: 8px 12px;
+  line-height: 1.15;
+  font-size: 15px;
+}
+.player-options > summary::-webkit-details-marker {
+  display: none;
+}
+.player-options-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  width: min(260px, 85vw);
+  box-shadow: 0 10px 32px #0009;
+}
+.player-shell .player-options-panel .button-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  margin: 0;
+  gap: 6px;
+}
+.player-shell .journey {
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.player-shell .activity-content {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 2px 2px 4px;
+}
+.player-shell .activity-content:has(> .task-flow),
+.player-shell .activity-content:has(> .redesign-workspace),
+.player-shell .activity-content:has(> .release-workspace),
+.player-shell .activity-content:has(> .reveal-workspace) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.player-shell .task-flow,
+.player-shell .work-content,
+.player-shell .instrument-editor,
+.player-shell .editor,
+.player-shell .remix-editor,
+.player-shell .release-workspace,
+.player-shell .redesign-workspace,
+.player-shell .reveal-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.player-shell .task-flow > .task-navigation,
+.player-shell .task-flow > .task-heading,
+.player-shell .task-footer,
+.player-shell .part-checklist,
+.player-shell .reveal-workspace > label {
+  flex-shrink: 0;
+}
+.player-shell .task-pages {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 2px 2px 4px;
+}
+.player-shell
+  .task-pages:has(
+    > [data-task-screen]:not([hidden]) > .focused-editor:not([hidden])
+  ) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.player-shell
+  .task-pages
+  > [data-task-screen]:not([hidden]):has(> .focused-editor:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.player-shell
+  .work-content:has(> .instrument-editor:not([hidden]))
+  > .part-checklist {
+  flex-shrink: 0;
+}
+.player-shell .task-navigation {
+  margin-bottom: 6px;
+}
+.player-shell .task-navigation .compact-task-heading,
+.player-shell .task-heading {
+  font-size: clamp(22px, 2.5vw, 29px);
+  margin-bottom: 8px;
+}
+.player-shell .task-navigation .compact-task-heading {
+  margin: 0;
+}
+.player-shell .task-navigation button {
+  min-height: 48px;
+}
+.player-shell .task-footer {
+  padding: 7px 0 2px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.player-shell .task-footer > button {
+  width: 100%;
+}
+.player-shell .task-footer .action-dock {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.player-shell .action-dock {
+  position: static;
+}
+.player-shell .practice-navigation {
+  flex: 0 0 auto;
+  margin: 6px auto 0;
+  width: 100%;
+}
+.scroll-cue {
+  display: none;
+}
+.player-shell .scroll-cue {
+  display: block;
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 15px;
+  color: var(--mint);
+  background: #2d2537;
+  margin: 3px 0;
+}
+.player-shell .panel {
+  margin-bottom: 8px;
+}
+.player-shell .beat-pagination {
+  margin: 2px 0;
+}
+.beat-pagination > span {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.beat-pagination > span > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.beat-pagination > button {
+  font-size: 15px;
+  min-height: 48px;
+  padding: 8px;
+}
+.player-shell .beat-grid {
+  margin: 6px 0;
+}
+.player-shell .editor-hint {
+  margin: 4px 0 6px;
+  font-size: 14px;
+}
+.player-shell .compact-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.player-shell .compact-tools button {
+  font-size: 15px;
+  min-height: 48px;
+  padding: 8px;
+  min-width: 0;
+}
+.player-shell .editor-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
+  gap: 6px;
+}
+.player-shell .editor-actions > button {
+  padding: 8px;
+  min-width: 0;
+}
+.player-shell .editor-actions > .primary {
+  font-size: 16px;
+}
+.player-shell .save-status {
+  margin: 4px 0 0;
+  min-height: 0;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.player-shell .part-checklist {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 2px 0 8px;
+}
+.player-shell .part-checklist button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 14px;
+  min-height: 48px;
+}
+.learn-card {
+  max-width: 650px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+.learn-card h2 {
+  margin: 8px 0;
+  font-size: 26px;
+}
+.learn-card p {
+  margin: 8px 0;
+}
+.learn-kicker {
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 700;
+}
+.learn-pads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 16px 0;
+}
+.learn-pads button.note {
+  width: 100%;
+  min-width: 48px;
+  height: 64px;
+  font-size: 24px;
+  padding: 0;
+  background: #382e45;
+  color: var(--fg);
+  border-color: #827095;
+}
+.learn-pads button.note.on {
+  background: var(--violet);
+  color: #21132e;
+}
+.learn-tips {
+  padding: 8px 10px;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.learn-tips p {
+  font-size: 15px;
+  margin: 6px 0;
+}
+.player-shell .arrangement {
+  margin: 6px 0;
+}
+.player-shell .arrangement fieldset {
+  margin: 4px 0;
+  padding: 8px;
+}
+.player-shell .arrangement legend {
+  font-weight: 700;
+}
+.player-shell .arrangement .instrument-blocks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.player-shell .arrangement .instrument-blocks button {
+  padding: 8px;
+  min-width: 0;
+  font-size: 15px;
+}
+.player-shell .cover-thumbnails {
+  max-width: 380px;
+  margin: 8px auto 12px;
+}
+.player-shell .release-review > .cover {
+  max-width: 150px;
+  margin: 0 auto 8px;
+}
+.player-shell .release-review > h3 {
+  margin: 6px 0;
+}
+.player-shell .release-review .review-edit-links {
+  margin: 6px 0;
+}
+.player-shell .release-review p {
+  margin: 6px 0;
+}
+.player-shell .hero-copy {
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  .player-shell .room-header .wordmark {
+    display: none;
+  }
+  .player-shell .room-header .timer {
+    min-width: 62px;
+    padding: 4px;
+  }
+  .player-shell .room-header .timer strong {
+    font-size: 22px;
+  }
+  .player-shell .header-actions .connection {
+    display: none;
+  }
+  .player-shell .header-actions .stop-preview {
+    min-width: 48px;
+    padding: 6px;
+    font-size: 14px;
+  }
+  .player-shell .room-header .room-context strong {
+    font-size: 16px;
+  }
+  .player-shell .task-navigation button {
+    font-size: 15px;
+    padding: 8px;
+  }
+  .player-shell .task-navigation .compact-task-heading {
+    font-size: 22px;
+  }
+  .player-shell .beat-grid {
+    gap: 3px;
+  }
+  .player-shell .beat-grid .note {
+    height: 48px;
+    min-height: 48px;
+  }
+  .player-shell .beat-grid .grid-label {
+    font-size: 13px;
+    padding: 0;
+  }
+  .player-shell .beat-grid .step-label {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+  .player-shell .beat-pagination > span > small {
+    font-size: 11px;
+  }
+  .player-shell .beat-pagination > span > strong {
+    font-size: 14px;
+  }
+  .player-shell .beat-pagination > button {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .player-shell .arrangement .instrument-blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .player-shell .remix-editor .action-dock {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .player-shell .remix-editor .action-dock > .primary {
+    grid-column: 1/-1;
+  }
+  .player-shell .cover-thumbnails {
+    max-width: 285px;
+  }
+  .player-shell .release-review > .cover {
+    max-width: 120px;
+  }
+  .guided-landing .hero-copy {
+    min-height: 0;
+  }
+  .guided-landing .hero-copy h1 {
+    font-size: 28px;
+  }
+  .guided-landing .hero-copy > p,
+  .guided-landing .hero-copy > .eyebrow {
+    display: none;
+  }
+  .guided-landing .hero-layout {
+    gap: 12px;
+  }
+  .guided-landing footer {
+    margin: 14px 0;
+    padding: 12px 0;
+  }
+}
+@media (max-width: 350px) {
+  .player-shell {
+    padding-inline: 10px;
+  }
+  .player-shell .task-pages,
+  .player-shell .activity-content {
+    scrollbar-gutter: auto;
+  }
+  .player-shell .task-navigation .compact-task-heading {
+    font-size: 20px;
+  }
+  .player-shell .beat-pagination > span > small {
+    font-size: 11px;
+  }
+  .player-shell .beat-pagination > button {
+    font-size: 13px;
+  }
+}
+.player-shell .scroll-cue {
+  min-height: 48px;
+}
+.player-shell .part-checklist button,
+.player-shell .beat-pagination > button,
+.player-shell .header-actions .stop-preview {
+  font-size: 15px;
+}
+.player-shell .release-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+}
+.player-shell .ballot-workspace {
+  padding: 2px 0;
+}
+.player-shell .ballot-workspace h1 {
+  font-size: clamp(27px, 4vw, 40px);
+  margin: 6px 0;
+}
+.player-shell .ballot-workspace > p {
+  margin: 6px 0 12px;
+}
+.player-shell .ballot-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.player-shell .ballot-choices > article {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  margin: 0;
+}
+.player-shell .ballot-choices .cover {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  margin: 0;
+}
+.player-shell .ballot-choices .cover > span,
+.player-shell .ballot-choices .cover > strong,
+.player-shell .ballot-choices .cover > small {
+  display: none;
+}
+.player-shell .ballot-track-name h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.player-shell .ballot-track-name p {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+.player-shell .ballot-choices article > button {
+  grid-column: 1/-1;
+}
+.ballot-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0;
+}
+.ballot-pagination button {
+  flex: 1;
+}
+.player-shell .redesign-workspace .preset-choices {
+  gap: 6px;
+}
+.player-shell .redesign-workspace .preset-choices button {
+  min-height: 54px;
+}
+.player-shell .redesign-workspace .share-legend {
+  gap: 4px 10px;
+}
+.player-shell .redesign-workspace .panel {
+  padding: 12px;
+}
+.player-shell .redesign-workspace .share-display {
+  margin: 8px 0;
+}
+.player-shell .redesign-workspace .share-legend span {
+  font-size: 14px;
+}
+.player-shell .redesign-workspace .person-payouts {
+  margin: 6px 0;
+}
+@media (max-width: 600px) {
+  .player-shell .ballot-choices {
+    grid-template-columns: 1fr;
+  }
+  .player-shell .ballot-choices > article {
+    grid-template-columns: 42px minmax(0, 1fr) minmax(90px, 110px);
+    gap: 6px;
+    padding: 8px;
+  }
+  .player-shell .ballot-choices .cover {
+    width: 42px;
+    height: 42px;
+  }
+  .player-shell .ballot-choices article > button {
+    grid-column: auto;
+    padding: 6px;
+    min-width: 0;
+    font-size: 15px;
+  }
+  .player-shell .ballot-track-name h2 {
+    font-size: 16px;
+  }
+  .player-shell .ballot-track-name p {
+    font-size: 14px;
+  }
+  .player-shell .ballot-pagination button {
+    padding: 6px;
+    font-size: 15px;
+  }
+}
+/* Keep the whole pattern visible at common classroom laptop heights. */
+.player-shell .activity-content,
+.player-shell .task-pages {
+  scrollbar-gutter: auto;
+}
+.player-shell .beat-grid > .grid-label {
+  min-height: 18px;
+}
+.player-shell .beat-grid > .step-label {
+  padding: 2px 0;
+}
+.player-shell .beat-grid {
+  padding-right: 0;
+  gap: 4px;
+}
+.player-shell .beat-grid .note {
+  height: clamp(48px, 6.4dvh, 58px);
+  min-height: 48px;
+}
+.player-shell .practice-banner {
+  text-align: left;
+}
+.player-shell.practice .header-actions .connection {
+  display: none;
+}
+.player-shell .part-checklist {
+  flex-wrap: wrap;
+}
+.player-shell .part-checklist button {
+  flex: 1 1 120px;
+  font-size: 15px;
+}
+.player-shell .task-footer .editor-actions > button {
+  min-height: 56px;
+}
+.player-shell .learn-card {
+  padding-top: 4px;
+}
+.player-shell .learn-card h2 {
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .player-shell .beat-grid {
+    gap: 3px;
+  }
+  .player-shell .beat-grid .note {
+    height: 48px;
+  }
+  .player-shell .editor-actions > button {
+    font-size: 15px;
+  }
+}
+@media (max-height: 760px) and (min-width: 761px) {
+  .player-shell .beat-grid .note {
+    height: 48px;
+  }
+}
+
+.mobile-connection {
+  display: none;
+}
+@media (max-width: 760px) {
+  .player-shell .mobile-connection {
+    display: block;
+    color: #ffd4a7;
+    font-size: 14px;
+    margin: 0;
+  }
+}
+/* Enough room for an entire five- or six-row grid plus all actions. */
+.player-shell .beat-grid .grid-label small {
+  font-size: 12px;
+}
+.player-shell .task-pages:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.player-shell .learn-card .full {
+  margin-top: 4px;
+}
+
+@media (max-width: 400px), (max-height: 760px) {
+  .player-shell .learn-card {
+    padding-top: 0;
+  }
+  .player-shell .learn-card h2 {
+    font-size: 22px;
+    margin: 4px 0;
+  }
+  .player-shell .learn-card p {
+    margin: 4px 0;
+    line-height: 1.35;
+  }
+  .player-shell .learn-pads {
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .player-shell .learn-pads button.note {
+    min-height: 48px;
+    height: 48px;
+  }
+  .player-shell .learn-tips {
+    padding: 8px;
+    margin: 8px 0;
+  }
+  .player-shell .learn-card .full {
+    min-height: 48px;
+  }
+  .player-shell .learn-card .primary {
+    min-height: 56px;
+  }
+  .player-shell .learn-tips {
+    margin: 4px 0;
+    padding: 6px;
+  }
+}

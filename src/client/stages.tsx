@@ -16,6 +16,7 @@ import {
   readPrivateDraft,
   writePrivateDraft,
   clearPrivateDraft,
+  useCompact,
 } from "./journey";
 import { chooseRank } from "./experience";
 export const STAGE_NAMES: Record<string, string> = {
@@ -84,12 +85,11 @@ export const OBJECTIVES: Record<string, string> = {
 const TASKS: Record<string, Record<string, string>> = {
   origin: {
     melody:
-      "Create a two-bar melody using C, E♭, F, G and B♭. Share your first version when ready.",
+      "Make a tune by tapping squares. Listen, save, then finish when ready.",
     drums:
-      "Draft your groove privately. It will not enter the studio mix until you apply it.",
-    bass: "Sketch a bass line in the low register. Hear how roots and space support the melody.",
-    harmony:
-      "Try compatible chords and textures. A rest is a creative choice too.",
+      "Try a drum beat. Save a private draft now; share it in the next activity.",
+    bass: "Add low notes to support the tune. Save a private draft for now.",
+    harmony: "Choose groups of notes (chords), or leave a section silent.",
     remix: "Explore arrangement ideas. Keep original source notes intact.",
     publishing:
       "Choose a direction, working title, mood and geometric cover. Ask teammates what the music feels like.",
@@ -201,7 +201,7 @@ export function Branding({
     setDraft(next);
     writePrivateDraft(key, next, 0);
   };
-  const save = async (publish: boolean) => {
+  const save = async (publish: boolean, finish = true) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -221,9 +221,15 @@ export function Branding({
         }
       }
       clearPrivateDraft(key);
-      setMessage(publish ? "Published and locked ✓" : "Release plan shared ✓");
+      setMessage(
+        publish
+          ? "Published and locked ✓"
+          : finish
+            ? "Release plan shared ✓"
+            : "Saved. You can keep editing.",
+      );
       // Optional early release planning does not finish the player's main task.
-      if (onComplete) {
+      if (finish && onComplete) {
         const ready = await send("player.ready", {
           ready: true,
           expectedPhaseEpoch: view.phaseEpoch,
@@ -261,7 +267,12 @@ export function Branding({
         screens={[
           {
             id: "identity",
-            title: "Name your track",
+            title: "Name your track & choose a cover",
+            footer: (
+              <TaskLink to="credit" primary>
+                Next: choose credits →
+              </TaskLink>
+            ),
             content: (
               <div className="panel">
                 <fieldset disabled={view.clock.paused}>
@@ -293,9 +304,6 @@ export function Branding({
                       </button>
                     ))}
                   </div>
-                  <TaskLink to="credit" primary>
-                    Next: choose credits →
-                  </TaskLink>
                 </fieldset>
               </div>
             ),
@@ -304,12 +312,18 @@ export function Branding({
             id: "credit",
             title: "Who should be credited?",
             description: "Choose how contributors are acknowledged",
+            footer: (
+              <TaskLink to="review" primary>
+                Review release →
+              </TaskLink>
+            ),
             content: (
               <div className="panel">
                 <fieldset disabled={view.clock.paused}>
                   <label>
-                    Public release credit
+                    Who should get credit?
                     <select
+                      aria-label="Public release credit"
                       value={draft.credit}
                       onChange={(e) =>
                         edit({
@@ -345,9 +359,6 @@ export function Branding({
                       .
                     </p>
                   )}
-                  <TaskLink to="review" primary>
-                    Review release →
-                  </TaskLink>
                 </fieldset>
               </div>
             ),
@@ -356,6 +367,32 @@ export function Branding({
             id: "review",
             title: "Review your release",
             description: "Check the identity and credits before publishing",
+            footer: (
+              <>
+                <div className="action-dock release-actions">
+                  <button
+                    disabled={busy || view.clock.paused || !draft.title.trim()}
+                    onClick={() => void save(false, false)}
+                  >
+                    Save details only
+                  </button>{" "}
+                  <button
+                    className="primary"
+                    disabled={busy || view.clock.paused || !draft.title.trim()}
+                    onClick={() => void save(view.stage === "release")}
+                  >
+                    {busy
+                      ? "Saving…"
+                      : view.stage === "release"
+                        ? "Publish & lock release"
+                        : "Share release plan ✓"}
+                  </button>
+                </div>
+                <p className="save-status" role="status">
+                  {message}
+                </p>
+              </>
+            ),
             content: (
               <div className="panel release-review">
                 <Cover cover={draft.cover} title={draft.title || "Untitled"} />
@@ -387,18 +424,6 @@ export function Branding({
                     ? "Publishing locks your music and release details."
                     : "Share your plan now; publish later."}
                 </p>
-                <button
-                  className="primary"
-                  disabled={busy || view.clock.paused || !draft.title.trim()}
-                  onClick={() => void save(view.stage === "release")}
-                >
-                  {busy
-                    ? "Saving…"
-                    : view.stage === "release"
-                      ? "Publish & lock release"
-                      : "Share release plan ✓"}
-                </button>
-                <p role="status">{message}</p>
               </div>
             ),
           },
@@ -406,6 +431,11 @@ export function Branding({
             id: "details",
             title: "Extra release details",
             description: "Optional mood and additional acknowledgments",
+            footer: (
+              <TaskLink to="review" primary>
+                Review release →
+              </TaskLink>
+            ),
             content: (
               <div className="panel">
                 <label>
@@ -427,9 +457,6 @@ export function Branding({
                     }
                   />
                 </label>
-                <TaskLink to="review" primary>
-                  Review release →
-                </TaskLink>
               </div>
             ),
           },
@@ -531,6 +558,8 @@ export function Voting({
     first: view.ballot?.first || "",
     second: view.ballot?.second || "",
   });
+  const compact = useCompact();
+  const [listPage, setListPage] = useState(0);
   const [step, setStep] = useState<"first" | "second" | "review" | "receipt">(
     view.ballot ? "receipt" : "first",
   );
@@ -551,6 +580,12 @@ export function Voting({
       eligible.length >= 2 &&
       !view.unranked &&
       !view.judged);
+  const choices = eligible.filter(
+    (s) => step !== "second" || s.id !== ballot.first,
+  );
+  const perPage = compact ? 4 : 6;
+  const pages = Math.max(1, Math.ceil(choices.length / perPage));
+  const visiblePage = Math.min(listPage, pages - 1);
   const named = (id: string) =>
     view.studios.find((s) => s.id === id)?.release?.title || "Not selected";
   if (view.stage === "vote_closed")
@@ -601,20 +636,30 @@ export function Voting({
             Your studio cannot vote for itself.
           </p>
           {step === "second" && (
-            <button onClick={() => setStep("first")}>← Change favorite</button>
+            <button
+              onClick={() => {
+                setListPage(0);
+                setStep("first");
+              }}
+            >
+              ← Change favorite
+            </button>
           )}
-          <div className="release-grid">
-            {eligible
-              .filter((s) => step !== "second" || s.id !== ballot.first)
+          <div className="release-grid ballot-choices">
+            {choices
+              .slice(visiblePage * perPage, (visiblePage + 1) * perPage)
               .map((s) => (
                 <article className="panel" key={s.id}>
                   <Cover cover={s.release!.cover} title={s.release!.title} />
-                  <h2>{s.release!.title}</h2>
-                  <p>{s.name}</p>
+                  <div className="ballot-track-name">
+                    <h2>{s.release!.title}</h2>
+                    <p>{s.name}</p>
+                  </div>
                   <button
                     className="primary"
                     onClick={() => {
                       setBallot(chooseRank(ballot, s.id, step));
+                      setListPage(0);
                       setStep(step === "first" ? "second" : "review");
                     }}
                   >
@@ -623,6 +668,25 @@ export function Voting({
                 </article>
               ))}
           </div>
+          {pages > 1 && (
+            <nav className="ballot-pagination" aria-label="More tracks">
+              <button
+                disabled={visiblePage === 0}
+                onClick={() => setListPage(visiblePage - 1)}
+              >
+                ← Previous tracks
+              </button>
+              <strong>
+                {visiblePage + 1} / {pages}
+              </strong>
+              <button
+                disabled={visiblePage + 1 >= pages}
+                onClick={() => setListPage(visiblePage + 1)}
+              >
+                More tracks →
+              </button>
+            </nav>
+          )}
         </>
       )}
       {(step === "review" || step === "receipt") && (
@@ -640,7 +704,14 @@ export function Voting({
           {step === "review" ? (
             <>
               <div className="button-row">
-                <button onClick={() => setStep("first")}>Change choices</button>
+                <button
+                  onClick={() => {
+                    setListPage(0);
+                    setStep("first");
+                  }}
+                >
+                  Change choices
+                </button>
                 <button
                   onClick={() =>
                     setBallot({ first: ballot.second, second: ballot.first })
@@ -683,7 +754,14 @@ export function Voting({
           ) : (
             <>
               <p>The host will close voting and reveal the charts.</p>
-              <button onClick={() => setStep("first")}>Change my vote</button>
+              <button
+                onClick={() => {
+                  setListPage(0);
+                  setStep("first");
+                }}
+              >
+                Change my vote
+              </button>
             </>
           )}
           <p role="status">{message}</p>

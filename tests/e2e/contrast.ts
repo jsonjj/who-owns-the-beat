@@ -217,6 +217,10 @@ export async function auditContrast(
           cdp.send("CSS.forcePseudoState", {
             nodeId,
             forcedPseudoClasses: [...states],
+          }).catch((error: Error) => {
+            // Responsive overflow controls may disappear during layout.
+            if (!error.message.includes("Could not find node with given id"))
+              throw error;
           }),
         ),
       );

@@ -17,7 +17,7 @@ import { practiceSteps } from "./experience";
 import Lobby from "./Lobby";
 import { HostControls } from "./HostControls";
 import { PlayerWorkspace } from "./PlayerWorkspace";
-import { Journey, TaskFlow, FocusDialog } from "./journey";
+import { Journey, TaskFlow, FocusDialog, ScrollCue } from "./journey";
 import { musicOf } from "./editors";
 import { RedesignWorkspace, EndModels } from "./redesign";
 import {
@@ -104,9 +104,18 @@ function Room({
   const [playhead, setPlayhead] = useState(-1);
   const [inspect, setInspect] = useState("");
   const [hostScreen, setHostScreen] = useState("run");
+  const mainRef = useRef<HTMLElement>(null);
+  const optionsRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => setHostScreen("run"), [view.stage]);
   const host = view.me.kind === "host" || view.me.kind === "cohost";
   const projector = view.me.kind === "projector";
+  const playerShell = practice || (!host && !projector);
+  const closeOptions = () => {
+    if (optionsRef.current) {
+      optionsRef.current.open = false;
+      optionsRef.current.querySelector("summary")?.focus();
+    }
+  };
   const me = view.players.find((player) => player.id === view.me.playerId);
   useEffect(() => {
     if (!practice && status === "Connected" && (host || projector))
@@ -231,10 +240,66 @@ function Room({
       if (music) engine.current.update(music);
     }
   }, [sharedRevision]);
+  const roomActions = (
+    <div className="button-row">
+      <button
+        onClick={(event) => {
+          closeOptions();
+          helpOpener.current =
+            optionsRef.current?.querySelector("summary") || event.currentTarget;
+          setHelp(true);
+        }}
+      >
+        Role guide
+      </button>
+      <button
+        onClick={() => {
+          if (!audio) void enable();
+          else {
+            closeOptions();
+            setAudioMenu(!audioMenu);
+          }
+        }}
+        aria-expanded={audio ? audioMenu : undefined}
+      >
+        {audio ? "♫ Audio" : "Enable audio"}
+      </button>
+      {practice && (
+        <button
+          onClick={() => {
+            closeOptions();
+            setPracticeMenu(true);
+          }}
+        >
+          Practice menu
+        </button>
+      )}
+      {practice && <button onClick={onExit}>Leave practice</button>}
+      {!playerShell && playhead >= 0 && (
+        <button className="stop-preview" onClick={stop}>
+          ■ Stop local audio
+        </button>
+      )}
+      {projector && (
+        <button
+          onClick={() =>
+            void document.documentElement
+              .requestFullscreen()
+              .catch(() =>
+                setAudioError("Use your browser’s full-screen menu."),
+              )
+          }
+        >
+          Full screen
+        </button>
+      )}
+    </div>
+  );
   return (
     <div
       className={
-        projector ? "app projector" : practice ? "app practice" : "app"
+        (projector ? "app projector" : practice ? "app practice" : "app") +
+        (playerShell ? " player-shell" : "")
       }
     >
       <a
@@ -255,12 +320,7 @@ function Room({
       >
         Skip to activity
       </a>
-      {practice && (
-        <div className="practice-banner">
-          <span>Solo practice · saved</span>
-          <button onClick={onExit}>Leave practice</button>
-        </div>
-      )}
+
       <header className="room-header">
         <a
           className="wordmark"
@@ -284,7 +344,9 @@ function Room({
               ? STAGE_NAMES[view.stage]
               : studio?.name || view.settings.name}
           </strong>
-          {!practice && (
+          {practice ? (
+            <span className="practice-banner">Solo practice · saved</span>
+          ) : (
             <span>{STAGE_NAMES[view.stage] + " · " + view.code}</span>
           )}
         </div>
@@ -296,48 +358,23 @@ function Room({
           >
             {status}
           </span>
-          <div className="button-row">
+          {playerShell && playhead >= 0 && (
             <button
-              onClick={(event) => {
-                helpOpener.current = event.currentTarget;
-                setHelp(true);
-              }}
+              className="stop-preview"
+              aria-label="■ Stop local audio"
+              onClick={stop}
             >
-              Role guide
+              ■ Stop
             </button>
-            <button
-              onClick={() => {
-                if (!audio) void enable();
-                else setAudioMenu(!audioMenu);
-              }}
-              aria-expanded={audio ? audioMenu : undefined}
-            >
-              {audio ? "♫ Audio" : "Enable audio"}
-            </button>
-            {practice && (
-              <button onClick={() => setPracticeMenu(true)}>
-                Practice menu
-              </button>
-            )}
-            {playhead >= 0 && (
-              <button className="stop-preview" onClick={stop}>
-                ■ Stop local audio
-              </button>
-            )}
-            {projector && (
-              <button
-                onClick={() =>
-                  void document.documentElement
-                    .requestFullscreen()
-                    .catch(() =>
-                      setAudioError("Use your browser’s full-screen menu."),
-                    )
-                }
-              >
-                Full screen
-              </button>
-            )}
-          </div>
+          )}
+          {playerShell ? (
+            <details className="player-options" ref={optionsRef}>
+              <summary>Help & options</summary>
+              <div className="player-options-panel">{roomActions}</div>
+            </details>
+          ) : (
+            roomActions
+          )}
         </div>
       </header>
       {audioMenu && (
@@ -430,6 +467,11 @@ function Room({
           {audioError}
         </p>
       )}
+      {playerShell && !practice && status !== "Connected" && (
+        <p className="mobile-connection" role="status">
+          {status}
+        </p>
+      )}
       <Journey stage={view.stage} />
       {!practice && view.stage === "lobby" && (host || projector) && (
         <div className="objective">
@@ -456,8 +498,9 @@ function Room({
       )}
       <main
         id="main-content"
+        ref={mainRef}
         className="activity-content"
-        tabIndex={-1}
+        tabIndex={playerShell ? 0 : -1}
         hidden={host && !practice && hostScreen !== "run"}
       >
         {view.stage === "lobby" ? (
@@ -474,7 +517,7 @@ function Room({
                 give your track a name.
               </p>
               <p className="caption">
-                This practice is just for you. Your music stays in this browser.
+                Try each role at your pace. Your music stays on this device.
               </p>
             </section>
           ) : (
@@ -485,7 +528,7 @@ function Room({
         ) : active ? (
           own && me && !me.spectator ? (
             <PlayerWorkspace
-              key={`${view.stage}:${view.me.playerId}`}
+              key={`${view.phaseEpoch}:${view.me.playerId}`}
               view={view}
               studio={own}
               send={send}
@@ -718,6 +761,7 @@ function Room({
           />
         )}
       </main>
+      {playerShell && <ScrollCue target={mainRef} resetKey={view.stage} />}
       {host &&
         practice &&
         !active &&
@@ -768,20 +812,20 @@ function Room({
                     : role === "drums"
                       ? "Create the percussion pattern."
                       : role === "bass"
-                        ? "Add low-register movement."
+                        ? "Add a low sound that gives the music depth."
                         : role === "harmony"
                           ? "Choose chords and texture."
                           : role === "remix"
-                            ? "Arrange the same source tracks into a four-bar release."
-                            : "Plan artwork, title and public release metadata."}
+                            ? "Choose which instruments play in each half of the track."
+                            : "Name the track, choose artwork and credit the people who made it."}
                 </p>
               </article>
             ))}
           </div>
           <p>
-            Tap a square to toggle a note. Use the arrows to reach more beats.
-            Finish my part shares your work and tells the host you are ready.
-            The host controls when the activity ends.
+            Tap a square to add or remove a sound. Earlier and Later show
+            sections of the same repeating pattern. Save only keeps you editing;
+            Finish saves your part and tells the host you are ready.
           </p>
           <p>
             Audio is optional. Patterns, labels and contribution receipts

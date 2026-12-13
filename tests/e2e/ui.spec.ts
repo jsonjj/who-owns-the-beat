@@ -23,6 +23,54 @@ async function fits(page: Page) {
     ),
   ).toBe(true);
 }
+/** Unlike Playwright's isVisible(), this verifies that each control is fully
+ * within the visible viewport and not clipped by a scroll container. */
+async function inViewport(page: Page, selector: string) {
+  await expect
+    .poll(
+      async () =>
+        page.evaluate((selector) => {
+          const elements = Array.from(
+            document.querySelectorAll<HTMLElement>(selector),
+          ).filter((e) => e.getClientRects().length && !e.closest("[hidden]"));
+          const problems: string[] = [];
+          for (const e of elements) {
+            const r = e.getBoundingClientRect();
+            let top = 0,
+              left = 0,
+              right = innerWidth,
+              bottom = innerHeight;
+            for (let p = e.parentElement; p; p = p.parentElement) {
+              const s = getComputedStyle(p),
+                b = p.getBoundingClientRect();
+              if (["auto", "scroll", "hidden", "clip"].includes(s.overflowY)) {
+                top = Math.max(top, b.top);
+                bottom = Math.min(bottom, b.bottom);
+              }
+              if (["auto", "scroll", "hidden", "clip"].includes(s.overflowX)) {
+                left = Math.max(left, b.left);
+                right = Math.min(right, b.right);
+              }
+            }
+            if (
+              r.top < top - 2 ||
+              r.bottom > bottom + 2 ||
+              r.left < left - 2 ||
+              r.right > right + 2
+            )
+              problems.push(
+                (e.getAttribute("aria-label") || e.innerText).trim(),
+              );
+          }
+          return elements.length ? problems : ["No visible elements"];
+        }, selector),
+      {
+        message: "Essential controls must fit without scrolling: " + selector,
+        timeout: 3000,
+      },
+    )
+    .toEqual([]);
+}
 function evidence(name: string) {
   mkdirSync("docs/qa-screenshots", { recursive: true });
   return "docs/qa-screenshots/" + name + ".png";
@@ -34,13 +82,20 @@ async function practice(page: Page) {
   await page.getByRole("button", { name: "Start solo practice →" }).click();
   await expect(page.locator(".practice-banner")).toBeVisible();
   await page.getByRole("button", { name: "Start making music →" }).click();
+  await expect(
+    page.getByRole("region", { name: "Try the Melody tutorial" }),
+  ).toBeVisible();
+  await inViewport(page, ".learn-card button");
+  await page.screenshot({ path: evidence("beginner-tutorial-mobile") });
+  await page.getByRole("button", { name: "Example square 2" }).click();
+  await expect(
+    page.getByRole("button", { name: "Example square 2" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Start editing →" }).click();
 }
 async function openEditorTools(page: Page) {
   const editor = page.getByRole("region", { name: "Originator editor" });
-  await editor
-    .getByRole("button", { name: "More make your part options" })
-    .click();
-  await editor.getByRole("button", { name: /More editing tools/ }).click();
+  await editor.getByRole("button", { name: "Edit tools", exact: true }).click();
   return editor;
 }
 
@@ -186,10 +241,15 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   await page.setViewportSize({ width: 320, height: 740 });
   await practice(page);
   await auditScreen(page, "solo-small-phone");
+  await inViewport(
+    page,
+    ".beat-grid button.note, .compact-tools button, .editor-actions button",
+  );
+  await page.screenshot({ path: evidence("beginner-editor-320") });
   const editor = page.getByRole("region", { name: "Originator editor" });
   await expect(editor).toBeVisible();
   const note = editor.getByRole("button", {
-    name: "C, bar 1, step 1",
+    name: "C, square 1",
     exact: true,
   });
   const before = await note.getAttribute("aria-pressed");
@@ -219,10 +279,11 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   const rect = await note.boundingBox();
   expect(rect!.width).toBeGreaterThanOrEqual(44);
   expect(rect!.height).toBeGreaterThanOrEqual(44);
-  await editor.getByRole("button", { name: "Next beats" }).click();
+  await editor.getByRole("button", { name: "Later section" }).click();
   await expect(note).toHaveCount(0);
-  await editor.getByRole("button", { name: "Previous beats" }).click();
-  await editor.getByRole("button", { name: "Simple starter" }).click();
+  await editor.getByRole("button", { name: "Earlier section" }).click();
+  await editor.getByRole("button", { name: "Try a sample" }).click();
+  await openEditorTools(page);
   await editor.getByRole("button", { name: "Change sound" }).click();
   await auditContrast(page, "editor-sound-picker", true);
   await expect(note).not.toBeVisible();
@@ -241,12 +302,14 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
     path: evidence("solo-editor-mobile"),
     fullPage: true,
   });
+  await page.getByText("Help & options", { exact: true }).click();
   await page.getByRole("button", { name: "Role guide" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await auditContrast(page, "role-guide-dialog", true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Role guide" })).toBeFocused();
+  await expect(page.getByText("Help & options", { exact: true })).toBeFocused();
+  await page.getByText("Help & options", { exact: true }).click();
   await page.getByRole("button", { name: "♫ Audio", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await auditContrast(page, "audio-settings-dialog", true);
@@ -255,6 +318,15 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   await page.setViewportSize({ width: 640, height: 360 });
   await fits(page);
   await accessible(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page
+    .locator(".task-pages")
+    .evaluateAll((els) => els.forEach((e) => (e.scrollTop = 0)));
+  await inViewport(
+    page,
+    ".beat-grid button.note, .compact-tools button, .editor-actions button",
+  );
+  await page.screenshot({ path: evidence("beginner-editor-desktop") });
   await page.setViewportSize({ width: 1100, height: 850 });
   await fits(page);
   await accessible(page);
@@ -293,7 +365,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await page.setViewportSize({ width: 360, height: 800 });
   await practice(page);
   const save = page.getByRole("button", {
-    name: "Save & continue →",
+    name: "Save & next →",
     exact: true,
   });
   await expect(
@@ -307,40 +379,88 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await page.keyboard.press("Enter");
   await expect(page.locator("#main-content")).toBeFocused();
   expect(await page.evaluate(() => location.hash)).toBe(hash);
+  await page.getByText("Help & options", { exact: true }).click();
   await page.getByRole("button", { name: "Enable audio", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "♫ Audio", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Simple starter", exact: true })
-    .click();
+  await page.getByText("Help & options", { exact: true }).click();
+  await page.getByRole("button", { name: "Try a sample", exact: true }).click();
   await page.screenshot({
     path: evidence("focused-editor-mobile"),
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Save only", exact: true }).click();
+  await expect(
+    page.getByText("Saved. Keep editing.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Originator editor" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "Originator editor" }),
+  ).toBeVisible();
   await save.click();
   for (const role of ["Beatmaker", "Producer", "Harmony Artist"]) {
     // Each missing instrument becomes the next visible task, not an additional panel.
     await expect(
       page.getByRole("region", { name: role + " editor" }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Start editing →" }).click();
+    await page.setViewportSize({ width: 320, height: 740 });
+    await inViewport(
+      page,
+      ".beat-grid button.note, .chord-sections select, .compact-tools button, .editor-actions button",
+    );
+    await page.screenshot({
+      path: evidence(
+        "beginner-" + role.toLowerCase().replaceAll(" ", "-") + "-320",
+      ),
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
     await auditScreen(
       page,
       "solo-02-" + role.toLowerCase().replaceAll(" ", "-"),
     );
     await page
-      .getByRole("button", { name: "Simple starter", exact: true })
+      .getByRole("button", { name: "Try a sample", exact: true })
       .click();
+    if (role === "Beatmaker") {
+      await page
+        .getByRole("button", { name: "Save only", exact: true })
+        .click();
+      await expect(
+        page.getByText("Saved. Keep editing.", { exact: true }),
+      ).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole("region", { name: "Beatmaker editor" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Start editing →" }),
+      ).toHaveCount(0);
+    }
     await save.click();
   }
   await expect(
-    page.getByRole("heading", { name: "Shape the two halves" }),
+    page.getByRole("heading", { name: "Choose which sounds play" }),
   ).toBeVisible();
   await auditScreen(page, "solo-03-remix");
-  await page.getByRole("button", { name: "Build then drop" }).click();
+  await page
+    .getByRole("button", { name: "Start quiet, then add drums" })
+    .click();
+  await page.getByRole("button", { name: "Save only", exact: true }).click();
+  await expect(
+    page.getByText("Saved. Keep editing.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Choose which sounds play" }),
+  ).toBeVisible();
   await save.click();
   await page.getByLabel("Release title").fill("Solo test track");
   await auditScreen(page, "solo-04-release-identity");
+  await inViewport(page, ".task-footer button");
   // Exercise each available cover on the actual review screen.
   for (let i = 1; i <= 6; i++) {
     await page.getByRole("button", { name: "Geometric cover " + i }).click();
@@ -364,6 +484,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     page.getByRole("button", { name: "▶ Listen to this track" }),
   ).toBeVisible();
   await auditScreen(page, "solo-06-release-review");
+  await inViewport(page, ".task-footer button");
   await page.getByRole("button", { name: "Edit credits", exact: true }).click();
   await expect(page.getByLabel("Public release credit")).toHaveValue(
     "contributors",
@@ -461,6 +582,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await fits(page);
   await accessible(page);
   await expect(page.getByTestId("advance-phase")).toHaveCount(0);
+  await page.getByText("Help & options", { exact: true }).click();
   await page
     .getByRole("button", { name: "Practice menu", exact: true })
     .click();
@@ -472,6 +594,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     page.getByRole("region", { name: "Originator editor" }),
   ).toBeVisible();
   await expect(page.getByLabel("Release title")).not.toBeVisible();
+  await page.getByText("Help & options", { exact: true }).click();
   await page
     .getByRole("button", { name: "Practice menu", exact: true })
     .click();

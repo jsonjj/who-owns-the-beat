@@ -10,6 +10,7 @@ test("published practice entry remains readable before and after a saved game", 
   await expect(start).toBeVisible();
   await auditContrast(page, "pages-new-practice");
   await start.click();
+  await page.getByText("Help & options", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Leave practice" }),
   ).toBeVisible();

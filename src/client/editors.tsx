@@ -39,12 +39,163 @@ import { beatPage } from "./experience";
 import {
   TaskFlow,
   TaskLink,
+  useTaskNavigation,
   useCompact,
   readPrivateDraft,
   writePrivateDraft,
   clearPrivateDraft,
 } from "./journey";
 
+const plainRole: Record<TrackKind, string> = {
+  melody: "Melody",
+  drums: "Drums",
+  bass: "Bass",
+  harmony: "Chords",
+};
+function tutorialKey(view: RoomView, kind: TrackKind) {
+  return "beat.learn.v1:" + view.id + ":" + kind;
+}
+function tutorialSeen(view: RoomView, kind: TrackKind) {
+  try {
+    return localStorage.getItem(tutorialKey(view, kind)) === "yes";
+  } catch {
+    return false;
+  }
+}
+function TrackTutorial({
+  kind,
+  studio,
+  preview,
+  stop,
+  onDone,
+}: {
+  kind: TrackKind;
+  studio: StudioView;
+  preview: Preview;
+  stop: () => void;
+  onDone: () => void;
+}) {
+  const go = useTaskNavigation();
+  const [pads, setPads] = useState([true, false, false, true]);
+  const [chord, setChord] = useState(48);
+  const [heard, setHeard] = useState(false);
+  const demo = () => {
+    const music = musicOf(studio);
+    if (!music) return;
+    const notes =
+      kind === "harmony"
+        ? [0, 1, 2, 3].map((step) => ({
+            step,
+            pitch: chord,
+            length: 1,
+            velocity: 0.75,
+          }))
+        : pads.flatMap((on, i) =>
+            on
+              ? [
+                  {
+                    step: i * (kind === "drums" ? 2 : 1),
+                    pitch:
+                      kind === "drums"
+                        ? i % 2
+                          ? 1
+                          : 0
+                        : pitches[kind][i % pitches[kind].length],
+                    length: 1,
+                    velocity: 0.8,
+                  },
+                ]
+              : [],
+          );
+    const tracks = Object.fromEntries(
+      Object.entries(music.tracks).map(([k, t]) => [
+        k,
+        k === kind ? { ...t, notes, volume: 0.8 } : { ...t, volume: 0 },
+      ]),
+    ) as Music["tracks"];
+    setHeard(true);
+    void preview({
+      ...music,
+      tracks,
+      arrangement: {
+        ...music.arrangement,
+        sections: music.arrangement.sections.map((s) => ({
+          ...s,
+          tracks: { ...s.tracks, [kind]: true },
+          volumes: { ...s.volumes, [kind]: 1 },
+        })),
+      },
+    });
+  };
+  return (
+    <section
+      className="learn-card"
+      aria-label={"Try the " + plainRole[kind] + " tutorial"}
+    >
+      <span className="learn-kicker">
+        Practice example · not your real track
+      </span>
+      <h2>
+        {kind === "harmony" ? "Try choosing a chord" : "Try making a sound"}
+      </h2>
+      <p>
+        {kind === "harmony"
+          ? "Chords are notes that play together. Pick one for each section."
+          : "Tap squares to turn sounds on or off. Play moves left to right."}
+      </p>
+      {kind === "harmony" ? (
+        <label>
+          Example chord
+          <select
+            value={chord}
+            onChange={(e) => setChord(Number(e.target.value))}
+          >
+            {pitches.harmony.map((p, i) => (
+              <option key={p} value={p}>
+                {pitchNames.harmony[i]}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <div className="learn-pads" aria-label="Example pattern">
+          {pads.map((on, i) => (
+            <button
+              key={i}
+              className={"note " + (on ? "on" : "")}
+              aria-label={"Example square " + (i + 1)}
+              aria-pressed={on}
+              onClick={() => setPads(pads.map((v, j) => (i === j ? !v : v)))}
+            >
+              {on ? "●" : "·"}
+            </button>
+          ))}
+        </div>
+      )}
+      <button className="full" onClick={demo}>
+        ▶ {heard ? "Hear it again" : "Hear the example"}
+      </button>
+      <div className="learn-tips">
+        <p>
+          <strong>Save only</strong> saves your work; stay here.
+        </p>
+        <p>
+          <strong>Finish</strong> saves your part and marks it done.
+        </p>
+      </div>
+      <button
+        className="primary full"
+        onClick={() => {
+          stop();
+          onDone();
+          go("edit");
+        }}
+      >
+        Start editing →
+      </button>
+    </section>
+  );
+}
 export function TrackEditor({
   kind,
   studio,
@@ -123,7 +274,7 @@ export function TrackEditor({
     setUndo((values) => [...values.slice(-39), track]);
     setRedo([]);
     persist(next);
-    setMessage("Private edits saved on this device");
+    setMessage("Edits saved on this device");
   };
   const privateOnly = view.stage === "origin" && kind !== "melody";
   const edit = (step: number, pitch: number) => {
@@ -176,6 +327,7 @@ export function TrackEditor({
           });
     }
     change({ ...track, notes });
+    setMessage("Example added. Undo to restore your previous notes.");
   };
 
   if (!base || !track) return <p>Waiting for your studio instruments.</p>;
@@ -214,8 +366,21 @@ export function TrackEditor({
         clearPrivateDraft(key);
         clearPrivateDraft(legacyKey);
         setRecovered(null);
-        setMessage(share ? "Shared with your studio" : "Private draft saved");
-        if (finish) onComplete?.();
+        setMessage(
+          finish
+            ? share
+              ? "Shared with your studio"
+              : "Private draft saved"
+            : practice
+              ? "Saved. Keep editing."
+              : share
+                ? "Saved to your studio. Keep editing."
+                : "Private draft saved. Keep editing.",
+        );
+        if (finish) {
+          stop();
+          onComplete?.();
+        }
       } else
         setMessage(
           ack.error ||
@@ -240,9 +405,15 @@ export function TrackEditor({
   };
   const perBar = kind === "drums" ? 16 : 8;
   const controls = (
-    <div className="action-dock">
+    <div className="action-dock editor-actions">
       <button onClick={() => (playhead >= 0 ? stop() : void audition())}>
-        {playhead >= 0 ? "■ Stop preview" : "▶ Listen"}
+        {playhead >= 0 ? "■ Stop" : "▶ Listen"}
+      </button>
+      <button
+        disabled={busy || view.clock.paused}
+        onClick={() => void save(!privateOnly)}
+      >
+        Save only
       </button>
       <button
         className="primary"
@@ -254,7 +425,7 @@ export function TrackEditor({
           : privateOnly
             ? "Finish my draft"
             : practice
-              ? "Save & continue →"
+              ? "Save & next →"
               : complete
                 ? "Finish my part ✓"
                 : "Share this part ✓"}
@@ -270,6 +441,8 @@ export function TrackEditor({
         label="Make your part"
         menuText="Editing tools"
         compactIntro
+        hideHomeHeader
+        initial={tutorialSeen(view, kind) ? "edit" : "learn"}
         screens={[
           {
             id: "edit",
@@ -281,13 +454,24 @@ export function TrackEditor({
                   : kind === "bass"
                     ? "Create a bass line"
                     : "Create your melody",
+            footer: (
+              <>
+                {controls}
+                <p role="status" className="save-status">
+                  {message ||
+                    (practice
+                      ? "Save only keeps you here. Next moves on."
+                      : "Save only keeps you here. Finish tells the host.")}
+                </p>
+              </>
+            ),
             content: (
               <>
-                {!track.notes.length && (
-                  <p className="editor-hint">
-                    Tap a square to add a note, or try a starter.
-                  </p>
-                )}
+                <p className="editor-hint">
+                  {kind === "harmony"
+                    ? "Choose a group of notes for each section."
+                    : "Tap squares to add or remove sounds."}
+                </p>
                 {kind !== "harmony" && (
                   <div className="beat-pagination">
                     <button
@@ -300,12 +484,16 @@ export function TrackEditor({
                           ),
                         )
                       }
-                      aria-label="Previous beats"
+                      aria-label="Earlier section"
                     >
-                      ←
+                      ← Earlier
                     </button>
                     <span>
-                      {`Bar ${Math.floor(window.start / perBar) + 1} · steps ${(window.start % perBar) + 1}–${(window.start % perBar) + window.count}`}
+                      <strong>
+                        Section {Math.floor(window.start / window.count) + 1} of{" "}
+                        {window.pages}
+                      </strong>
+                      <small>Plays in order</small>
                     </span>
                     <button
                       disabled={
@@ -315,9 +503,9 @@ export function TrackEditor({
                       onClick={() =>
                         setPage(Math.floor(window.start / window.count) + 1)
                       }
-                      aria-label="Next beats"
+                      aria-label="Later section"
                     >
-                      →
+                      Later →
                     </button>
                   </div>
                 )}
@@ -363,16 +551,18 @@ export function TrackEditor({
                 ) : (
                   <div
                     className="note-grid beat-grid"
+                    role="group"
+                    aria-label="Edit the repeating pattern"
                     style={{
                       gridTemplateColumns: `minmax(52px,64px) repeat(${window.count}, minmax(48px,1fr))`,
                     }}
                   >
                     <span className="grid-label">
-                      {kind === "drums" ? "Sound" : "Pitch"}
+                      {kind === "drums" ? "Sound" : "Note"}
                     </span>
                     {Array.from({ length: window.count }, (_, i) => (
                       <span key={i} className="step-label">
-                        {((window.start + i) % perBar) + 1}
+                        {window.start + i + 1}
                       </span>
                     ))}
                     {pitches[kind].map((raw, row) => {
@@ -404,7 +594,7 @@ export function TrackEditor({
                               <button
                                 key={i}
                                 className={`note ${active ? "on" : ""} ${playhead >= 0 && head === step ? "playhead" : ""}`}
-                                aria-label={`${pitchNames[kind][row]}, bar ${Math.floor(step / perBar) + 1}, step ${(step % perBar) + 1}`}
+                                aria-label={`${pitchNames[kind][row]}, square ${step + 1}`}
                                 aria-pressed={active}
                                 onClick={() => edit(step, pitch)}
                               >
@@ -418,8 +608,11 @@ export function TrackEditor({
                   </div>
                 )}
                 <div className="button-row compact-tools">
-                  <button onClick={() => preset("minimal")}>
-                    Simple starter
+                  <button
+                    onClick={() => preset("minimal")}
+                    title="Replace this pattern with an example. Undo to go back."
+                  >
+                    Try a sample
                   </button>
                   <button
                     disabled={!undo.length}
@@ -432,19 +625,36 @@ export function TrackEditor({
                   >
                     Undo
                   </button>
-                  <TaskLink to="sound">Change sound</TaskLink>
+                  <TaskLink to="tools">Edit tools</TaskLink>
                 </div>
                 {recovered && (
                   <TaskLink to="recovery">
                     Review earlier private draft
                   </TaskLink>
                 )}
-                {controls}
-                <p role="status" className="save-status">
-                  {message ||
-                    (dirty ? "Private draft recovered" : "Private until saved")}
-                </p>
               </>
+            ),
+          },
+          {
+            id: "learn",
+            hideHeader: true,
+            title: "Learn in 20 seconds",
+            description: "Try a short interactive example",
+            menu: false,
+            content: (
+              <TrackTutorial
+                kind={kind}
+                studio={studio}
+                preview={preview}
+                stop={stop}
+                onDone={() => {
+                  try {
+                    localStorage.setItem(tutorialKey(view, kind), "yes");
+                  } catch {
+                    /* Continue without local storage. */
+                  }
+                }}
+              />
             ),
           },
           ...(recovered
@@ -569,8 +779,10 @@ export function TrackEditor({
             content: (
               <div className="panel">
                 <div className="button-row">
+                  <TaskLink to="learn">How to edit</TaskLink>
+                  <TaskLink to="sound">Change sound</TaskLink>
                   <button onClick={() => preset("syncopated")}>
-                    Moving starter
+                    Try a busier sample
                   </button>
                   <button
                     onClick={() => {
@@ -620,7 +832,9 @@ export function TrackEditor({
                         });
                       }}
                     >
-                      Repeat this bar
+                      {window.start < perBar
+                        ? "Copy first half to second"
+                        : "Copy second half to first"}
                     </button>
                   )}
                   <button
@@ -701,7 +915,7 @@ export function TrackEditor({
                       }
                     }}
                   >
-                    Reload shared part
+                    Restore last saved part
                   </button>
                 </div>
                 <TaskLink to="edit" primary>
@@ -789,7 +1003,7 @@ export function RemixEditor({
           : item,
       ),
     });
-  const choose = async () => {
+  const choose = async (finish = true) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -820,6 +1034,10 @@ export function RemixEditor({
       }
       clearPrivateDraft(key);
       setDirty(false);
+      if (!finish) {
+        setMessage("Saved. Keep editing.");
+        return;
+      }
       if (finalSelection) {
         const selected = await send("remix.select", { candidate });
         if (!selected.ok) {
@@ -900,11 +1118,52 @@ export function RemixEditor({
         screens={[
           {
             id: "arrange",
-            title: "Shape the two halves",
+            title: "Choose which sounds play",
+            footer: (
+              <>
+                <div className="action-dock">
+                  <button onClick={() => listen(arrangement)}>
+                    ▶ Listen to my remix
+                  </button>
+                  <button
+                    disabled={busy || view?.clock.paused}
+                    onClick={() => void choose(false)}
+                  >
+                    Save only
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !arrangement.sections.some((s) =>
+                        Object.entries(s.tracks).some(
+                          ([k, on]) => on && s.volumes[k as TrackKind] > 0,
+                        ),
+                      )
+                    }
+                    onClick={() => void choose()}
+                  >
+                    {busy
+                      ? "Saving…"
+                      : finalSelection
+                        ? practice
+                          ? "Save & next →"
+                          : "Use this remix ✓"
+                        : "Finish remix idea"}
+                  </button>
+                </div>
+                <p role="status" className="save-status">
+                  {message ||
+                    (dirty
+                      ? "Save only keeps you editing. Finish selects your version."
+                      : `Version ${candidate + 1}${studio.selectedRemix === candidate ? " · Selected for release" : ""}`)}
+                </p>
+              </>
+            ),
             content: (
               <>
                 <p className="caption">
-                  Turn parts on or off. The original notes stay unchanged.
+                  Tap a sound to turn it on or off. Each half plays in order.
                 </p>
                 <div className="button-row">
                   <button
@@ -923,7 +1182,7 @@ export function RemixEditor({
                       })
                     }
                   >
-                    Full track
+                    All sounds on
                   </button>
                   <button
                     onClick={() =>
@@ -941,7 +1200,7 @@ export function RemixEditor({
                       })
                     }
                   >
-                    Build then drop
+                    Start quiet, then add drums
                   </button>
                 </div>
                 <div className="arrangement">
@@ -966,45 +1225,14 @@ export function RemixEditor({
                               )
                             }
                           >
-                            {ROLE_NAMES[kind]}{" "}
-                            {section.tracks[kind] ? "✓" : "—"}
+                            {plainRole[kind]}{" "}
+                            {section.tracks[kind] ? "On" : "Off"}
                           </button>
                         ))}
                       </div>
                     </fieldset>
                   ))}
                 </div>
-                <div className="action-dock">
-                  <button onClick={() => listen(arrangement)}>
-                    ▶ Listen to my remix
-                  </button>
-                  <button
-                    className="primary"
-                    disabled={
-                      busy ||
-                      !arrangement.sections.some((s) =>
-                        Object.entries(s.tracks).some(
-                          ([k, on]) => on && s.volumes[k as TrackKind] > 0,
-                        ),
-                      )
-                    }
-                    onClick={() => void choose()}
-                  >
-                    {busy
-                      ? "Saving…"
-                      : finalSelection
-                        ? practice
-                          ? "Save & continue →"
-                          : "Use this remix ✓"
-                        : "Save arrangement idea"}
-                  </button>
-                </div>
-                <p role="status">
-                  {message ||
-                    (dirty
-                      ? "Private changes; finish to share"
-                      : `Version ${candidate + 1}${studio.selectedRemix === candidate ? " · Selected for release" : ""}`)}
-                </p>
               </>
             ),
           },

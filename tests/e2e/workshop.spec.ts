@@ -220,15 +220,32 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       const returnButton = page.getByRole("button", {
         name: "Return to my task",
       });
-      if (await returnButton.isVisible()) await returnButton.click();
-      const roleTab = page
-        .getByRole("navigation", { name: "Your instruments" })
-        .getByRole("button", { name: new RegExp("^" + ROLE_NAMES[kind]) });
-      if (await roleTab.isVisible()) await roleTab.click();
+      if (await returnButton.isVisible()) {
+        await returnButton.click();
+        await expect(returnButton).not.toBeVisible();
+      }
       const region = page.getByRole("region", {
         name: ROLE_NAMES[kind] + " editor",
       });
+      const sourceParts = participant.roles.filter((role) =>
+        ["melody", "drums", "bass", "harmony"].includes(role),
+      );
+      if (sourceParts.length > 1 && !(await region.isVisible())) {
+        await page
+          .getByRole("button", { name: "More your studio options" })
+          .click();
+        await page.getByRole("button", { name: /Switch instrument/ }).click();
+        await page
+          .getByRole("navigation", { name: "Your instruments" })
+          .getByRole("button", { name: new RegExp("^" + ROLE_NAMES[kind]) })
+          .click();
+        await page
+          .getByRole("button", { name: "Open selected instrument →" })
+          .click();
+      }
       await expect(region).toBeVisible();
+      const tutorial = region.getByRole("button", { name: "Start editing →" });
+      if (await tutorial.isVisible()) await tutorial.click();
       return region;
     };
     for (const participant of participants)
@@ -236,8 +253,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ["melody", "drums", "bass", "harmony"].includes(role),
       )) {
         const region = await editor(participant, kind);
-        await region.getByRole("button", { name: "Simple starter" }).click();
+        await region.getByRole("button", { name: "Try a sample" }).click();
         if (kind === "melody") {
+          await region
+            .getByRole("button", { name: "Edit tools", exact: true })
+            .click();
           await region.getByRole("button", { name: "Change sound" }).click();
           await region
             .getByRole("combobox", { name: "Sound", exact: true })
@@ -268,10 +288,10 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await combined
       .getByRole("button", { name: "Plan my remix", exact: true })
       .click();
-    await combined.getByRole("button", { name: "Build then drop" }).click();
     await combined
-      .getByRole("button", { name: "Save arrangement idea" })
+      .getByRole("button", { name: "Start quiet, then add drums" })
       .click();
+    await combined.getByRole("button", { name: "Finish remix idea" }).click();
     await expect(
       combined.getByText("Arrangement idea shared with your studio"),
     ).toBeVisible();
@@ -279,7 +299,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     const melody = holder(2, "melody").page!,
       melodyEditor = await editor(holder(2, "melody"), "melody");
     await melodyEditor
-      .getByRole("button", { name: "C, bar 1, step 1", exact: true })
+      .getByRole("button", { name: "C, square 1", exact: true })
       .click();
     await melodyEditor
       .getByRole("button", { name: "Undo", exact: true })
@@ -363,7 +383,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .getByRole("button", { name: "Choose version" })
         .click();
       await page.getByRole("button", { name: "Edit version 2 →" }).click();
-      await page.getByRole("button", { name: "Build then drop" }).click();
+      await page
+        .getByRole("button", { name: "Start quiet, then add drums" })
+        .click();
       await page
         .getByRole("button", { name: "More shape the remix options" })
         .click();
@@ -705,7 +727,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
             i === 0
               ? "Equal people"
               : i === 1
-                ? "Creator weighted"
+                ? "More to the melody creator"
                 : "Equal roles",
           exact: true,
         })

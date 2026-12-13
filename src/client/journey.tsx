@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { Stage } from "../shared/types";
 import { chapter } from "./experience";
@@ -19,6 +20,79 @@ export interface TaskScreen {
   title: string;
   description?: string;
   content: ReactNode;
+  footer?: ReactNode;
+  hideHeader?: boolean;
+}
+
+export function ScrollCue({
+  target,
+  resetKey,
+}: {
+  target: RefObject<HTMLElement | null>;
+  resetKey: string;
+}) {
+  const [position, setPosition] = useState<"none" | "down" | "up">("none");
+  const cue = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = target.current;
+    if (!el) return;
+    const check = () => {
+      const overflow = el.scrollHeight - el.clientHeight;
+      const scrollable =
+        el.getClientRects().length > 0 &&
+        ["auto", "scroll"].includes(getComputedStyle(el).overflowY);
+      // Avoid the cue itself creating a scrollable region that otherwise fits.
+      const reserved = cue.current?.offsetHeight
+        ? cue.current.offsetHeight + 6
+        : 0;
+      const next =
+        !scrollable || overflow < reserved + 8
+          ? "none"
+          : el.scrollTop < overflow - 8
+            ? "down"
+            : "up";
+      setPosition((old) => (old === next ? old : next));
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+    const mutation = new MutationObserver(check);
+    mutation.observe(el, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "open"],
+    });
+    el.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => {
+      observer.disconnect();
+      mutation.disconnect();
+      el.removeEventListener("scroll", check);
+    };
+  }, [target, resetKey]);
+  return position === "none" ? null : (
+    <button
+      ref={cue}
+      className="scroll-cue"
+      onClick={() => {
+        const el = target.current;
+        if (el)
+          el.scrollTo({
+            top:
+              position === "up"
+                ? 0
+                : Math.min(
+                    el.scrollHeight,
+                    el.scrollTop + Math.max(100, el.clientHeight - 48),
+                  ),
+            behavior: "instant",
+          });
+      }}
+    >
+      {position === "down" ? "More on this screen ↓" : "Back to top ↑"}
+    </button>
+  );
 }
 
 /** One visible task at a time. Retain mounted editors when visiting another view. */
@@ -30,6 +104,7 @@ export function TaskFlow({
   onChange,
   menuText = "More options",
   compactIntro = false,
+  hideHomeHeader = false,
 }: {
   screens: TaskScreen[];
   initial?: string;
@@ -38,13 +113,17 @@ export function TaskFlow({
   onChange?: (id: string) => void;
   menuText?: string;
   compactIntro?: boolean;
+  hideHomeHeader?: boolean;
 }) {
   const [selected, setSelected] = useState(initial || screens[0]?.id);
   const [menu, setMenu] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const active = screens.find((s) => s.id === selected) || screens[0];
-  const compact = compactIntro && !menu && active?.id === screens[0]?.id;
+  const home = !menu && active?.id === screens[0]?.id;
+  const compact = compactIntro && home;
+  const hideHeader = (!menu && active?.hideHeader) || (hideHomeHeader && home);
   const go = (id: string) => {
     setSelected(id);
     setMenu(false);
@@ -55,73 +134,85 @@ export function TaskFlow({
       first.current = false;
       return;
     }
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    if (pages.current) pages.current.scrollTop = 0;
+    if (heading.current) {
+      heading.current.focus({ preventScroll: true });
+      if (!heading.current.closest(".player-shell"))
+        heading.current.scrollIntoView({ block: "start", behavior: "instant" });
+    } else pages.current?.focus({ preventScroll: true });
   }, [active?.id, menu]);
   return (
     <Navigation.Provider value={go}>
       <section className="task-flow" aria-label={label}>
-        <div className="task-navigation">
-          {active?.id !== screens[0]?.id && !menu ? (
-            <button onClick={() => go(screens[0].id)}>← {homeLabel}</button>
-          ) : menu ? (
-            <button
-              onClick={() => {
-                setMenu(false);
-                onChange?.(active.id);
-              }}
-            >
-              ← Back
-            </button>
-          ) : compact ? (
-            <h2
-              ref={heading}
-              tabIndex={-1}
-              className="task-heading compact-task-heading"
-            >
-              {active?.title}
-            </h2>
-          ) : (
-            <span className="eyebrow">{label}</span>
-          )}
-          {screens.length > 1 && !menu && (
-            <button
-              onClick={() => {
-                setMenu(true);
-                onChange?.("menu");
-              }}
-              aria-label={`More ${label.toLowerCase()} options`}
-            >
-              {menuText}
-            </button>
-          )}
-        </div>
-        {!compact && (
+        {!hideHeader && (
+          <div className="task-navigation">
+            {active?.id !== screens[0]?.id && !menu ? (
+              <button onClick={() => go(screens[0].id)}>← {homeLabel}</button>
+            ) : menu ? (
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  onChange?.(active.id);
+                }}
+              >
+                ← Back
+              </button>
+            ) : compact ? (
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="task-heading compact-task-heading"
+              >
+                {active?.title}
+              </h2>
+            ) : (
+              <span className="eyebrow">{label}</span>
+            )}
+            {screens.length > 1 && !menu && (
+              <button
+                onClick={() => {
+                  setMenu(true);
+                  onChange?.("menu");
+                }}
+                aria-label={`More ${label.toLowerCase()} options`}
+              >
+                {menuText}
+              </button>
+            )}
+          </div>
+        )}
+        {!hideHeader && !compact && (
           <h2 ref={heading} tabIndex={-1} className="task-heading">
             {menu ? "What would you like to do?" : active?.title}
           </h2>
         )}
-        {menu && (
-          <nav className="task-menu" aria-label={`${label} destinations`}>
-            {screens
-              .filter((s) => s.menu !== false)
-              .map((s) => (
-                <button key={s.id} onClick={() => go(s.id)}>
-                  <strong>{s.title}</strong>
-                  {s.description && <small>{s.description}</small>}
-                </button>
-              ))}
-          </nav>
+        <div className="task-pages" ref={pages} tabIndex={0}>
+          {menu && (
+            <nav className="task-menu" aria-label={`${label} destinations`}>
+              {screens
+                .filter((s) => s.menu !== false)
+                .map((s) => (
+                  <button key={s.id} onClick={() => go(s.id)}>
+                    <strong>{s.title}</strong>
+                    {s.description && <small>{s.description}</small>}
+                  </button>
+                ))}
+            </nav>
+          )}
+          {screens.map((s) => (
+            <div
+              key={s.id}
+              hidden={menu || s.id !== active?.id}
+              data-task-screen={s.id}
+            >
+              {s.content}
+            </div>
+          ))}
+        </div>
+        <ScrollCue target={pages} resetKey={menu ? "menu" : active?.id || ""} />
+        {!menu && active?.footer && (
+          <div className="task-footer">{active.footer}</div>
         )}
-        {screens.map((s) => (
-          <div
-            key={s.id}
-            hidden={menu || s.id !== active?.id}
-            data-task-screen={s.id}
-          >
-            {s.content}
-          </div>
-        ))}
       </section>
     </Navigation.Provider>
   );

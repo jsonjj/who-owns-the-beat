@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RoomView, StudioView, TrackKind } from "../shared/types";
 import { ROLE_NAMES } from "../shared/types";
 import type { Send } from "./api";
@@ -35,20 +35,56 @@ export function PlayerWorkspace({
     view.stage === "origin" && r !== "melody"
       ? (view.ownDrafts?.[r]?.revision ?? 0) > 0
       : (studio.tracks?.[r]?.revision ?? 0) > 0;
-  const [part, setPart] = useState<TrackKind>(
-    roles.find((r) => !partSaved(r)) || roles[0] || "melody",
+  const progressKey =
+    "beat.part-progress:" +
+    view.id +
+    ":" +
+    view.phaseEpoch +
+    ":" +
+    view.me.playerId;
+  const savedProgress = () => {
+    try {
+      return JSON.parse(localStorage.getItem(progressKey) || "null") as {
+        part: TrackKind;
+        finished: TrackKind[];
+      } | null;
+    } catch {
+      return null;
+    }
+  };
+  const [finished, setFinished] = useState<TrackKind[]>(
+    () =>
+      savedProgress()?.finished?.filter((r) => roles.includes(r)) ??
+      (practice ? roles.filter(partSaved) : []),
   );
+  const [part, setPart] = useState<TrackKind>(() => {
+    const remembered = savedProgress()?.part;
+    return remembered && roles.includes(remembered)
+      ? remembered
+      : roles.find((r) => (practice ? !finished.includes(r) : !partSaved(r))) ||
+          roles[0] ||
+          "melody";
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({ part, finished }));
+    } catch {
+      /* Saving music still uses the normal command. */
+    }
+  }, [progressKey, part, finished]);
   const [done, setDone] = useState(me.ready);
   const [message, setMessage] = useState("");
   const complete = async () => {
     if (practice) {
+      const completed = [...new Set([...finished, part])];
+      setFinished(completed);
       const nextPart =
         view.stage === "production"
-          ? roles.find((r) => r !== part && !studio.tracks?.[r].revision)
+          ? roles.find((r) => !completed.includes(r))
           : undefined;
       if (nextPart) {
         setPart(nextPart);
-        setMessage("Part saved. Next, add another instrument.");
+        setMessage("");
         return;
       }
       await onPracticeNext();
@@ -71,7 +107,10 @@ export function PlayerWorkspace({
   const publisher = me.roles.includes("publishing");
   const preparing = view.stage === "origin" || view.stage === "production";
   const plannedRemix = !practice && remixer && preparing && canSource;
-  const plannedRelease = publisher && view.stage === "remix" && !practice;
+  const plannedRelease =
+    publisher &&
+    !practice &&
+    (view.stage === "remix" || (preparing && canSource));
   const preparationComplete = async () => {
     const ack = await send("player.ready", {
       ready: true,
@@ -121,22 +160,12 @@ export function PlayerWorkspace({
     <>
       {canSource && (
         <>
-          {roles.length > 1 && (
-            <nav className="part-checklist" aria-label="Your instruments">
-              {roles.map((r) => (
-                <button
-                  key={r}
-                  className={part === r ? "selected" : ""}
-                  aria-pressed={part === r}
-                  onClick={() => setPart(r)}
-                >
-                  {ROLE_NAMES[r]} {partSaved(r) ? "✓" : "○"}
-                </button>
-              ))}
-            </nav>
-          )}
           {roles.map((kind) => (
-            <div key={kind} hidden={kind !== part}>
+            <div
+              key={kind}
+              className="instrument-editor"
+              hidden={kind !== part}
+            >
               <TrackEditor
                 kind={kind}
                 studio={studio}
@@ -189,10 +218,7 @@ export function PlayerWorkspace({
             onComplete={() => void complete()}
           />
         )}
-      {plannedRemix && <TaskLink to="remix-plan">Plan your remix</TaskLink>}
-      {plannedRelease && (
-        <TaskLink to="release-plan">Plan your release</TaskLink>
-      )}
+
       {view.stage === "release" && !publisher && (
         <div className="panel">
           <h2>Review your release</h2>
@@ -243,17 +269,89 @@ export function PlayerWorkspace({
                   : remixer && !canSource
                     ? "Plan your remix"
                     : canSource
-                      ? ROLE_NAMES[part]
+                      ? {
+                          melody: "Make a melody",
+                          drums: "Drum beat",
+                          bass: "Add a bass line",
+                          harmony: "Choose chords",
+                        }[part]
                       : "Your task",
           content: (
             <>
-              <div hidden={view.clock.paused}>{task}</div>
+              <div
+                className={
+                  "work-content" +
+                  (!done &&
+                  (canSource ||
+                    (remixer &&
+                      ["origin", "production", "remix"].includes(view.stage)) ||
+                    (publisher &&
+                      !plannedRelease &&
+                      (!practice || view.stage === "release")))
+                    ? " focused-editor"
+                    : "")
+                }
+                hidden={view.clock.paused}
+              >
+                {task}
+              </div>
               {view.clock.paused && (
                 <StudioMix studio={studio} preview={preview} view={view} />
               )}
             </>
           ),
         },
+        ...(canSource && roles.length > 1
+          ? [
+              {
+                id: "instruments",
+                title: "Switch instrument",
+                description: "Choose another part to edit",
+                content: (
+                  <>
+                    <p>
+                      Choose the part you want to work on. Saved parts have a
+                      check mark.
+                    </p>
+                    <nav
+                      className="part-checklist"
+                      aria-label="Your instruments"
+                    >
+                      {roles.map((r) => (
+                        <button
+                          key={r}
+                          className={part === r ? "selected" : ""}
+                          aria-label={
+                            ROLE_NAMES[r] +
+                            ((practice ? finished.includes(r) : partSaved(r))
+                              ? " done"
+                              : "")
+                          }
+                          aria-pressed={part === r}
+                          onClick={() => setPart(r)}
+                        >
+                          {
+                            {
+                              melody: "Melody",
+                              drums: "Drums",
+                              bass: "Bass",
+                              harmony: "Chords",
+                            }[r]
+                          }{" "}
+                          {(practice ? finished.includes(r) : partSaved(r))
+                            ? "✓"
+                            : ""}
+                        </button>
+                      ))}
+                    </nav>
+                    <TaskLink to="work" primary>
+                      Open selected instrument →
+                    </TaskLink>
+                  </>
+                ),
+              },
+            ]
+          : []),
         {
           id: "listen",
           title: "Listen to our track",

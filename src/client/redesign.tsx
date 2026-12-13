@@ -302,33 +302,58 @@ export function RedesignWorkspace({
       </details>
     );
   };
+  const isPreview = (control: boolean) =>
+    !!previewPreset && previewPreset.startsWith("control-") === control;
+  const presetActions = (control: boolean) =>
+    isPreview(control) ? (
+      <div className="action-dock">
+        <button onClick={() => setPreviewPreset("")}>
+          Keep current allocation
+        </button>
+        <button
+          className="primary"
+          onClick={() => {
+            edit(preset(previewPreset, studio, view, draft));
+            setPreviewPreset("");
+          }}
+        >
+          Use this allocation
+        </button>
+      </div>
+    ) : (
+      <TaskLink to={control ? "credit" : "control"} primary>
+        {control ? "Next: choose credit →" : "Next: choose control →"}
+      </TaskLink>
+    );
   const presets = (control: boolean) => (
     <div className="panel">
-      <div className="preset-choices">
-        {(control
-          ? [
-              ["control-creator", "Original creator"],
-              ["control-collective", "All contributors"],
-              ["control-open", "Community / open"],
-              ["control-publisher", "Publisher"],
-            ]
-          : [
-              ["roles", "Equal roles"],
-              ["people", "Equal people"],
-              ["creator", "Creator weighted"],
-              ["publisher", "Publisher weighted"],
-            ]
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            aria-pressed={previewPreset === id}
-            onClick={() => setPreviewPreset(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {previewPreset && previewPreset.startsWith("control-") === control && (
+      {!isPreview(control) && (
+        <div className="preset-choices">
+          {(control
+            ? [
+                ["control-creator", "Original creator"],
+                ["control-collective", "All contributors"],
+                ["control-open", "Community / open"],
+                ["control-publisher", "Publisher"],
+              ]
+            : [
+                ["roles", "Equal roles"],
+                ["people", "Equal people"],
+                ["creator", "More to the melody creator"],
+                ["publisher", "More to the publisher"],
+              ]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              aria-pressed={previewPreset === id}
+              onClick={() => setPreviewPreset(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {isPreview(control) && (
         <div className="preset-preview">
           <h3>Preview your choice</h3>
           <ShareBars
@@ -340,18 +365,6 @@ export function RedesignWorkspace({
             control={control}
           />
           {!control && people(preset(previewPreset, studio, view, draft))}
-          <button
-            className="primary full"
-            onClick={() => {
-              edit(preset(previewPreset, studio, view, draft));
-              setPreviewPreset("");
-            }}
-          >
-            Use this allocation
-          </button>
-          <button className="full" onClick={() => setPreviewPreset("")}>
-            Keep current allocation
-          </button>
         </div>
       )}
       <p className="caption">
@@ -369,7 +382,7 @@ export function RedesignWorkspace({
           {!control && people(draft)}
         </>
       )}
-      {control && (
+      {control && !isPreview(control) && (
         <label>
           Reuse policy
           <select
@@ -384,14 +397,11 @@ export function RedesignWorkspace({
           </select>
         </label>
       )}
-      <TaskLink to={control ? "control-custom" : "revenue-custom"}>
-        Set my own percentages
-      </TaskLink>
-      <div className="action-dock">
-        <TaskLink to={control ? "credit" : "control"} primary>
-          {control ? "Next: choose credit →" : "Next: choose control →"}
+      {!isPreview(control) && (
+        <TaskLink to={control ? "control-custom" : "revenue-custom"}>
+          Set my own percentages
         </TaskLink>
-      </div>
+      )}
     </div>
   );
   const custom = (control: boolean) => {
@@ -557,6 +567,7 @@ export function RedesignWorkspace({
                   id: "revenue",
                   title: "1 · Who gets paid?",
                   content: presets(false),
+                  footer: presetActions(false),
                 },
               ]
             : [
@@ -574,17 +585,24 @@ export function RedesignWorkspace({
                   description:
                     "Build a private suggestion for your facilitator",
                   content: presets(false),
+                  footer: presetActions(false),
                 },
               ]
             : []),
           {
             id: "control",
-            title: "2 · Who controls reuse?",
+            title: "2 · Who can use the music?",
             content: presets(true),
+            footer: presetActions(true),
           },
           {
             id: "credit",
             title: "3 · Who gets credited?",
+            footer: (
+              <TaskLink to={facilitator ? "review" : "suggest"} primary>
+                {facilitator ? "Review our plan →" : "Review my suggestion →"}
+              </TaskLink>
+            ),
             content: (
               <div className="panel">
                 <p>Credit can be different from money and control.</p>
@@ -630,9 +648,6 @@ export function RedesignWorkspace({
                     "No roles selected"}
                   {draft.community ? " · with our community" : ""}
                 </p>
-                <TaskLink to={facilitator ? "review" : "suggest"} primary>
-                  {facilitator ? "Review our plan →" : "Review my suggestion →"}
-                </TaskLink>
               </div>
             ),
           },
