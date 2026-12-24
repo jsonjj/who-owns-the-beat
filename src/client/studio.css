@@ -3155,3 +3155,130 @@ button.note.on {
     display: none;
   }
 }
+.mix-board {
+  display: grid;
+  gap: 5px;
+}
+.mix-row {
+  display: grid;
+  grid-template-columns: 0.9fr 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+.mix-row strong {
+  font-size: 15px;
+  color: #fcf8f1;
+}
+.mix-row:not(:first-child) strong {
+  text-align: left;
+  padding-left: 5px;
+}
+#root .mix-row button {
+  padding: 4px;
+  min-height: 48px;
+  font-size: 16px;
+}
+#root .mix-row button[aria-pressed="true"] {
+  background: #a4ffe1;
+  color: #10241d;
+  border: 1px solid #a4ffe1;
+  box-shadow: none;
+}
+#root .mix-row button[aria-pressed="false"] {
+  background: #292d29;
+  color: #f3f5ef;
+  border: 1px solid #899489;
+}
+#root .mix-row button[aria-pressed]:hover {
+  border-color: white;
+  box-shadow: inset 0 0 0 2px #975022;
+}
+.mix-help {
+  margin: 4px 0 8px;
+}
+.mix-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.mix-presets button {
+  flex: auto;
+}
+#root .split-diff .split-changed {
+  border-left: 3px solid #ffb17a;
+  background: #293630;
+}
+.proposed-cash {
+  width: 100%;
+  text-align: right;
+  font-size: 16px;
+  color: #ffca9f;
+  font-variant-numeric: tabular-nums;
+}
+#root .rule-example {
+  font-size: 15px;
+  display: block;
+  color: #b6f5e1;
+  background: #202520;
+  padding: 8px;
+}
+.resume-info {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: #202520;
+  border: 1px solid #727972;
+  border-radius: 8px;
+  color: #f9f9ef;
+}
+.resume-info span {
+  font-size: 14px;
+}
+.resume-info div {
+  display: flex;
+  gap: 4px;
+}
+.resume-info i {
+  height: 5px;
+  border-radius: 2px;
+  background: #575f56;
+  flex: 1;
+}
+.resume-info .reached {
+  background: #91efce;
+}
+.split-meter {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: #535e55;
+  position: relative;
+  margin: 8px 0 4px;
+}
+.split-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #91efce;
+  transform-origin: left;
+}
+.split-meter span {
+  position: absolute;
+  top: -3px;
+  height: 12px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #18221b;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-meter i {
+    animation: show-share 0.32s ease-out;
+  }
+  @keyframes show-share {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}

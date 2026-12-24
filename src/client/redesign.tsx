@@ -344,6 +344,12 @@ export function RedesignWorkspace({
     </ol>
   );
   const preview = preset(previewPreset, studio, view, draft);
+  const proposedCash = isPreview(false)
+    ? largestRemainder(
+        example,
+        ROLES.map((role) => preview.revenue[role]),
+      )
+    : [];
   const presetActions = (control: boolean) =>
     isPreview(control) ? (
       <div className="action-dock">
@@ -373,7 +379,7 @@ export function RedesignWorkspace({
         <>
           <p className="plan-brief">
             {control ? (
-              "Who gets a say in how the track is used? Split decision-making power, then choose the rule for anyone who wants to reuse it."
+              "Choose a reuse rule, then decide who has a say in the track."
             ) : (
               <>
                 Imagine splitting {dollars(example)} among the people behind
@@ -383,6 +389,30 @@ export function RedesignWorkspace({
             )}
           </p>
         </>
+      )}
+      {control && !isPreview(control) && (
+        <label>
+          Reuse policy
+          <select
+            value={draft.access}
+            onChange={(e) =>
+              edit({ ...draft, access: e.target.value as Proposal["access"] })
+            }
+          >
+            <option value="permission">Ask permission</option>
+            <option value="attribution">Reuse with credit</option>
+            <option value="open">Open reuse</option>
+          </select>
+          <small className="rule-example">
+            {
+              {
+                permission: "Anyone sampling your track must ask first.",
+                attribution: "Anyone can sample it if they name the creators.",
+                open: "Anyone can sample it without asking or giving credit.",
+              }[draft.access]
+            }
+          </small>
+        </label>
       )}
       {!isPreview(control) && (
         <h3>Pick a split to preview or keep the current one</h3>
@@ -431,9 +461,26 @@ export function RedesignWorkspace({
       {isPreview(control) && (
         <div className="preset-preview">
           <h3>Preview your choice</h3>
+          {Object.entries(control ? preview.control : preview.revenue).every(
+            ([k, v]) =>
+              v ===
+              (control ? draft.control : draft.revenue)[k as keyof Shares],
+          ) ? (
+            <p className="plan-brief">
+              This matches your current split. Keep it or try another option.
+            </p>
+          ) : (
+            <p className="plan-brief">
+              {control
+                ? "Only decision power changes. The reuse rule stays the same."
+                : "Proposed payouts from " +
+                  dollars(example) +
+                  " in fictional prize money."}
+            </p>
+          )}
           <p>
-            Current → proposed. Pick “Use this allocation” to update your
-            private draft.
+            Each bar shows the proposed share. A white tick marks the previous
+            share when it changes.
           </p>
           <div className="split-diff">
             {[...ROLES, ...(control ? ["common" as const] : [])].map((role) => {
@@ -450,18 +497,45 @@ export function RedesignWorkspace({
                     ? preview.control[role]
                     : preview.revenue[role];
               return (
-                <div key={role}>
+                <div
+                  key={role}
+                  className={before !== after ? "split-changed" : ""}
+                >
                   <span>
                     {role === "common" ? "Community" : ROLE_NAMES[role]}
                   </span>
                   <span>
-                    {pct(before)} → <b>{pct(after)}</b>
+                    {before !== after ? pct(before) + " → " : ""}
+                    <b>{pct(after)}</b>
                   </span>
+                  <div className="split-meter" aria-hidden="true">
+                    <i style={{ width: pct(after) }} />
+                    {before !== after && (
+                      <span
+                        style={{
+                          left: pct(Math.max(0, Math.min(10000, before))),
+                        }}
+                      />
+                    )}
+                  </div>
+                  {!control && role !== "common" && (
+                    <strong className="proposed-cash">
+                      {dollars(proposedCash[ROLES.indexOf(role)])}
+                    </strong>
+                  )}
                 </div>
               );
             })}
           </div>
-          {!control && people(preset(previewPreset, studio, view, draft))}
+          {!control && (
+            <>
+              <p className="caption">
+                Payouts use the displayed percentages. Rounding can leave a few
+                cents between equal shares.
+              </p>
+              {people(preview)}
+            </>
+          )}
         </div>
       )}
       <p className="caption">
@@ -478,21 +552,6 @@ export function RedesignWorkspace({
           />
           {!control && people(draft)}
         </>
-      )}
-      {control && !isPreview(control) && (
-        <label>
-          Reuse policy
-          <select
-            value={draft.access}
-            onChange={(e) =>
-              edit({ ...draft, access: e.target.value as Proposal["access"] })
-            }
-          >
-            <option value="permission">Ask permission</option>
-            <option value="attribution">Reuse with credit</option>
-            <option value="open">Open reuse</option>
-          </select>
-        </label>
       )}
       {!isPreview(control) && (
         <TaskLink to={control ? "control-custom" : "revenue-custom"}>
@@ -523,7 +582,7 @@ export function RedesignWorkspace({
               type="number"
               min="0"
               max="100"
-              step="1"
+              step="0.01"
               value={amount / 100}
               onChange={(e) => {
                 const value = Math.round(Number(e.target.value) * 100);

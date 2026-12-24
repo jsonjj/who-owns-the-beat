@@ -1,3 +1,5 @@
+import { chapter } from "./experience";
+import { STAGES } from "../shared/types";
 import { useState } from "react";
 import {
   ROLES,
@@ -47,8 +49,44 @@ export default function Home({
   const resume = getSession();
   const staticUnconnected =
     import.meta.env.BASE_URL === "/who-owns-the-beat/" && !connected;
-  const hasPractice = !!localStorage.getItem(
-    "who-owns-the-beat:solo-practice:v1",
+  const [savedStage] = useState(() => {
+    try {
+      const room = JSON.parse(
+        localStorage.getItem("who-owns-the-beat:solo-practice:v1") || "null",
+      );
+      return room?.practice
+        ? STAGES.find((stage) => stage === room.stage)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const hasPractice = !!savedStage;
+  const resumeInfo = savedStage && (
+    <div className="resume-info">
+      <strong>
+        {savedStage === "ended"
+          ? "Practice complete"
+          : "Step " +
+            (chapter(savedStage) + 1) +
+            " of 7 · " +
+            [
+              "Get started",
+              "Create",
+              "Remix",
+              "Release",
+              "Listen",
+              "Discover",
+              "Redesign",
+            ][chapter(savedStage)]}
+      </strong>
+      <span>Saved in this browser · solo only</span>
+      <div aria-hidden="true">
+        {Array.from({ length: 7 }, (_, i) => (
+          <i className={i <= chapter(savedStage) ? "reached" : ""} key={i} />
+        ))}
+      </div>
+    </div>
   );
   const settings: Settings = {
     name,
@@ -88,9 +126,10 @@ export default function Home({
   };
   const practice = (
     <div className="practice-entry">
+      {resumeInfo}
       <p>
-        Make a melody, add a groove, and shape your track. No account or server
-        needed.
+        Build a track, release it, then decide who gets paid and credited. Try
+        all six roles on your own.
       </p>
       <button className="primary full" onClick={() => onPractice()}>
         {hasPractice ? "Continue my practice →" : "Start solo practice →"}
@@ -107,7 +146,9 @@ export default function Home({
           Start fresh practice
         </button>
       )}
-      <p className="caption">Saved in this browser · no live participants</p>
+      {!hasPractice && (
+        <p className="caption">Saved in this browser · no live participants</p>
+      )}
     </div>
   );
   return (
@@ -152,7 +193,9 @@ export default function Home({
               {
                 id: "entry",
                 title: staticUnconnected
-                  ? "Make your first beat"
+                  ? hasPractice
+                    ? "Your solo session"
+                    : "Make your first beat"
                   : mode === "host"
                     ? "Set up your workshop"
                     : invitedCode

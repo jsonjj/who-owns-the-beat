@@ -1021,6 +1021,7 @@ export function RemixEditor({
     () => !!readPrivateDraft(key, base?.revision ?? 0),
   );
   const [baseline, setBaseline] = useState(base?.revision ?? 0);
+  const [history, setHistory] = useState<Arrangement[]>([]);
   const [loadedCandidate, setLoadedCandidate] = useState(candidate);
   useEffect(() => {
     if (base) {
@@ -1028,6 +1029,8 @@ export function RemixEditor({
       setBaseline(base.revision);
       setDirty(!!readPrivateDraft(key, base.revision));
     }
+    setHistory([]);
+    setMessage("");
     setLoadedCandidate(candidate);
   }, [candidate]);
   useEffect(() => {
@@ -1037,7 +1040,14 @@ export function RemixEditor({
     }
   }, [base?.revision, dirty, loadedCandidate, candidate]);
   if (!arrangement) return null;
-  const edit = (next: Arrangement) => {
+  const parts: TrackKind[] = ["melody", "drums", "bass", "harmony"];
+  const audible = arrangement.sections.some((s) =>
+    parts.some((k) => s.tracks[k] && s.volumes[k] > 0),
+  );
+  const edit = (next: Arrangement, undo = false) => {
+    setHistory((old) =>
+      undo ? old.slice(0, -1) : [...old.slice(-19), arrangement],
+    );
     setArrangement(next);
     setDirty(true);
     writePrivateDraft(key, next, baseline);
@@ -1193,14 +1203,7 @@ export function RemixEditor({
                   </button>
                   <button
                     className="primary"
-                    disabled={
-                      busy ||
-                      !arrangement.sections.some((s) =>
-                        Object.entries(s.tracks).some(
-                          ([k, on]) => on && s.volumes[k as TrackKind] > 0,
-                        ),
-                      )
-                    }
+                    disabled={busy || !audible || view?.clock.paused}
                     data-guide={!dirty}
                     onClick={() => void choose()}
                   >
@@ -1214,20 +1217,59 @@ export function RemixEditor({
                   </button>
                 </div>
                 <p role="status" className="save-status">
-                  {message ||
-                    (dirty
-                      ? "Save only keeps you editing. Finish selects your version."
-                      : `Version ${candidate + 1}${studio.selectedRemix === candidate ? " · Selected for release" : ""}`)}
+                  {!audible
+                    ? "Silent mix. Turn on a sound and raise its volume to continue."
+                    : message ||
+                      (dirty
+                        ? "Save only keeps you editing. Finish selects your version."
+                        : `Version ${candidate + 1}${studio.selectedRemix === candidate ? " · Selected for release" : ""}`)}
                 </p>
               </>
             ),
             content: (
               <>
-                <p className="caption">
-                  Set each half separately. Tap a sound to mute it or bring it
-                  back, then listen to both halves in order.
+                <p className="mix-help">
+                  Tap to switch sounds on or off. Both halves play in order.
                 </p>
-                <div className="button-row">
+                <div className="mix-board">
+                  <div className="mix-row">
+                    <button
+                      disabled={!history.length || busy}
+                      onClick={() => edit(history[history.length - 1], true)}
+                    >
+                      Undo
+                    </button>
+                    <strong>First half</strong>
+                    <strong>Second half</strong>
+                  </div>
+                  {parts.map((kind) => (
+                    <div key={kind} className="mix-row">
+                      <strong>{plainRole[kind]}</strong>
+                      {arrangement.sections.map((section, i) => (
+                        <button
+                          key={i}
+                          aria-label={
+                            plainRole[kind] +
+                            (i === 0 ? " first half" : " second half")
+                          }
+                          aria-pressed={section.tracks[kind]}
+                          onClick={() =>
+                            update(i, kind, "tracks", !section.tracks[kind])
+                          }
+                        >
+                          {!section.tracks[kind]
+                            ? "Off"
+                            : section.volumes[kind] === 0
+                              ? "On · 0%"
+                              : "✓ On"}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="mix-presets">
+                  <TaskLink to="mix">Volumes & effects →</TaskLink>
+
                   <button
                     onClick={() =>
                       edit({
@@ -1262,38 +1304,8 @@ export function RemixEditor({
                       })
                     }
                   >
-                    Start quiet, then add drums
+                    Start quiet, then add drums and bass
                   </button>
-                </div>
-                <div className="arrangement">
-                  {arrangement.sections.map((section, index) => (
-                    <fieldset key={index}>
-                      <legend>
-                        {index === 0 ? "First half" : "Second half"}
-                      </legend>
-                      <div className="instrument-blocks">
-                        {(
-                          ["melody", "drums", "bass", "harmony"] as TrackKind[]
-                        ).map((kind) => (
-                          <button
-                            key={kind}
-                            aria-pressed={section.tracks[kind]}
-                            onClick={() =>
-                              update(
-                                index,
-                                kind,
-                                "tracks",
-                                !section.tracks[kind],
-                              )
-                            }
-                          >
-                            {plainRole[kind]}{" "}
-                            {section.tracks[kind] ? "On" : "Off"}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
                 </div>
               </>
             ),
@@ -1313,7 +1325,9 @@ export function RemixEditor({
                       ["melody", "drums", "bass", "harmony"] as TrackKind[]
                     ).map((kind) => (
                       <label key={kind}>
-                        {ROLE_NAMES[kind]}
+                        {plainRole[kind]} ·{" "}
+                        {Math.round(section.volumes[kind] * 100)}%{" "}
+                        {!section.tracks[kind] && " · Off in this half"}
                         <input
                           type="range"
                           min="0"

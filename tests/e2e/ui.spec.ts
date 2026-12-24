@@ -465,6 +465,27 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     page.getByRole("heading", { name: "Choose which sounds play" }),
   ).toBeVisible();
   await auditScreen(page, "solo-03-remix");
+  const drums = page.getByRole("button", { name: "Drums first half" });
+  const original = await drums.getAttribute("aria-pressed");
+  await drums.click();
+  await expect(drums).toHaveAttribute(
+    "aria-pressed",
+    original === "true" ? "false" : "true",
+  );
+  await page
+    .locator(".mix-board:visible")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(drums).toHaveAttribute("aria-pressed", original!);
+  await page
+    .getByRole("button", { name: "All sounds on", exact: true })
+    .click();
+  for (const button of await page
+    .locator(".mix-board:visible button[aria-pressed]")
+    .all())
+    await button.click();
+  await expect(save).toBeDisabled();
+  await expect(page.getByText(/Silent mix/)).toBeVisible();
   await page
     .getByRole("button", { name: "Start quiet, then add drums" })
     .click();
@@ -569,6 +590,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     page.getByRole("heading", { name: "Current allocation" }),
   ).not.toBeVisible();
   await auditScreen(page, "solo-12-preset-preview");
+  await expect(page.locator(".proposed-cash:visible")).toHaveCount(6);
   await page.getByRole("button", { name: "Keep current allocation" }).click();
   await expect(
     page.getByRole("heading", { name: "Current allocation" }),

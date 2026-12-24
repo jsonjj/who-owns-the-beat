@@ -17,6 +17,9 @@ test("published practice entry remains readable before and after a saved game", 
   await page.getByRole("button", { name: "Leave practice" }).click();
   const resume = page.getByRole("button", { name: "Continue my practice →" });
   await expect(resume).toBeVisible();
+  await expect(page.locator(".resume-info:visible")).toContainText(
+    "Step 1 of 7",
+  );
   await expect(
     page.getByRole("button", { name: "Start fresh practice" }),
   ).toBeVisible();
