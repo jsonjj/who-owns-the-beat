@@ -3131,3 +3131,27 @@ button.note.on {
     display: block;
   }
 }
+
+/* Scale the artwork to its card, including the compact release review. */
+#root .release-review > .cover {
+  padding: 10px;
+}
+@container (max-width: 200px) {
+  #root .cover > small {
+    display: none;
+  }
+  #root .cover:not(.cover-thumbnails .cover, .ballot-choices .cover) > strong {
+    max-width: 100%;
+    font-size: clamp(14px, 14cqw, 24px);
+    line-height: 1.08;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+@container (max-width: 90px) {
+  #root .cover > span {
+    display: none;
+  }
+}
