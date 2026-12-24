@@ -1,29 +1,29 @@
 :root {
   font-family: "DM Sans", sans-serif;
-  color: #f4f0f8;
-  background: #17141d;
+  color: #f7f7f0;
+  background: #191c17;
   font-synthesis: none;
   font-weight: 400;
-  --bg: #17141d;
-  --panel: #211b2b;
-  --panel2: #292133;
-  --border: #4e425d;
-  --violet: #b99aff;
+  --bg: #191c17;
+  --panel: #242722;
+  --panel2: #2b2e29;
+  --border: #51544f;
+  --violet: #cfcfc8;
   --mint: #a5e4cf;
   --peach: #f3b38a;
-  --muted: #c1b6cc;
-  --pink: #eaa8d5;
-  --blue: #a7c7fa;
-  --button-bg: #33293e;
-  --button-fg: #f8f5fc;
-  --button-hover: #473653;
+  --muted: #c4c4bd;
+  --pink: #ccccc5;
+  --blue: #d3d3cc;
+  --button-bg: #353833;
+  --button-fg: #fcfcf5;
+  --button-hover: #454843;
   --button-primary-bg: var(--violet);
-  --button-primary-fg: #21132e;
-  --button-primary-hover: #d0b9ff;
-  --button-selected-bg: #4b3a65;
-  --button-selected-hover: #59467a;
-  --button-disabled-bg: #302938;
-  --button-disabled-fg: #c9bdd4;
+  --button-primary-fg: #21241f;
+  --button-primary-hover: #dfdfd8;
+  --button-selected-bg: #51544f;
+  --button-selected-hover: #61645f;
+  --button-disabled-bg: #31342f;
+  --button-disabled-fg: #ccccc5;
   color-scheme: dark;
 }
 * {
@@ -50,7 +50,7 @@ button {
   padding: 10px 16px;
   color: var(--button-fg);
   background: var(--button-bg);
-  border: 1px solid #635171;
+  border: 1px solid #626560;
   border-radius: 9px;
   cursor: pointer;
   font-weight: 600;
@@ -61,7 +61,7 @@ button {
 button:hover:not(:disabled) {
   color: var(--button-fg);
   background: var(--button-hover);
-  border-color: #c3a5f4;
+  border-color: #cfcfc8;
 }
 button:disabled {
   cursor: not-allowed;
@@ -78,7 +78,7 @@ button.primary:hover:not(:disabled) {
 button.selected,
 button[aria-pressed="true"] {
   background: var(--button-selected-bg);
-  border-color: #cfb1ff;
+  border-color: #dbdbd4;
   color: var(--button-fg);
 }
 button.danger {
@@ -86,12 +86,12 @@ button.danger {
   border-color: #bc7885;
 }
 a {
-  color: #d0b6ff;
+  color: #deded7;
   text-underline-offset: 4px;
   overflow-wrap: anywhere;
 }
 a:hover {
-  color: #e6d7ff;
+  color: #eeeee7;
 }
 h1,
 h2,
@@ -140,14 +140,14 @@ textarea {
   width: 100%;
   min-height: 48px;
   padding: 11px 13px;
-  color: #f4f0f8;
-  background: #19151f;
-  border: 1px solid #6b5c7a;
+  color: #f7f7f0;
+  background: #1b1e19;
+  border: 1px solid #6c6f6a;
   border-radius: 8px;
 }
 input::placeholder,
 textarea::placeholder {
-  color: #b2a4bf;
+  color: #b5b5ae;
 }
 textarea {
   min-height: 100px;
@@ -216,7 +216,7 @@ td {
   font-variant-numeric: tabular-nums;
 }
 thead {
-  background: #30263b;
+  background: #31342f;
 }
 caption {
   padding: 20px;
@@ -225,7 +225,7 @@ caption {
   font-family: "Space Grotesk", sans-serif;
 }
 tfoot {
-  background: #30263b;
+  background: #31342f;
 }
 .eyebrow {
   display: block;
@@ -248,11 +248,11 @@ tfoot {
 }
 .lead {
   font-size: 21px;
-  color: #d7cbe2;
+  color: #d9d9d2;
 }
 .tag {
   display: inline-block;
-  border: 1px solid #645176;
+  border: 1px solid #656863;
   border-radius: 30px;
   padding: 7px 12px;
   font-size: 12px;
@@ -281,8 +281,8 @@ tfoot {
 }
 .notice {
   padding: 20px;
-  background: #382b46;
-  border: 1px solid #806194;
+  background: #3a3d38;
+  border: 1px solid #7b7e79;
   border-radius: 10px;
   margin: 20px 0;
   line-height: 1.6;
@@ -340,8 +340,8 @@ tfoot {
   border-color: transparent;
 }
 .tabs button.selected {
-  background: #453354;
-  border-color: #a58ac9;
+  background: #454843;
+  border-color: #adada6;
 }
 .full {
   width: 100%;
@@ -391,14 +391,14 @@ tfoot {
 }
 .site-header {
   padding: 32px 0;
-  border-bottom: 1px solid #47394f;
+  border-bottom: 1px solid #454843;
 }
 .wordmark {
   display: flex;
   align-items: center;
   gap: 14px;
   text-decoration: none;
-  color: #f4f0f8;
+  color: #f7f7f0;
   font-size: 12px;
   letter-spacing: 0.07em;
   line-height: 1.2;
@@ -407,7 +407,7 @@ tfoot {
 .brand-symbol {
   font-family: "Space Grotesk", sans-serif;
   font-weight: 700;
-  color: #d1b5ff;
+  color: #ddddd6;
   letter-spacing: -0.13em;
   font-size: 40px;
   padding-right: 5px;
@@ -470,13 +470,13 @@ tfoot {
   height: 490px;
   bottom: -100px;
   left: 30px;
-  border: 1px solid #756484;
+  border: 1px solid #757873;
   border-radius: 50%;
   background: repeating-radial-gradient(
     circle,
-    #1c1626 0 3px,
-    #493653 4px,
-    #19151f 5px 8px
+    #1f221d 0 3px,
+    #454843 4px,
+    #1b1e19 5px 8px
   );
   transform: rotate(-17deg);
 }
@@ -484,13 +484,13 @@ tfoot {
   content: "";
   position: absolute;
   inset: 30px;
-  border: 1px solid #a287bb;
+  border: 1px solid #a4a49d;
   border-radius: 50%;
   opacity: 0.3;
 }
 .record-label {
-  background: #b99aff;
-  color: #241333;
+  background: #cfcfc8;
+  color: #242722;
   position: absolute;
   inset: 140px;
   border-radius: 50%;
@@ -537,8 +537,8 @@ tfoot {
 .fiction {
   font-size: 12px;
   line-height: 1.6;
-  color: #c9bdd5;
-  background: #2a2135;
+  color: #ccccc5;
+  background: #2c2f2a;
   border-radius: 8px;
   padding: 14px;
   margin: 20px 0;
@@ -660,15 +660,15 @@ tfoot {
   flex: 1;
   font-size: 14px;
   margin: 0;
-  color: #d2c5df;
+  color: #d5d5ce;
 }
 .audio-menu {
   margin-top: 20px;
   max-width: 650px;
 }
 .host-controls {
-  background: #28202f;
-  border: 1px solid #806894;
+  background: #292c27;
+  border: 1px solid #7f827d;
   border-radius: 14px;
   padding: 22px 24px;
   margin-bottom: 32px;
@@ -703,7 +703,7 @@ tfoot {
 }
 .section-intro p {
   font-size: 18px;
-  color: #d2c5df;
+  color: #d5d5ce;
   max-width: 850px;
 }
 .section-intro h1 {
@@ -714,7 +714,7 @@ tfoot {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  background: #2a2135;
+  background: #2c2f2a;
 }
 .join-card .room-code {
   display: block;
@@ -727,7 +727,7 @@ tfoot {
   font-size: 13px;
 }
 .join-card img {
-  border: 6px solid #f4f0f8;
+  border: 6px solid #f7f7f0;
   border-radius: 10px;
 }
 .studio-grid,
@@ -740,7 +740,7 @@ tfoot {
 .studio-card {
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #211b2b;
+  background: #242722;
   padding: 24px;
   margin-bottom: 0;
 }
@@ -762,7 +762,7 @@ tfoot {
   margin: 18px 0 24px;
 }
 .member-list > span {
-  background: #17141d55;
+  background: #191c1755;
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 14px;
@@ -788,10 +788,10 @@ tfoot {
 }
 .role-guide p {
   font-size: 15px;
-  color: #d0c4dc;
+  color: #d3d3cc;
 }
 .role-melody {
-  --role: #b99aff;
+  --role: #cfcfc8;
 }
 .role-drums {
   --role: #f3b38a;
@@ -800,10 +800,10 @@ tfoot {
   --role: #a5e4cf;
 }
 .role-harmony {
-  --role: #a7c7fa;
+  --role: #d3d3cc;
 }
 .role-remix {
-  --role: #eaa8d5;
+  --role: #ccccc5;
 }
 .role-publishing {
   --role: #e4d58c;
@@ -844,7 +844,7 @@ tfoot {
   left: 0;
   z-index: 1;
   min-height: 44px;
-  color: #ddd0e8;
+  color: #dfdfd8;
 }
 .step-label {
   text-align: center;
@@ -854,20 +854,20 @@ tfoot {
 }
 button.note {
   border-radius: 6px;
-  background: #34283e;
-  border-color: #544261;
+  background: #343732;
+  border-color: #535651;
   width: 44px;
   min-height: 44px;
   padding: 0;
-  color: #a08dac;
+  color: #9f9f98;
 }
 .note:nth-child(4n) {
-  border-left-color: #b49bc7;
+  border-left-color: #b4b4ad;
 }
 button.note.on {
   background: var(--role, var(--violet));
   border-color: var(--role, var(--violet));
-  color: #24142e;
+  color: #222520;
 }
 button.note.playhead {
   outline: 2px solid #fff;
@@ -908,7 +908,7 @@ button.note.playhead {
   min-width: 50px;
 }
 .mix-panel {
-  background: #1c1824;
+  background: #1f221d;
 }
 .track-strips {
   display: grid;
@@ -918,7 +918,7 @@ button.note.playhead {
 .track-strip {
   border-left: 3px solid var(--role);
   padding: 12px;
-  background: #292132;
+  background: #2b2e29;
   border-radius: 5px;
 }
 .track-strip > strong {
@@ -950,7 +950,7 @@ button.note.playhead {
 .pattern-mini i {
   flex: 1;
   height: 6px;
-  background: #5c486e;
+  background: #5c5f5a;
   border-radius: 2px;
 }
 .pattern-mini i.on {
@@ -979,8 +979,8 @@ button.note.playhead {
 .cover {
   position: relative;
   isolation: isolate;
-  background: #ad8fe0;
-  color: #291a3d;
+  background: #bbbbb4;
+  color: #2d302b;
   aspect-ratio: 1/1;
   overflow: hidden;
   border-radius: 8px;
@@ -1032,12 +1032,12 @@ button.note.playhead {
   color: #683f35;
 }
 .cover-3 {
-  background: #a7c7fa;
+  background: #d3d3cc;
   color: #25426b;
 }
 .cover-4 {
-  background: #eaa8d5;
-  color: #643d66;
+  background: #ccccc5;
+  color: #535651;
 }
 .cover-5 {
   background: #e4d58c;
@@ -1114,8 +1114,8 @@ button.note.playhead {
   font-size: 13px;
 }
 .listening-order .selected {
-  background: #4b3a65;
-  border-color: #b99aff;
+  background: #51544f;
+  border-color: #cfcfc8;
 }
 .chart-list {
   border: 1px solid var(--border);
@@ -1127,7 +1127,7 @@ button.note.playhead {
   align-items: center;
   gap: 30px;
   padding: 28px;
-  background: #211b2b;
+  background: #242722;
   border-bottom: 1px solid var(--border);
 }
 .chart-row:last-child {
@@ -1158,8 +1158,8 @@ button.note.playhead {
   gap: 20px;
 }
 .highlight {
-  background: #332342;
-  border-color: #ad85d3;
+  background: #343732;
+  border-color: #afafa8;
 }
 .personal-result > strong {
   font: 500 36px "Space Grotesk";
@@ -1172,7 +1172,7 @@ button.note.playhead {
 }
 .timeline li {
   padding: 18px 0 18px 20px;
-  border-left: 2px solid #8666a3;
+  border-left: 2px solid #858883;
   position: relative;
 }
 .timeline li:before {
@@ -1228,7 +1228,7 @@ button.note.playhead {
   height: 32px;
   overflow: hidden;
   border-radius: 6px;
-  background: #17141d;
+  background: #191c17;
 }
 .stacked-bar > span {
   min-width: 1px;
@@ -1258,7 +1258,7 @@ button.note.playhead {
   flex-shrink: 0;
 }
 .share-melody {
-  background: #b99aff;
+  background: #cfcfc8;
 }
 .share-drums {
   background: #f3b38a;
@@ -1267,16 +1267,16 @@ button.note.playhead {
   background: #a5e4cf;
 }
 .share-harmony {
-  background: #a7c7fa;
+  background: #d3d3cc;
 }
 .share-remix {
-  background: #eaa8d5;
+  background: #ccccc5;
 }
 .share-publishing {
   background: #e4d58c;
 }
 .share-common {
-  background: #eee8f2;
+  background: #f0f0e9;
 }
 .proposal h3 {
   font-size: 16px;
@@ -1293,7 +1293,7 @@ button.note.playhead {
   display: flex;
   flex-direction: column;
   padding: 18px;
-  background: #30263b;
+  background: #31342f;
   border-radius: 8px;
   gap: 10px;
 }
@@ -1318,7 +1318,7 @@ button.note.playhead {
   max-width: 900px;
 }
 .stage-display .studio-grid article {
-  background: #30263b;
+  background: #31342f;
   padding: 24px;
   border-radius: 10px;
 }
@@ -1365,8 +1365,8 @@ button.note.playhead {
   left: 50%;
   transform: translateX(-50%);
   max-width: min(90vw, 800px);
-  background: #453551;
-  border: 1px solid #c7a3e6;
+  background: #444742;
+  border: 1px solid #c7c7c0;
   box-shadow: 0 6px 40px #0008;
   border-radius: 12px;
   padding: 14px 20px;
@@ -1383,7 +1383,7 @@ button.note.playhead {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: #0d0915d9;
+  background: #10130ed9;
   z-index: 50;
   display: flex;
   align-items: center;
@@ -1395,10 +1395,10 @@ button.note.playhead {
   width: 100%;
   max-height: 90dvh;
   overflow: auto;
-  border: 1px solid #9b7dbb;
+  border: 1px solid #9f9f98;
   border-radius: 18px;
   padding: 32px;
-  background: #211b2b;
+  background: #242722;
   box-shadow: 0 30px 100px #000b;
 }
 .modal-close {
@@ -1425,8 +1425,8 @@ button.note.playhead {
   left: 8px;
   z-index: 100;
   transform: translateY(-150%);
-  background: #f4f0f8;
-  color: #17141d;
+  background: #f7f7f0;
+  color: #191c17;
   padding: 14px;
 }
 .skip-link:not(:focus) {
@@ -2005,11 +2005,11 @@ button.note.playhead {
 }
 
 dialog.modal {
-  color: #f4f0f8;
-  border: 1px solid #9b7dbb;
+  color: #f7f7f0;
+  border: 1px solid #9f9f98;
 }
 dialog.modal::backdrop {
-  background: #0d0915d9;
+  background: #10130ed9;
 }
 .task-monitor {
   margin-top: 20px;
@@ -2059,7 +2059,7 @@ button {
   accent-color: var(--violet);
 }
 .playback-progress progress::-webkit-progress-bar {
-  background: #4e425d;
+  background: #51544f;
 }
 .playback-progress progress::-webkit-progress-value {
   background: var(--violet);
@@ -2328,7 +2328,7 @@ table th > small {
   margin: 0 auto;
 }
 .journey strong {
-  color: #f4f0f8;
+  color: #f7f7f0;
 }
 .journey-dots {
   display: flex;

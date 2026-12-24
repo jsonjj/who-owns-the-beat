@@ -1,9 +1,9 @@
 /* Readability pass: keep the violet/mint identity and enlarge interactive targets. */
 :root {
-  --fg: #f8f5fc;
-  --muted: #d7ccdf;
-  --border: #675871;
-  --violet: #c5a7ff;
+  --fg: #fcfcf5;
+  --muted: #d9d9d2;
+  --border: #656863;
+  --violet: #d6d6cf;
   --mint: #b6f1dd;
   color: var(--fg);
   font-size: 17px;
@@ -19,7 +19,7 @@ button:not(.note) {
   line-height: 1.25;
   padding: 12px 16px;
   border-radius: 11px;
-  border-color: #827095;
+  border-color: #838681;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -32,8 +32,8 @@ button.primary {
 }
 button.selected,
 button[aria-pressed="true"]:not(.note) {
-  border-color: #e1c9ff;
-  box-shadow: inset 0 0 0 1px #e1c9ff;
+  border-color: #e7e7e0;
+  box-shadow: inset 0 0 0 1px #e7e7e0;
 }
 button:disabled {
   opacity: 1;
@@ -51,7 +51,7 @@ select,
 textarea {
   font-size: 17px;
   min-height: 54px;
-  border-color: #8a779b;
+  border-color: #8a8d88;
 }
 input[type="checkbox"] {
   width: 24px;
@@ -132,7 +132,7 @@ small,
   flex: 1 1 120px;
 }
 .task-navigation button {
-  background: #2d2537;
+  background: #2f322d;
 }
 .task-menu {
   gap: 12px;
@@ -250,16 +250,16 @@ small,
   min-width: 48px;
   min-height: 48px;
   height: clamp(48px, 5vw, 64px);
-  color: #d8cde4;
-  border-color: #877298;
-  background: #382e45;
+  color: #dcdcd5;
+  border-color: #868984;
+  background: #3a3d38;
   border-radius: 9px;
   font-size: 20px;
 }
 .beat-grid button.note.on {
-  color: #231431;
+  color: #242722;
   background: var(--violet);
-  border-color: #f1dcff;
+  border-color: #f1f1ea;
 }
 .beat-grid .note.playhead {
   outline: 3px solid var(--mint);
@@ -745,13 +745,13 @@ button[aria-pressed="true"]:not(.note):hover:not(:disabled) {
 button.danger:not(:disabled),
 button.danger:hover:not(:disabled) {
   color: #ffd4db;
-  background: #4b2839;
+  background: #3b3e39;
   border-color: #c58d9d;
 }
 button:not(.note):disabled {
   color: var(--button-disabled-fg);
   background: var(--button-disabled-bg);
-  border-color: #786b83;
+  border-color: #787b76;
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -778,12 +778,12 @@ button.note:disabled {
 }
 .skip-link:hover,
 .skip-link:focus-visible {
-  color: #17141d;
-  background: #f4f0f8;
+  color: #191c17;
+  background: #f7f7f0;
 }
 input::placeholder,
 textarea::placeholder {
-  color: #c9bdd4;
+  color: #ccccc5;
   opacity: 1;
 }
 input:disabled,
@@ -797,7 +797,7 @@ textarea:disabled {
 /* Every artwork palette is light. The orbit overlay must remain light enough
    beneath the darkest text, even where several decorative shapes meet. */
 .cover {
-  color: #21132e;
+  color: #21241f;
 }
 .cover-orbits {
   opacity: 0.16;

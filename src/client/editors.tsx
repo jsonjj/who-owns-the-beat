@@ -36,6 +36,7 @@ const pitchNames: Record<TrackKind, string[]> = {
 };
 
 import { beatPage } from "./experience";
+import { PatternMeter } from "./studio";
 import {
   TaskFlow,
   TaskLink,
@@ -257,6 +258,17 @@ export function TrackEditor({
   const [baseline, setBaseline] = useState(current);
   const compact = useCompact();
   const window = beatPage(kind, page, compact);
+  const visibleActive =
+    kind === "harmony"
+      ? 0
+      : track.notes.filter(
+          (note) =>
+            note.step >= window.start &&
+            note.step < window.start + window.count &&
+            pitches[kind].some(
+              (pitch) => pitch + (kind === "drums" ? 0 : octave) === note.pitch,
+            ),
+        ).length;
   useEffect(() => {
     if (base && !dirty) {
       setTrack(base);
@@ -507,6 +519,10 @@ export function TrackEditor({
                     >
                       Later →
                     </button>
+                    <PatternMeter
+                      active={visibleActive}
+                      total={pitches[kind].length * window.count}
+                    />
                   </div>
                 )}
                 {kind === "harmony" ? (
@@ -549,63 +565,65 @@ export function TrackEditor({
                     ))}
                   </div>
                 ) : (
-                  <div
-                    className="note-grid beat-grid"
-                    role="group"
-                    aria-label="Edit the repeating pattern"
-                    style={{
-                      gridTemplateColumns: `minmax(52px,64px) repeat(${window.count}, minmax(48px,1fr))`,
-                    }}
-                  >
-                    <span className="grid-label">
-                      {kind === "drums" ? "Sound" : "Note"}
-                    </span>
-                    {Array.from({ length: window.count }, (_, i) => (
-                      <span key={i} className="step-label">
-                        {window.start + i + 1}
+                  <>
+                    <div
+                      className="note-grid beat-grid"
+                      role="group"
+                      aria-label="Edit the repeating pattern"
+                      style={{
+                        gridTemplateColumns: `minmax(52px,64px) repeat(${window.count}, minmax(48px,1fr))`,
+                      }}
+                    >
+                      <span className="grid-label">
+                        {kind === "drums" ? "Sound" : "Note"}
                       </span>
-                    ))}
-                    {pitches[kind].map((raw, row) => {
-                      const pitch = raw + (kind === "drums" ? 0 : octave);
-                      return (
-                        <div className="grid-row" key={row}>
-                          <span className="grid-label">
-                            {pitchNames[kind][row]}
-                            {kind !== "drums" && (
-                              <small>
-                                {row === 0
-                                  ? "High"
-                                  : row === pitches[kind].length - 1
-                                    ? "Low"
-                                    : ""}
-                              </small>
-                            )}
-                          </span>
-                          {Array.from({ length: window.count }, (_, i) => {
-                            const step = window.start + i,
-                              active = track.notes.some(
-                                (n) => n.step === step && n.pitch === pitch,
-                              ),
-                              head =
-                                kind === "drums"
-                                  ? playhead % 32
-                                  : Math.floor((playhead % 32) / 2);
-                            return (
-                              <button
-                                key={i}
-                                className={`note ${active ? "on" : ""} ${playhead >= 0 && head === step ? "playhead" : ""}`}
-                                aria-label={`${pitchNames[kind][row]}, square ${step + 1}`}
-                                aria-pressed={active}
-                                onClick={() => edit(step, pitch)}
-                              >
-                                {active ? "●" : "·"}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
+                      {Array.from({ length: window.count }, (_, i) => (
+                        <span key={i} className="step-label">
+                          {window.start + i + 1}
+                        </span>
+                      ))}
+                      {pitches[kind].map((raw, row) => {
+                        const pitch = raw + (kind === "drums" ? 0 : octave);
+                        return (
+                          <div className="grid-row" key={row}>
+                            <span className="grid-label">
+                              {pitchNames[kind][row]}
+                              {kind !== "drums" && (
+                                <small>
+                                  {row === 0
+                                    ? "High"
+                                    : row === pitches[kind].length - 1
+                                      ? "Low"
+                                      : ""}
+                                </small>
+                              )}
+                            </span>
+                            {Array.from({ length: window.count }, (_, i) => {
+                              const step = window.start + i,
+                                active = track.notes.some(
+                                  (n) => n.step === step && n.pitch === pitch,
+                                ),
+                                head =
+                                  kind === "drums"
+                                    ? playhead % 32
+                                    : Math.floor((playhead % 32) / 2);
+                              return (
+                                <button
+                                  key={i}
+                                  className={`note ${active ? "on" : ""} ${playhead >= 0 && head === step ? "playhead" : ""}`}
+                                  aria-label={`${pitchNames[kind][row]}, square ${step + 1}`}
+                                  aria-pressed={active}
+                                  onClick={() => edit(step, pitch)}
+                                >
+                                  {active ? "●" : "·"}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
                 <div className="button-row compact-tools">
                   <button

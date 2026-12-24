@@ -10,6 +10,7 @@ import App from "./App";
 import "./styles.css";
 import "./readability.css";
 import "./first-time.css";
+import "./studio.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

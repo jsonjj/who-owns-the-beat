@@ -14,6 +14,7 @@ import {
 } from "./api";
 import Home from "./Home";
 import { practiceSteps } from "./experience";
+import { StudioRail } from "./studio";
 import Lobby from "./Lobby";
 import { HostControls } from "./HostControls";
 import { PlayerWorkspace } from "./PlayerWorkspace";
@@ -472,6 +473,7 @@ function Room({
           {status}
         </p>
       )}
+      {playerShell && <StudioRail stage={view.stage} playing={playhead >= 0} />}
       <Journey stage={view.stage} />
       {!practice && view.stage === "lobby" && (host || projector) && (
         <div className="objective">
