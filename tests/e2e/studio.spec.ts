@@ -117,3 +117,24 @@ test("the six-row drum grid fits a classroom laptop with all essential controls 
     page.getByRole("region", { name: "Producer editor" }),
   ).toBeVisible();
 });
+
+test("rotating record stays below the landing text", async ({ page }) => {
+  await page.goto("http://127.0.0.1:3101/who-owns-the-beat/");
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  for (const width of [320, 390, 700, 701, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const clearance = await page.locator(".hero-copy").evaluate((hero) => {
+      const record = hero.querySelector<HTMLElement>(".record-art")!;
+      const top = record.offsetTop;
+      return (
+        top -
+        (hero.querySelector(".hero-facts")!.getBoundingClientRect().bottom -
+          hero.getBoundingClientRect().top)
+      );
+    });
+    expect(clearance, "record clearance at " + width).toBeGreaterThanOrEqual(0);
+    await page
+      .locator(".hero-copy")
+      .screenshot({ path: "test-results/hero-" + width + ".png" });
+  }
+});

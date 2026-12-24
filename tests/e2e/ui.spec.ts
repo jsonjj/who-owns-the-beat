@@ -276,6 +276,24 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
     "aria-pressed",
     before === "true" ? "false" : "true",
   );
+  const saveOnly = editor.getByRole("button", {
+    name: "Save only",
+    exact: true,
+  });
+  const later = editor.getByRole("button", { name: "Later section" });
+  await expect(saveOnly).toHaveAttribute("data-guide", "true");
+  await saveOnly.click();
+  await expect(later).toHaveAttribute("data-guide", "true");
+  while (await later.isEnabled()) await later.click();
+  await expect(editor.locator(".editor-actions .primary")).toHaveAttribute(
+    "data-guide",
+    "true",
+  );
+  const back = editor.getByRole("button", { name: "Earlier section" });
+  while (await back.isEnabled()) await back.click();
+  await note.click();
+  await expect(saveOnly).toHaveAttribute("data-guide", "true");
+  await note.click();
   const rect = await note.boundingBox();
   expect(rect!.width).toBeGreaterThanOrEqual(44);
   expect(rect!.height).toBeGreaterThanOrEqual(44);

@@ -147,7 +147,15 @@ export function ProposalCard({
         {proposal.community ? " · Studio / community acknowledgment" : ""}
       </p>
       <p className="caption">
-        Access policy: {proposal.access}. {proposal.rationale}
+        Reuse:{" "}
+        {
+          {
+            permission: "Ask permission first",
+            attribution: "Give credit",
+            open: "Open to everyone",
+          }[proposal.access]
+        }
+        . {proposal.rationale}
       </p>
     </article>
   );
@@ -178,6 +186,12 @@ export function RedesignWorkspace({
   const [auto, setAuto] = useState(true);
   const [checked, setChecked] = useState<string[]>([]);
   const [previewPreset, setPreviewPreset] = useState("");
+  useEffect(() => {
+    if (previewPreset)
+      document
+        .querySelector<HTMLElement>(".redesign-workspace .task-pages")
+        ?.scrollTo(0, 0);
+  }, [previewPreset]);
   useEffect(() => {
     if (r && !dirty) {
       setDraft(r.draft);
@@ -304,6 +318,32 @@ export function RedesignWorkspace({
   };
   const isPreview = (control: boolean) =>
     !!previewPreset && previewPreset.startsWith("control-") === control;
+  const steps = (active: number) => (
+    <ol className="plan-steps" aria-label="Proposal steps">
+      {["Money", "Control", "Credit", "Review"].map((label, i) => (
+        <li key={label} aria-current={active === i ? "step" : undefined}>
+          <TaskLink
+            to={
+              [
+                "revenue",
+                "control",
+                "credit",
+                facilitator || (!dirty && active === 3) ? "review" : "suggest",
+              ][i]
+            }
+          >
+            {i + 1} {label}
+            {(checked.includes(["revenue", "control", "credit"][i]) ||
+              (facilitator && i === 0)) &&
+            i !== active
+              ? " ✓"
+              : ""}
+          </TaskLink>
+        </li>
+      ))}
+    </ol>
+  );
+  const preview = preset(previewPreset, studio, view, draft);
   const presetActions = (control: boolean) =>
     isPreview(control) ? (
       <div className="action-dock">
@@ -312,6 +352,7 @@ export function RedesignWorkspace({
         </button>
         <button
           className="primary"
+          data-guide="true"
           onClick={() => {
             edit(preset(previewPreset, studio, view, draft));
             setPreviewPreset("");
@@ -327,6 +368,25 @@ export function RedesignWorkspace({
     );
   const presets = (control: boolean) => (
     <div className="panel">
+      {steps(control ? 1 : 0)}
+      {!isPreview(control) && (
+        <>
+          <p className="plan-brief">
+            {control ? (
+              "Who gets a say in how the track is used? Split decision-making power, then choose the rule for anyone who wants to reuse it."
+            ) : (
+              <>
+                Imagine splitting {dollars(example)} among the people behind
+                this track. Who should get paid? Your choices here won’t change
+                the original results.
+              </>
+            )}
+          </p>
+        </>
+      )}
+      {!isPreview(control) && (
+        <h3>Pick a split to preview or keep the current one</h3>
+      )}
       {!isPreview(control) && (
         <div className="preset-choices">
           {(control
@@ -340,15 +400,30 @@ export function RedesignWorkspace({
                 ["roles", "Equal roles"],
                 ["people", "Equal people"],
                 ["creator", "More to the melody creator"],
-                ["publisher", "More to the publisher"],
+                ["publisher", "Publisher takes 100%"],
               ]
           ).map(([id, label]) => (
             <button
               key={id}
+              aria-label={label}
               aria-pressed={previewPreset === id}
               onClick={() => setPreviewPreset(id)}
             >
               {label}
+              <small>
+                {
+                  {
+                    roles: "Same amount per role",
+                    people: "Same total per person",
+                    creator: "40% for melody, 60% for the rest",
+                    publisher: "Other roles receive nothing",
+                    "control-creator": "Melody creator decides",
+                    "control-collective": "Equal say for every role",
+                    "control-open": "100% shared control",
+                    "control-publisher": "Publisher decides",
+                  }[id]
+                }
+              </small>
             </button>
           ))}
         </div>
@@ -356,21 +431,43 @@ export function RedesignWorkspace({
       {isPreview(control) && (
         <div className="preset-preview">
           <h3>Preview your choice</h3>
-          <ShareBars
-            shares={
-              control
-                ? preset(previewPreset, studio, view, draft).control
-                : preset(previewPreset, studio, view, draft).revenue
-            }
-            control={control}
-          />
+          <p>
+            Current → proposed. Pick “Use this allocation” to update your
+            private draft.
+          </p>
+          <div className="split-diff">
+            {[...ROLES, ...(control ? ["common" as const] : [])].map((role) => {
+              const before =
+                role === "common"
+                  ? draft.control.common
+                  : control
+                    ? draft.control[role]
+                    : draft.revenue[role];
+              const after =
+                role === "common"
+                  ? preview.control.common
+                  : control
+                    ? preview.control[role]
+                    : preview.revenue[role];
+              return (
+                <div key={role}>
+                  <span>
+                    {role === "common" ? "Community" : ROLE_NAMES[role]}
+                  </span>
+                  <span>
+                    {pct(before)} → <b>{pct(after)}</b>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
           {!control && people(preset(previewPreset, studio, view, draft))}
         </div>
       )}
       <p className="caption">
         {control
-          ? "Control is separate from money and credit. Community control means shared access."
-          : "Equal roles splits by contribution. Equal people splits by person."}
+          ? "Control does not change payouts. Set the reuse rule separately."
+          : "With equal roles, someone doing two jobs gets two shares. With equal people, they get one."}
       </p>
       {!(previewPreset && previewPreset.startsWith("control-") === control) && (
         <>
@@ -455,6 +552,14 @@ export function RedesignWorkspace({
   };
   const sharedReview = (
     <>
+      {steps(3)}
+      <p className="plan-brief">
+        {practice
+          ? "Check all three choices. If you made edits, share and approve them first. Submit to see the outcome."
+          : facilitator
+            ? "Check the split, reuse rule and names. Sharing changes resets earlier votes. Submit once a majority approves."
+            : "Review the shared version below. Approve it or request a change. Tap Money to build a private suggestion."}
+      </p>
       {facilitator && dirty ? (
         <ProposalCard
           title="Your private changes · not shared yet"
@@ -481,9 +586,16 @@ export function RedesignWorkspace({
           {r.approvals.length}/{required} approvals · Facilitator:{" "}
           {view.players.find((p) => p.id === r.facilitatorId)?.alias}
         </p>
+        {!valid && dirty && (
+          <p role="alert">
+            Money and control must each total 100%. Open Plan options to correct
+            the percentages.
+          </p>
+        )}
         {dirty && facilitator && (
           <button
             className="primary"
+            data-guide="true"
             disabled={busy || !valid || view.clock.paused}
             onClick={() => void save()}
           >
@@ -520,6 +632,9 @@ export function RedesignWorkspace({
             {facilitator && (
               <button
                 className="primary"
+                data-guide={
+                  !r.submitted && r.approvals.includes(view.me.playerId || "")
+                }
                 disabled={
                   dirty ||
                   r.submitted ||
@@ -558,6 +673,7 @@ export function RedesignWorkspace({
         compactIntro
         homeLabel={facilitator ? "Build our proposal" : "Shared proposal"}
         onChange={(id) => {
+          setPreviewPreset("");
           if (["revenue", "control", "credit"].includes(id)) review(id);
         }}
         screens={[
@@ -605,7 +721,12 @@ export function RedesignWorkspace({
             ),
             content: (
               <div className="panel">
-                <p>Credit can be different from money and control.</p>
+                {steps(2)}
+                <p>
+                  Check the roles to name publicly on the release. This changes
+                  recognition only, so someone can get credit even if their
+                  payout is zero.
+                </p>
                 <button
                   onClick={() =>
                     edit({ ...draft, credits: [...ROLES], community: true })
@@ -665,12 +786,14 @@ export function RedesignWorkspace({
                   title: "Send your suggestion",
                   content: (
                     <>
+                      {steps(3)}
                       <ProposalCard
                         proposal={draft}
                         title="Your private suggestion"
                       />
                       <button
                         className="primary"
+                        data-guide="true"
                         disabled={busy || !valid || view.clock.paused}
                         onClick={() => void save()}
                       >
@@ -840,14 +963,6 @@ export function RedesignWorkspace({
           },
         ]}
       />
-      <p className="caption proposal-progress">
-        {["revenue", "control", "credit"]
-          .map(
-            (id, i) =>
-              `${i + 1}. ${["Money", "Control", "Credit"][i]} ${checked.includes(id) || (facilitator && id === "revenue") ? "reviewed ✓" : ""}`,
-          )
-          .join(" · ")}
-      </p>
     </section>
   );
 }

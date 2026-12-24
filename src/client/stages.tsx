@@ -196,9 +196,14 @@ export function Branding({
   );
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(() => !!readPrivateDraft(key, 0));
   if (!direction || !draft) return null;
   const edit = (next: typeof draft) => {
     setDraft(next);
+    setChanged(true);
+    setMessage(
+      "Save details to keep editing. Check your credits before sharing.",
+    );
     writePrivateDraft(key, next, 0);
   };
   const save = async (publish: boolean, finish = true) => {
@@ -220,6 +225,7 @@ export function Branding({
           return;
         }
       }
+      setChanged(false);
       clearPrivateDraft(key);
       setMessage(
         publish
@@ -372,6 +378,7 @@ export function Branding({
                 <div className="action-dock release-actions">
                   <button
                     disabled={busy || view.clock.paused || !draft.title.trim()}
+                    data-guide={changed}
                     onClick={() => void save(false, false)}
                   >
                     Save details only
@@ -379,6 +386,7 @@ export function Branding({
                   <button
                     className="primary"
                     disabled={busy || view.clock.paused || !draft.title.trim()}
+                    data-guide={!changed && view.stage !== "release"}
                     onClick={() => void save(view.stage === "release")}
                   >
                     {busy

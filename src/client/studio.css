@@ -1549,7 +1549,7 @@ input[type="checkbox"] {
   margin: 22px 0 20px;
 }
 .hero-copy > h1 span {
-  color: #a74715;
+  color: #87370e;
   text-shadow: none;
 }
 .hero-copy > p {
@@ -1568,7 +1568,7 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 .hero-facts span:before {
-  color: #a74715;
+  color: #87370e;
 }
 .record-art,
 .guided-landing .record-art {
@@ -2943,5 +2943,191 @@ button.note.on {
   }
   .player-shell .editor.role-drums .compact-tools {
     margin-block: 2px;
+  }
+}
+
+/* One suggested action at a time. The outline stays visible without motion. */
+#root
+  :is(
+    button[data-guide="true"],
+    .release-workspace .task-footer > button.primary,
+    .redesign-workspace .task-footer > button.primary
+  ):enabled {
+  outline: 2px solid #a4ffe1;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root
+    :is(
+      button[data-guide="true"],
+      .release-workspace .task-footer > button.primary,
+      .redesign-workspace .task-footer > button.primary
+    ):enabled:not(:focus-visible) {
+    animation: guide-ring 2.6s ease-out infinite;
+  }
+}
+@keyframes guide-ring {
+  0%,
+  48%,
+  100% {
+    outline-offset: 2px;
+    outline-color: #a4ffe1;
+  }
+  36% {
+    outline-offset: 7px;
+    outline-color: #a4ffe133;
+  }
+}
+#root button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#root
+  :is(
+    .save-status,
+    .editor-hint,
+    .plan-brief,
+    .proposal-progress,
+    .share-legend,
+    .redesign-workspace .caption
+  ) {
+  color: #f5f5ec;
+  background: #202520;
+  opacity: 1;
+  line-height: 1.4;
+}
+#root .plan-brief {
+  padding: 10px 12px;
+  border-left: 3px solid #91efce;
+  font-size: 16px;
+}
+.plan-steps {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 10px;
+  flex-wrap: wrap;
+}
+.plan-steps li {
+  flex: auto;
+  text-align: center;
+  border-bottom: 3px solid #808980;
+  color: #e2e6df;
+  background: #282d28;
+  padding: 8px 3px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.plan-steps li[aria-current] {
+  background: #91efce;
+  color: #132821;
+  border-color: #91efce;
+}
+#root .redesign-workspace :is(button, select, summary) {
+  min-height: 48px;
+  font-size: 16px;
+}
+#root .preset-choices button {
+  text-align: left;
+  padding: 12px;
+  background: #313832;
+  color: white;
+  border: 1px solid #899489;
+  line-height: 1.25;
+}
+#root .preset-choices button:hover {
+  background: #404c43;
+  border-color: #91efce;
+}
+#root .preset-choices button small {
+  display: block;
+  color: #def6eb;
+  font-size: 14px;
+  margin-top: 5px;
+  opacity: 1;
+  font-weight: 500;
+}
+.split-diff > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px;
+  border-bottom: 1px solid #58625a;
+  background: #202520;
+  color: #f6f6ee;
+}
+.split-diff b {
+  color: #a4ffe1;
+}
+#root .instrument-blocks button[aria-pressed="true"] {
+  background: #a4ffe1;
+  color: #10241d;
+  border-color: #a4ffe1;
+  box-shadow: none;
+}
+#root .instrument-blocks button[aria-pressed="false"] {
+  background: #292d29;
+  color: #f3f5ef;
+  border-color: #899489;
+}
+#root .redesign-workspace input[type="checkbox"] {
+  height: 22px;
+  width: 22px;
+  accent-color: #91efce;
+}
+#root .redesign-workspace button.primary {
+  min-height: 56px;
+}
+@media (max-width: 480px) {
+  #root .editor :is(.save-status, .editor-hint) {
+    line-height: 1.15;
+  }
+}
+.guided-landing .hero-copy .hero-facts span {
+  background-color: #f8f5eb;
+  color: #202920;
+  position: relative;
+  z-index: 2;
+}
+@media (min-width: 701px) {
+  .guided-landing .hero-copy {
+    padding-bottom: clamp(175px, calc(27vw - 133px), 257px);
+  }
+}
+@media (max-width: 700px) {
+  .guided-landing .hero-copy .record-art {
+    bottom: -171px;
+  }
+}
+#root .redesign-workspace .plan-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#root .plan-steps li {
+  padding: 0;
+  border: none;
+}
+#root .redesign-workspace .plan-steps button {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  font-size: 15px;
+  padding: 4px 1px;
+  line-height: 1.15;
+}
+#root .plan-steps [aria-current] button {
+  background: #91efce;
+  color: #132821;
+  border-color: #91efce;
+}
+@media (min-width: 701px) and (max-width: 760px) {
+  .guided-landing .hero-copy {
+    min-height: 0;
+    padding-bottom: 125px;
+  }
+  .guided-landing .hero-copy > p,
+  .guided-landing .hero-copy > .eyebrow {
+    display: block;
   }
 }

@@ -258,6 +258,31 @@ export function TrackEditor({
   const [baseline, setBaseline] = useState(current);
   const compact = useCompact();
   const window = beatPage(kind, page, compact);
+  const sectionIndex = window.start / window.count;
+  const [visited, setVisited] = useState<number[]>([]);
+  useEffect(() => {
+    setVisited((old) => {
+      const steps = Array.from(
+        { length: window.count },
+        (_, i) => window.start + i,
+      );
+      return [...new Set([...old, ...steps])];
+    });
+  }, [window.start, window.count]);
+  const unseen = Array.from({ length: window.pages }, (_, i) => i).find(
+    (i) =>
+      i !== sectionIndex &&
+      Array.from({ length: window.count }, (_, j) => i * window.count + j).some(
+        (step) => !visited.includes(step),
+      ),
+  );
+  const guide = dirty
+    ? "save"
+    : unseen === undefined
+      ? "finish"
+      : unseen > sectionIndex
+        ? "later"
+        : "earlier";
   const visibleActive =
     kind === "harmony"
       ? 0
@@ -286,7 +311,7 @@ export function TrackEditor({
     setUndo((values) => [...values.slice(-39), track]);
     setRedo([]);
     persist(next);
-    setMessage("Edits saved on this device");
+    setMessage("Local draft · Save only keeps you here.");
   };
   const privateOnly = view.stage === "origin" && kind !== "melody";
   const edit = (step: number, pitch: number) => {
@@ -422,6 +447,7 @@ export function TrackEditor({
         {playhead >= 0 ? "■ Stop" : "▶ Listen"}
       </button>
       <button
+        data-guide={guide === "save"}
         disabled={busy || view.clock.paused}
         onClick={() => void save(!privateOnly)}
       >
@@ -429,6 +455,7 @@ export function TrackEditor({
       </button>
       <button
         className="primary"
+        data-guide={guide === "finish"}
         disabled={busy || view.clock.paused}
         onClick={() => void save(!privateOnly, true)}
       >
@@ -470,10 +497,19 @@ export function TrackEditor({
               <>
                 {controls}
                 <p role="status" className="save-status">
-                  {message ||
+                  {(!dirty &&
+                  unseen !== undefined &&
+                  message.startsWith("Saved") ? (
+                    <>
+                      <span>{message}</span> Try section {unseen + 1} or
+                      continue.
+                    </>
+                  ) : (
+                    message
+                  )) ||
                     (practice
-                      ? "Save only keeps you here. Next moves on."
-                      : "Save only keeps you here. Finish tells the host.")}
+                      ? "Save only stays here. Next ends this part."
+                      : "Save only stays here. Finish when ready.")}
                 </p>
               </>
             ),
@@ -496,16 +532,19 @@ export function TrackEditor({
                           ),
                         )
                       }
+                      data-guide={guide === "earlier"}
                       aria-label="Earlier section"
                     >
-                      ← Earlier
+                      ← Back
                     </button>
                     <span>
                       <strong>
                         Section {Math.floor(window.start / window.count) + 1} of{" "}
                         {window.pages}
                       </strong>
-                      <small>Plays in order</small>
+                      <small>
+                        {unseen === undefined ? "All seen ✓" : "Plays in order"}
+                      </small>
                     </span>
                     <button
                       disabled={
@@ -515,9 +554,10 @@ export function TrackEditor({
                       onClick={() =>
                         setPage(Math.floor(window.start / window.count) + 1)
                       }
+                      data-guide={guide === "later"}
                       aria-label="Later section"
                     >
-                      Later →
+                      Next →
                     </button>
                     <PatternMeter
                       active={visibleActive}
@@ -1001,7 +1041,7 @@ export function RemixEditor({
     setArrangement(next);
     setDirty(true);
     writePrivateDraft(key, next, baseline);
-    setMessage("Private remix saved on this device");
+    setMessage("Local draft · Save only keeps you here.");
   };
   const listen = (value: Arrangement) => {
     const music = musicOf(studio);
@@ -1118,6 +1158,7 @@ export function RemixEditor({
         <button
           className="primary"
           disabled={view?.clock.paused || busy}
+          data-guide={!dirty}
           onClick={() => void choose()}
         >
           Prefer version {candidate + 1}
@@ -1145,6 +1186,7 @@ export function RemixEditor({
                   </button>
                   <button
                     disabled={busy || view?.clock.paused}
+                    data-guide={dirty}
                     onClick={() => void choose(false)}
                   >
                     Save only
@@ -1159,6 +1201,7 @@ export function RemixEditor({
                         ),
                       )
                     }
+                    data-guide={!dirty}
                     onClick={() => void choose()}
                   >
                     {busy
@@ -1181,7 +1224,8 @@ export function RemixEditor({
             content: (
               <>
                 <p className="caption">
-                  Tap a sound to turn it on or off. Each half plays in order.
+                  Set each half separately. Tap a sound to mute it or bring it
+                  back, then listen to both halves in order.
                 </p>
                 <div className="button-row">
                   <button
