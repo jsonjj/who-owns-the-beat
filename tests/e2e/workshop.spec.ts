@@ -693,20 +693,31 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         }),
       ).toBeVisible();
       if (i === 0) {
+        await expect(
+          reviewer.page!.getByText(
+            "Starting proposal · your facilitator can revise it",
+          ),
+        ).toBeVisible();
         await auditScreen(reviewer.page!, "live-redesign-review");
         const other = reviewer.page!;
         await other
-          .getByRole("button", { name: "More build a fairer industry options" })
-          .click();
-        await other
-          .getByRole("button", { name: /Suggest a different money split/ })
+          .getByRole("button", { name: "Suggest my own changes →" })
           .click();
         await other
           .getByRole("button", { name: "Equal people", exact: true })
           .click();
+        await expect(
+          other.getByRole("heading", { name: "Preview: Equal people" }),
+        ).toBeVisible();
         await other
           .getByRole("button", { name: "Use this allocation" })
           .click();
+        await expect(
+          other
+            .getByText("✓ Applied: Equal people", { exact: true })
+            .filter({ visible: true }),
+        ).toBeVisible();
+        expect(host.view().studios[i].redesign?.draft.revision).toBe(0);
         await other
           .getByRole("button", { name: "Next: choose control →" })
           .click();
@@ -789,6 +800,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           member
             .page!.getByText("Version 1", { exact: true })
             .filter({ visible: true }),
+        ).toBeVisible();
+        await expect(
+          member.page!.getByRole("heading", {
+            name: "Shared plan changed · version 0 → 1",
+          }),
         ).toBeVisible();
         await member
           .page!.getByRole("button", { name: "Approve shared proposal" })

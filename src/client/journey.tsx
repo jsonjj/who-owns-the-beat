@@ -222,16 +222,19 @@ export function TaskLink({
   to,
   children,
   primary = false,
+  guide = false,
 }: {
   to: string;
   children: ReactNode;
   primary?: boolean;
+  guide?: boolean;
 }) {
   const go = useTaskNavigation();
   return (
     <button
       type="button"
       className={primary ? "primary" : ""}
+      data-guide={guide || undefined}
       onClick={() => go(to)}
     >
       {children}

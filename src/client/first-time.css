@@ -727,3 +727,65 @@
     padding: 6px;
   }
 }
+
+/* Redesign: show the editing and publishing boundaries clearly. */
+.redesign-workspace .plan-context,
+.redesign-workspace .plan-applied {
+  border: 1px solid #68796c;
+  border-left: 4px solid #9acdba;
+  border-radius: 8px;
+  background: #252e28;
+  color: #f0f4ed;
+  padding: 14px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.redesign-workspace .plan-context p,
+.redesign-workspace .plan-applied p {
+  margin: 8px 0;
+  color: #e1e7df;
+}
+.redesign-workspace .plan-applied {
+  border-left-color: #ffab72;
+}
+.redesign-workspace .plan-applied > strong {
+  color: #ffc18f;
+}
+.redesign-workspace .proposal-changes {
+  display: grid;
+  gap: 8px;
+}
+.redesign-workspace .proposal-changes h4 {
+  margin: 5px 0;
+  font-size: 1rem;
+  color: #e4ece3;
+}
+.redesign-workspace .change-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #566258;
+  font-variant-numeric: tabular-nums;
+}
+.redesign-workspace .change-line span:last-child {
+  flex-shrink: 0;
+}
+.redesign-workspace .change-line strong {
+  color: #acf0d6;
+}
+.redesign-workspace .plan-context button {
+  width: 100%;
+  margin-top: 5px;
+}
+.redesign-workspace .split-meter i,
+.redesign-workspace .stacked-bar span {
+  transition: width 0.45s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesign-workspace .split-meter i,
+  .redesign-workspace .stacked-bar span {
+    transition: none;
+  }
+}

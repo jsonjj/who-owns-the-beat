@@ -29,7 +29,7 @@ export default defineConfig({
     },
     {
       command:
-        "npm run build:pages -- --outDir .data/e2e-pages && npm exec -- vite preview --host 127.0.0.1 --port 3101 --strictPort --base=/who-owns-the-beat/ --outDir .data/e2e-pages",
+        "npm run build:pages -- --outDir .data/e2e-pages && npm exec -- vite preview --bypass-lock --host 127.0.0.1 --port 3101 --strictPort --base=/who-owns-the-beat/ --outDir .data/e2e-pages",
       url: "http://127.0.0.1:3101/who-owns-the-beat/",
       timeout: 120000,
       reuseExistingServer: false,

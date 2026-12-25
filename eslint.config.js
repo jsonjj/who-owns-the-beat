@@ -4,7 +4,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
-      ".data/e2e-pages/**",
+      ".data/**",
       "node_modules/**",
       "test-results/**",
       "playwright-report/**",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ROLE_NAMES,
   ROLES,
@@ -160,6 +160,87 @@ export function ProposalCard({
     </article>
   );
 }
+const presetLabels: Record<string, string> = {
+  roles: "Equal roles",
+  people: "Equal people",
+  creator: "More to the melody creator",
+  publisher: "Publisher takes 100%",
+  "control-creator": "Original creator",
+  "control-collective": "All contributors",
+  "control-open": "Community / open",
+  "control-publisher": "Publisher",
+};
+const accessLabels: Record<Proposal["access"], string> = {
+  permission: "Ask permission",
+  attribution: "Reuse with credit",
+  open: "Open reuse",
+};
+function ChangeSummary({
+  before,
+  after,
+}: {
+  before: Proposal;
+  after: Proposal;
+}) {
+  const groups = (["revenue", "control"] as const).map((kind) => ({
+    name: kind === "revenue" ? "Money" : "Decision power",
+    changes: Object.entries(after[kind])
+      .filter(([role, value]) => before[kind][role as keyof Shares] !== value)
+      .map(([role, value]) => ({
+        label:
+          role === "common"
+            ? "Community / open"
+            : ROLE_NAMES[role as keyof Shares],
+        old: pct(before[kind][role as keyof Shares]),
+        next: pct(value),
+      })),
+  }));
+  const credits = ROLES.filter(
+    (role) => before.credits.includes(role) !== after.credits.includes(role),
+  ).map(
+    (role) =>
+      (after.credits.includes(role) ? "Added " : "Removed ") + ROLE_NAMES[role],
+  );
+  if (before.community !== after.community)
+    credits.push(
+      after.community
+        ? "Added community acknowledgment"
+        : "Removed community acknowledgment",
+    );
+  const changed =
+    groups.some((group) => group.changes.length) ||
+    credits.length ||
+    before.access !== after.access ||
+    before.rationale !== after.rationale;
+  return (
+    <div className="proposal-changes">
+      {!changed && <p>No allocation or credit changes.</p>}
+      {groups
+        .filter((group) => group.changes.length)
+        .map((group) => (
+          <div key={group.name}>
+            <h4>{group.name}</h4>
+            {group.changes.map((change) => (
+              <div className="change-line" key={change.label}>
+                <span>{change.label}</span>
+                <span>
+                  {change.old} → <strong>{change.next}</strong>
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      {before.access !== after.access && (
+        <p>
+          Reuse: {accessLabels[before.access]} →{" "}
+          <strong>{accessLabels[after.access]}</strong>
+        </p>
+      )}
+      {credits.length > 0 && <p>Credit: {credits.join(" · ")}</p>}
+      {before.rationale !== after.rationale && <p>Explanation updated.</p>}
+    </div>
+  );
+}
 export function RedesignWorkspace({
   view,
   studio,
@@ -186,6 +267,27 @@ export function RedesignWorkspace({
   const [auto, setAuto] = useState(true);
   const [checked, setChecked] = useState<string[]>([]);
   const [previewPreset, setPreviewPreset] = useState("");
+  const [applied, setApplied] = useState<{
+    label: string;
+    before: Proposal;
+    after: Proposal;
+    control: boolean;
+  }>();
+  const previousShared = useRef(r?.draft);
+  const [sharedUpdate, setSharedUpdate] = useState<{
+    before: Proposal;
+    after: Proposal;
+  }>();
+  const activeStep = useRef(
+    r?.facilitatorId === view.me.playerId ? "revenue" : "review",
+  );
+  useEffect(() => {
+    if (!r) return;
+    const previous = previousShared.current;
+    if (previous && previous.revision !== r.draft.revision)
+      setSharedUpdate({ before: previous, after: r.draft });
+    previousShared.current = r.draft;
+  }, [r?.draft.revision]);
   useEffect(() => {
     if (previewPreset)
       document
@@ -226,6 +328,7 @@ export function RedesignWorkspace({
     if (!dirty) setBaseline(r.draft.revision);
     setDraft(next);
     setDirty(true);
+    setMessage("");
     writePrivateDraft(key, next, dirty ? baseline : r.draft.revision);
   };
   const review = (id: string) =>
@@ -262,14 +365,14 @@ export function RedesignWorkspace({
       setBusy(false);
     }
   };
-  const people = (proposal: Proposal) => {
+  const people = (proposal: Proposal, expanded = false) => {
     const weights = ROLES.map((role) => proposal.revenue[role]);
     const balanced =
       weights.every((n) => Number.isInteger(n) && n >= 0) &&
       weights.reduce((sum, n) => sum + n, 0) === 10000;
     const payouts = balanced ? largestRemainder(example, weights) : [];
     return (
-      <details className="person-payouts">
+      <details className="person-payouts" open={expanded || undefined}>
         <summary>
           {prize ? "See payouts by person" : "See example payouts"}
         </summary>
@@ -333,8 +436,7 @@ export function RedesignWorkspace({
             }
           >
             {i + 1} {label}
-            {(checked.includes(["revenue", "control", "credit"][i]) ||
-              (facilitator && i === 0)) &&
+            {checked.includes(["revenue", "control", "credit"][i]) &&
             i !== active
               ? " ✓"
               : ""}
@@ -360,15 +462,25 @@ export function RedesignWorkspace({
           className="primary"
           data-guide="true"
           onClick={() => {
-            edit(preset(previewPreset, studio, view, draft));
+            const next = preset(previewPreset, studio, view, draft);
+            setApplied({
+              label: presetLabels[previewPreset],
+              before: draft,
+              after: next,
+              control,
+            });
+            edit(next);
             setPreviewPreset("");
+            document
+              .querySelector<HTMLElement>(".redesign-workspace .task-pages")
+              ?.scrollTo(0, 0);
           }}
         >
           Use this allocation
         </button>
       </div>
     ) : (
-      <TaskLink to={control ? "credit" : "control"} primary>
+      <TaskLink to={control ? "credit" : "control"} primary guide>
         {control ? "Next: choose credit →" : "Next: choose control →"}
       </TaskLink>
     );
@@ -379,16 +491,42 @@ export function RedesignWorkspace({
         <>
           <p className="plan-brief">
             {control ? (
-              "Choose a reuse rule, then decide who has a say in the track."
+              "Decision power is who gets to decide how the track is used. Choose a split below, and separately choose what permission others need."
             ) : (
               <>
                 Imagine splitting {dollars(example)} among the people behind
-                this track. Who should get paid? Your choices here won’t change
-                the original results.
+                this track. Who should get paid? Choose a ready-made split or
+                set your own percentages. This is a new model, not a change to
+                your original results.
               </>
             )}
           </p>
         </>
+      )}
+      {!isPreview(control) && (
+        <div className="plan-context">
+          <strong>
+            {dirty
+              ? "Private draft · changes not shared"
+              : facilitator
+                ? "Starting plan · edit, then share"
+                : "Private suggestion · edit, then send"}
+          </strong>
+          <p>
+            Preview a choice, apply it, then continue to the next section. Keep
+            a split if you already agree with it.
+          </p>
+        </div>
+      )}
+      {!isPreview(control) && applied?.control === control && (
+        <div className="plan-applied" role="status">
+          <strong>✓ Applied: {applied.label}</strong>
+          <p>
+            Your private draft has been updated. Next, review the other sections
+            before sharing.
+          </p>
+          <ChangeSummary before={applied.before} after={applied.after} />
+        </div>
       )}
       {control && !isPreview(control) && (
         <label>
@@ -415,7 +553,11 @@ export function RedesignWorkspace({
         </label>
       )}
       {!isPreview(control) && (
-        <h3>Pick a split to preview or keep the current one</h3>
+        <h3>
+          {control
+            ? "Who has decision power?"
+            : "Choose how to split the money"}
+        </h3>
       )}
       {!isPreview(control) && (
         <div className="preset-choices">
@@ -460,7 +602,11 @@ export function RedesignWorkspace({
       )}
       {isPreview(control) && (
         <div className="preset-preview">
-          <h3>Preview your choice</h3>
+          <h3>Preview: {presetLabels[previewPreset]}</h3>
+          <p className="plan-context">
+            Nothing has changed yet. Compare the current and proposed shares,
+            then choose “Use this allocation” to apply it to your private draft.
+          </p>
           {Object.entries(control ? preview.control : preview.revenue).every(
             ([k, v]) =>
               v ===
@@ -533,7 +679,7 @@ export function RedesignWorkspace({
                 Payouts use the displayed percentages. Rounding can leave a few
                 cents between equal shares.
               </p>
-              {people(preview)}
+              {people(preview, true)}
             </>
           )}
         </div>
@@ -546,6 +692,9 @@ export function RedesignWorkspace({
       {!(previewPreset && previewPreset.startsWith("control-") === control) && (
         <>
           <h3>Current allocation</h3>
+          <p className="caption">
+            {dirty ? "Your private draft" : "Starting proposed split"}
+          </p>
           <ShareBars
             shares={control ? draft.control : draft.revenue}
             control={control}
@@ -564,6 +713,12 @@ export function RedesignWorkspace({
     const shares = control ? draft.control : draft.revenue;
     return (
       <div className="panel">
+        <p className="plan-brief">
+          Type a percentage for each role. With automatic balancing on,
+          increasing one share reduces the others proportionally so the total
+          stays at 100%. Changes are still private.
+        </p>
+        <ShareBars shares={shares} control={control} />
         <label className="check">
           <input
             type="checkbox"
@@ -585,7 +740,14 @@ export function RedesignWorkspace({
               step="0.01"
               value={amount / 100}
               onChange={(e) => {
-                const value = Math.round(Number(e.target.value) * 100);
+                const value = Math.max(
+                  0,
+                  Math.min(
+                    10000,
+                    Math.round(Number(e.target.value) * 100) || 0,
+                  ),
+                );
+                setApplied(undefined);
                 const next = auto
                   ? rebalance(shares, role as keyof typeof shares, value)
                   : { ...shares, [role]: value };
@@ -606,6 +768,7 @@ export function RedesignWorkspace({
         <TaskLink to={control ? "control" : "revenue"} primary>
           Review allocation →
         </TaskLink>
+        {!control && people(draft, true)}
       </div>
     );
   };
@@ -616,9 +779,56 @@ export function RedesignWorkspace({
         {practice
           ? "Check all three choices. If you made edits, share and approve them first. Submit to see the outcome."
           : facilitator
-            ? "Check the split, reuse rule and names. Sharing changes resets earlier votes. Submit once a majority approves."
-            : "Review the shared version below. Approve it or request a change. Tap Money to build a private suggestion."}
+            ? "Review money, decision power, reuse and credit. Share your private changes to let the studio vote. A new version resets earlier votes. Submit once a majority approves."
+            : "Your facilitator prepares the plan privately. Review the shared version below; you can suggest an alternative, request a change, or approve. Your facilitator submits after enough people agree."}
       </p>
+      {!facilitator && !r.submitted && (
+        <div className="plan-context">
+          <strong>
+            {r.draft.revision === 0
+              ? "Starting proposal · your facilitator can revise it"
+              : "Shared proposal · ready for your review"}
+          </strong>
+          <p>
+            {r.draft.revision === 0
+              ? "This equal-role starting point is a proposed alternative, not the original release's ownership or payouts."
+              : "Edits are only visible when your facilitator shares a new version. Approval applies to this version only."}
+          </p>
+          <TaskLink to="revenue">Suggest my own changes →</TaskLink>
+          <button
+            onClick={(e) =>
+              e.currentTarget
+                .closest("[data-task-screen]")
+                ?.querySelector(".consensus")
+                ?.scrollIntoView({ block: "start", behavior: "instant" })
+            }
+          >
+            Go to approval options ↓
+          </button>
+        </div>
+      )}
+      {sharedUpdate && (
+        <section className="panel plan-applied" role="status">
+          <h3>
+            Shared plan changed · version {sharedUpdate.before.revision} →{" "}
+            {sharedUpdate.after.revision}
+          </h3>
+          <p>
+            Here is what your facilitator changed. Review the new version before
+            approving.
+          </p>
+          <ChangeSummary
+            before={sharedUpdate.before}
+            after={sharedUpdate.after}
+          />
+        </section>
+      )}
+      {facilitator && dirty && (
+        <section className="panel plan-context">
+          <h3>Changes compared with the shared plan</h3>
+          <ChangeSummary before={r.draft} after={draft} />
+        </section>
+      )}
       {facilitator && dirty ? (
         <ProposalCard
           title="Your private changes · not shared yet"
@@ -668,6 +878,7 @@ export function RedesignWorkspace({
               disabled={
                 busy ||
                 view.clock.paused ||
+                r.submitted ||
                 r.approvals.includes(view.me.playerId || "")
               }
               onClick={async () => {
@@ -691,9 +902,7 @@ export function RedesignWorkspace({
             {facilitator && (
               <button
                 className="primary"
-                data-guide={
-                  !r.submitted && r.approvals.includes(view.me.playerId || "")
-                }
+                data-guide={!r.submitted && r.approvals.length >= required}
                 disabled={
                   dirty ||
                   r.submitted ||
@@ -733,7 +942,13 @@ export function RedesignWorkspace({
         homeLabel={facilitator ? "Build our proposal" : "Shared proposal"}
         onChange={(id) => {
           setPreviewPreset("");
-          if (["revenue", "control", "credit"].includes(id)) review(id);
+          if (
+            ["revenue", "control", "credit"].includes(activeStep.current) &&
+            activeStep.current !== id &&
+            id !== "menu"
+          )
+            review(activeStep.current);
+          if (id !== "menu") activeStep.current = id;
         }}
         screens={[
           ...(facilitator
@@ -774,7 +989,7 @@ export function RedesignWorkspace({
             id: "credit",
             title: "3 · Who gets credited?",
             footer: (
-              <TaskLink to={facilitator ? "review" : "suggest"} primary>
+              <TaskLink to={facilitator ? "review" : "suggest"} primary guide>
                 {facilitator ? "Review our plan →" : "Review my suggestion →"}
               </TaskLink>
             ),
@@ -846,6 +1061,14 @@ export function RedesignWorkspace({
                   content: (
                     <>
                       {steps(3)}
+                      <div className="panel plan-context">
+                        <h3>Your suggested changes</h3>
+                        <ChangeSummary before={r.draft} after={draft} />
+                        <p>
+                          Sending this does not change the studio's shared plan.
+                          Your facilitator can adopt it and share a new version.
+                        </p>
+                      </div>
                       <ProposalCard
                         proposal={draft}
                         title="Your private suggestion"
@@ -1012,6 +1235,7 @@ export function RedesignWorkspace({
                 <button
                   onClick={() => {
                     setDraft(r.draft);
+                    setApplied(undefined);
                     setDirty(false);
                     clearPrivateDraft(key);
                     setBaseline(r.draft.revision);
