@@ -19,6 +19,9 @@ export function JoinCard({ view }: { view: RoomView }) {
     target.hash = `${parts[0]}?${params}`;
   }
   const shareUrl = target.href;
+  const localOnly = [target, new URL(backend())].some((url) =>
+    ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname),
+  );
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState("");
   useEffect(() => {
@@ -39,6 +42,14 @@ export function JoinCard({ view }: { view: RoomView }) {
       <div>
         <span className="eyebrow">Join the room</span>
         <strong className="room-code">{view.code}</strong>
+        {localOnly &&
+          (view.me.kind === "host" || view.me.kind === "cohost") && (
+            <p className="local-warning">
+              This link and QR code work only on this device. For phones, open
+              the workshop through a shared network address and test the invite
+              before class.
+            </p>
+          )}
         <a href={shareUrl}>{shareUrl}</a>
         <div className="button-row">
           <button
@@ -352,6 +363,7 @@ export default function Lobby({
     return (
       <TaskFlow
         label="Set up the room"
+        menuText="Room tools"
         homeLabel="Invite players"
         screens={[
           {
@@ -652,10 +664,19 @@ export default function Lobby({
           content:
             own && !choosing ? (
               <>
-                {card(own)}
-                <div className="panel">
-                  <p>Ready to begin? Audio is optional.</p>
+                <div className="panel lobby-ready">
+                  <p>
+                    {me?.ready ? (
+                      "You’re ready. Wait here for the host to assign roles. Tap again to undo."
+                    ) : (
+                      <>
+                        You’re in <strong>{own.name}</strong>. Tap ready to let
+                        the host know. Audio is optional.
+                      </>
+                    )}
+                  </p>
                   <button
+                    data-guide={!me?.ready}
                     className={me?.ready ? "selected" : "primary"}
                     onClick={() =>
                       void send("player.ready", { ready: !me?.ready })
@@ -669,9 +690,18 @@ export default function Lobby({
                     </button>
                   )}
                 </div>
+                {card(own)}
               </>
             ) : (
               <>
+                {view.settings.formation === "self" && !me?.spectator && (
+                  <p className="join-tip">
+                    A studio is your team of 4–6.{" "}
+                    {available.length
+                      ? "Join your classmates below."
+                      : "Create a studio for your group or wait for a teammate to start one."}
+                  </p>
+                )}
                 {recommended && view.settings.formation === "self" && (
                   <div className="recommended-studio">
                     <span className="eyebrow">A studio with space</span>

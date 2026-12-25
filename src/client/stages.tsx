@@ -48,13 +48,15 @@ export const STAGE_NAMES: Record<string, string> = {
 export const OBJECTIVES: Record<string, string> = {
   lobby: "Join a studio of 4–6 people and get ready.",
   orientation:
-    "Learn your responsibility. Every role contributes something different.",
+    "Read your roles below. If you have more than one, you’ll work on each in turn.",
   origin_briefing: "Meet your tools before the host starts the activity.",
   origin:
     "Originator: share the melody. Everyone else: draft, plan and suggest.",
-  production_briefing: "Four source tracks, one shared composition.",
+  production_briefing:
+    "Add drums, bass and chords to the melody. Finish your part to share it with your studio.",
   production: "Build your part, apply it to the studio and listen together.",
-  remix_briefing: "Reimagine the arrangement while preserving every source.",
+  remix_briefing:
+    "Choose when each sound plays. The original notes stay the same.",
   remix: "Compare candidates. The Remixer makes the final selection.",
   release_briefing: "Review the track and prepare your fictional release.",
   release:
@@ -97,11 +99,13 @@ const TASKS: Record<string, Record<string, string>> = {
   production: {
     melody:
       "Refine the working melody. Your original submitted version is preserved.",
-    drums: "Build and apply your percussion pattern to the shared studio.",
-    bass: "Create and apply the low-end movement in your composition.",
-    harmony: "Choose chord movement and texture, then apply your part.",
+    drums: "Tap squares to add drum hits. Listen, then share your beat.",
+    bass: "Add low notes that fit the drums and melody. Listen, then share your bass line.",
+    harmony:
+      "Pick a group of notes for each section. Choose Rest to leave a gap.",
     remix: "Listen to the evolving mix and plan a build or drop.",
-    publishing: "Develop your release identity and offer useful feedback.",
+    publishing:
+      "Try a title and cover. Ask your team which best fits the track.",
   },
   remix: {
     melody:
@@ -109,8 +113,7 @@ const TASKS: Record<string, Record<string, string>> = {
     drums: "Compare the groove in each candidate and vote for your preference.",
     bass: "Listen for balance and movement. Offer feedback on the arrangement.",
     harmony: "Check the texture and contrast across both sections.",
-    remix:
-      "Create A/B arrangements, compare them and select the final candidate.",
+    remix: "Try two versions, listen to each, then choose one for release.",
     publishing: "Finalize title and cover to match the arrangement.",
   },
   release: {
@@ -143,9 +146,10 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
                     melody: "Creates the melody.",
                     drums: "Creates the percussion.",
                     bass: "Creates the bass line.",
-                    harmony: "Creates chords and textures.",
-                    remix: "Shapes the four-bar arrangement.",
-                    publishing: "Creates the release identity and publishes.",
+                    harmony: "Chooses groups of notes that play together.",
+                    remix: "Chooses which sounds play in each half.",
+                    publishing:
+                      "Names the track, chooses cover art and credits, then publishes.",
                   }[role]}
               </p>
             </article>

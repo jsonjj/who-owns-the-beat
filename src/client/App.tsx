@@ -46,32 +46,29 @@ function Timer({ view }: { view: RoomView }) {
     : view.clock.deadline === null
       ? null
       : view.clock.deadline - now - offset.current;
-  const overtime = remaining !== null && remaining < 0;
-  const seconds =
-    remaining === null ? 0 : Math.ceil(Math.abs(remaining) / 1000);
+  if (remaining === null)
+    return (
+      <span className="untimed">
+        {view.stage === "ended"
+          ? "Finished"
+          : view.me.kind === "host" || view.me.kind === "cohost"
+            ? "No timer"
+            : "Host advances"}
+      </span>
+    );
+  const overtime = remaining < 0;
+  const seconds = Math.ceil(Math.abs(remaining) / 1000);
   return (
     <div
       className={`timer ${overtime ? "overtime" : ""}`}
       role="timer"
-      aria-label={
-        remaining === null
-          ? "Untimed phase"
-          : `${view.clock.paused ? "Paused. " : ""}${overtime ? "Overtime " : ""}${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds`
-      }
+      aria-label={`${view.clock.paused ? "Paused. " : ""}${overtime ? "Overtime " : ""}${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds`}
     >
       <span>
-        {view.clock.paused
-          ? "PAUSED"
-          : remaining === null
-            ? "MANUAL NEXT"
-            : overtime
-              ? "OVERTIME"
-              : "TIME LEFT"}
+        {view.clock.paused ? "PAUSED" : overtime ? "OVERTIME" : "TIME LEFT"}
       </span>
       <strong>
-        {remaining === null
-          ? "—"
-          : `${overtime ? "+" : ""}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
+        {`${overtime ? "+" : ""}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
       </strong>
     </div>
   );
@@ -145,7 +142,8 @@ function Room({
     engine.current?.stop();
     setPlayhead(-1);
     setAudioError("");
-  }, [view.stage]);
+    if (host && !practice) window.scrollTo(0, 0);
+  }, [view.stage, host, practice]);
   useEffect(() => {
     const music = view.studios.find(
       (item) => item.id === view.playback.studioId,
@@ -324,6 +322,7 @@ function Room({
 
       <header className="room-header">
         <a
+          aria-label="Leave workshop and return home"
           className="wordmark"
           href="#/"
           onClick={(event) => {
@@ -343,7 +342,9 @@ function Room({
           <strong>
             {practice
               ? STAGE_NAMES[view.stage]
-              : studio?.name || view.settings.name}
+              : host
+                ? view.settings.name
+                : studio?.name || view.settings.name}
           </strong>
           {practice ? (
             <span className="practice-banner">Solo practice · saved</span>
@@ -475,7 +476,7 @@ function Room({
       )}
       {playerShell && <StudioRail stage={view.stage} playing={playhead >= 0} />}
       <Journey stage={view.stage} />
-      {!practice && view.stage === "lobby" && (host || projector) && (
+      {!practice && view.stage === "lobby" && projector && (
         <div className="objective">
           <span className="eyebrow">{STAGE_NAMES[view.stage]}</span>
           <p>{OBJECTIVES[view.stage]}</p>

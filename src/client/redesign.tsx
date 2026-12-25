@@ -901,7 +901,10 @@ export function RedesignWorkspace({
             title: "What should change?",
             content: (
               <div className="panel">
-                <p>Tell your facilitator which part needs another look.</p>
+                <p>
+                  Choose a topic to send your facilitator a change request. This
+                  withdraws your approval and reopens a submitted proposal.
+                </p>
                 <div className="button-row">
                   {["Money", "Control", "Credit"].map((topic) => (
                     <button
@@ -1442,7 +1445,7 @@ function Comparison({ view }: { view: RoomView }) {
             title: "Detailed person-by-person comparison",
             description: "Exact amounts, changes, control and credit",
             content: (
-              <div className="table-scroll">
+              <div className="table-scroll payout-table">
                 <table>
                   <caption>
                     {selected === "all" ? "All studios" : studios[0]?.name} ·
@@ -1466,15 +1469,18 @@ function Comparison({ view }: { view: RoomView }) {
                             ? ""
                             : view.players.find((p) => p.id === a.playerId)
                                 ?.alias}
+                          {view.me.kind !== "projector" && " · "}
                           {a.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
                         </th>
-                        <td>{dollars(a.beforeCents)}</td>
-                        <td>{dollars(a.afterCents)}</td>
-                        <td>{dollars(a.afterCents - a.beforeCents)}</td>
-                        <td>
+                        <td data-label="Before">{dollars(a.beforeCents)}</td>
+                        <td data-label="After">{dollars(a.afterCents)}</td>
+                        <td data-label="Change">
+                          {dollars(a.afterCents - a.beforeCents)}
+                        </td>
+                        <td data-label="Control">
                           {pct(a.beforeControl)} → {pct(a.afterControl)}
                         </td>
-                        <td>
+                        <td data-label="Credit">
                           {a.beforeCredit ? "Yes" : "No"} →{" "}
                           {a.afterCredit ? "Yes" : "No"}
                         </td>
@@ -1484,7 +1490,7 @@ function Comparison({ view }: { view: RoomView }) {
                   <tfoot>
                     <tr>
                       <th>Money conserved</th>
-                      <td>
+                      <td data-label="Before">
                         {dollars(
                           allocations.reduce(
                             (sum, a) => sum + a.beforeCents,
@@ -1492,7 +1498,7 @@ function Comparison({ view }: { view: RoomView }) {
                           ),
                         )}
                       </td>
-                      <td>
+                      <td data-label="After">
                         {dollars(
                           allocations.reduce((sum, a) => sum + a.afterCents, 0),
                         )}

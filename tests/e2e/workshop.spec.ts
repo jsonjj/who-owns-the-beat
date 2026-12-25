@@ -152,7 +152,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         });
       }
     await host.command("roles.assign", { assignments });
-    const hostPage = await open(hostSession);
+    const hostPage = await open(hostSession, true);
     hostPage.removeAllListeners("dialog");
     hostPage.on("dialog", (dialog) => {
       unexpectedDialogs.push(dialog.message());
@@ -172,6 +172,21 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       holder = (index: number, role: Role) =>
         group(index).find((p) => p.roles.includes(role))!;
     const advance = async (stage: Stage) => {
+      for (const [role, page] of [
+        ["host", hostPage],
+        ["student", holder(0, "bass").page!],
+      ] as const) {
+        const phase = host.view().stage;
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+          path: "test-results/phone/" + role + "-" + phase + ".png",
+          fullPage: true,
+        });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        expect.soft(overflow, role + " " + phase).toBeLessThanOrEqual(1);
+      }
       await hostPage.getByTestId("advance-phase").click();
       await expect.poll(() => host.view().stage).toBe(stage);
       expect(unexpectedDialogs).toEqual([]);
@@ -215,6 +230,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     ).toBeVisible();
     await auditScreen(holder(0, "bass").page!, "live-combined-origin");
     await auditScreen(hostPage, "live-host-origin");
+    await hostPage.setViewportSize({ width: 1100, height: 850 });
+    await auditScreen(hostPage, "desktop-host-origin");
+    await hostPage.setViewportSize({ width: 360, height: 800 });
     const editor = async (participant: Participant, kind: TrackKind) => {
       const page = participant.page!;
       const returnButton = page.getByRole("button", {
@@ -858,6 +876,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .allTextContents();
       expect(totals[0]).toBe(totals[1]);
     }
+    const comparison = hostPage.locator(".payout-table:visible");
+    await expect(comparison).toBeVisible();
+    expect(
+      await comparison.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
     await hostPage.screenshot({
       path: "test-results/full-workshop-comparison.png",
       fullPage: true,

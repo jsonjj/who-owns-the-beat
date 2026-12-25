@@ -3282,3 +3282,239 @@ button.note.on {
     }
   }
 }
+
+#root .host-prompt,
+#root .join-tip,
+#root .local-warning {
+  padding: 10px 12px;
+  border-left: 3px solid #91efce;
+  background: #202620;
+  color: #f9faf3;
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+#root .local-warning {
+  border-color: #ffae68;
+  color: #ffddb8;
+}
+#root .host-counts {
+  color: #b7f7db;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 16px;
+}
+#root .lobby-ready button {
+  margin: 5px 6px 5px 0;
+  min-height: 48px;
+}
+#root .lobby-ready {
+  margin-bottom: 12px;
+}
+@media (max-width: 760px) {
+  #root :is(input:not([type="range"]), textarea, select) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  #root .app:not(.player-shell) :is(button, summary) {
+    min-height: 48px;
+    font-size: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root .app:not(.player-shell) button.primary {
+    min-height: 56px;
+  }
+  #root .app:has(> .host-controls) .room-header {
+    position: static;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    padding: 8px;
+    gap: 6px;
+  }
+  #root .app:has(> .host-controls) .room-header .wordmark {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  #root
+    .app:has(> .host-controls)
+    .room-header
+    .wordmark
+    span:not(.brand-symbol) {
+    display: none;
+  }
+  #root .app:has(> .host-controls) .room-context {
+    grid-column: 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #root .app:has(> .host-controls) .timer {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #root .app:has(> .host-controls) .header-actions {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  #root .app:has(> .host-controls) .header-actions .button-row {
+    flex: 1;
+    gap: 5px;
+  }
+  #root .host-controls {
+    position: static;
+    padding: 12px;
+  }
+  #root .host-controls .task-heading {
+    margin: 6px 0;
+    font-size: 23px;
+  }
+  #root .host-controls .button-row {
+    gap: 7px;
+  }
+  #root .host-controls .button-row button {
+    flex: 1 1 auto;
+  }
+  #root .join-card a {
+    overflow-wrap: anywhere;
+    font-size: 16px;
+  }
+  #root .join-card img {
+    margin-inline: auto;
+    max-width: 100%;
+    height: auto;
+  }
+  #root .payout-table :is(table, tbody, tr, th, td, tfoot, caption) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    position: static;
+    text-align: left;
+    font-size: 16px;
+  }
+  #root .payout-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #root .payout-table tr {
+    margin: 12px 0;
+    background: #212621;
+    border: 1px solid #70786e;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #root .payout-table th {
+    background: #364038;
+    color: #f8fff7;
+    padding: 12px;
+  }
+  #root .payout-table td {
+    padding: 9px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  #root .payout-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #root .payout-table td[data-label]::before {
+    content: attr(data-label);
+    color: #a4ffe1;
+    font-weight: 700;
+  }
+}
+#root .untimed {
+  grid-area: auto;
+  color: #c1f3e1;
+  background: #24362f;
+  border: 1px solid #56776a;
+  border-radius: 5px;
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-align: center;
+}
+#root .role-guide article {
+  border-top: none;
+  padding: 12px 14px;
+  background: #282d28;
+}
+#root .role-guide .role-dot {
+  display: none;
+}
+#root .role-guide :is(h2, p) {
+  margin: 0;
+}
+#root .role-guide p {
+  margin-top: 5px;
+  line-height: 1.4;
+  color: #f5f3ea;
+  font-size: 16px;
+}
+@media (max-width: 760px) {
+  #root .app:has(> .host-controls) .untimed {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #root .player-shell .untimed {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  #root .role-guide {
+    margin: 12px 0;
+    gap: 8px;
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Short screens need one scroll surface so the toolbar cannot cover the grid. */
+@media (max-height: 540px) {
+  #root .player-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  #root
+    .player-shell
+    :is(
+      .activity-content,
+      .task-flow,
+      .task-pages,
+      .work-content,
+      .instrument-editor,
+      .editor,
+      .remix-editor,
+      .release-workspace,
+      .redesign-workspace,
+      .reveal-workspace,
+      [data-task-screen]:not([hidden])
+    ) {
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  #root .player-shell .scroll-cue {
+    display: none;
+  }
+  #root .player-shell :is(.room-header, .task-footer, .action-dock) {
+    position: static;
+  }
+  #root .player-shell .player-options-panel {
+    max-height: 65dvh;
+    overflow: auto;
+  }
+}

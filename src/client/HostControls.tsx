@@ -6,6 +6,47 @@ import { nextAction, practiceSteps } from "./experience";
 import { TaskFlow, TaskLink } from "./journey";
 import { STAGE_NAMES } from "./stages";
 
+const prompts: Record<RoomView["stage"], string> = {
+  lobby:
+    "Share the join link below. Check that everyone is in a studio of 4–6 before assigning roles.",
+  orientation:
+    "Give students time to read their roles and tap “I understand my next step”.",
+  origin_briefing:
+    "Explain that each studio starts with one melody. Start the timer when everyone is ready.",
+  origin:
+    "Check that each studio has shared a melody. Other parts can stay private for now.",
+  production_briefing:
+    "Ask students to build drums, bass and chords around the melody.",
+  production:
+    "Check for missing parts before moving on. Students can listen to their studio mix.",
+  remix_briefing:
+    "Explain that the Remixer decides which sounds play in each half.",
+  remix: "Ask each Remixer to choose a version for release.",
+  release_briefing:
+    "Ask everyone to check their credits before the Publisher locks the release.",
+  release:
+    "Check that each studio has published. Enable audio on one classroom device.",
+  listening:
+    "Use playback below to play every track once for the class before voting.",
+  voting_briefing:
+    "Explain how to rank other studios. Students cannot vote for their own.",
+  voting: "Give everyone time to save their ballot. Closing locks the votes.",
+  vote_closed: "Voting is locked. Reveal the results when the class is ready.",
+  charts: "Ask which studio won and who students expect to get paid.",
+  ownership:
+    "Ask who received the money and how that compares with who made the music.",
+  history: "Use the contribution history to discuss whose work was recognized.",
+  redesign_briefing:
+    "Ask studios to decide who gets paid, who makes decisions and who gets credit.",
+  redesign:
+    "Check submissions below. Each facilitator submits after a majority approves.",
+  proposals: "Review each studio’s proposal before combining them.",
+  aggregate: "Explain that each submitted studio has an equal say.",
+  comparison:
+    "Compare payouts below. Ask who gained or lost under the new rules.",
+  closing: "Give the class time to discuss the questions below before ending.",
+  ended: "The workshop is complete.",
+};
 function tasks(view: RoomView) {
   return view.studios
     .map((studio) => {
@@ -102,6 +143,27 @@ export function HostControls({
       </aside>
     );
   const summary = tasks(view);
+  const players = view.players.filter((p) => !p.spectator);
+  const briefing =
+    view.stage === "orientation" || view.stage.endsWith("_briefing");
+  const status = briefing
+    ? players.filter((p) => p.acknowledged).length + " understood"
+    : view.stage === "release"
+      ? view.studios.filter((s) => s.release).length +
+        "/" +
+        view.studios.length +
+        " published"
+      : view.stage === "redesign"
+        ? view.studios.filter((s) => s.redesign?.submitted).length +
+          "/" +
+          view.studios.length +
+          " submitted"
+        : view.stage === "lobby" ||
+            view.stage === "origin" ||
+            view.stage === "production" ||
+            view.stage === "remix"
+          ? players.filter((p) => p.ready).length + " ready"
+          : view.studios.length + " studios";
   const recoveryFields = (
     <>
       <label>
@@ -226,6 +288,7 @@ export function HostControls({
     <aside className="host-controls">
       <TaskFlow
         label="Host controls"
+        menuText="Host tools"
         homeLabel="Run workshop"
         onChange={onScreenChange}
         screens={[
@@ -234,10 +297,10 @@ export function HostControls({
             title: STAGE_NAMES[view.stage],
             content: (
               <>
-                <p>
-                  {view.players.filter((p) => p.ready).length} ready ·{" "}
-                  {view.players.filter((p) => p.acknowledged).length} understood
-                  · {view.players.filter((p) => p.connected).length} connected
+                <p className="host-prompt">{prompts[view.stage]}</p>
+                <p className="host-counts">
+                  {players.filter((p) => p.connected).length}/{players.length}{" "}
+                  connected · {status}
                 </p>
                 <div className="button-row">
                   {(view.clock.deadline !== null || view.clock.paused) && (
@@ -256,14 +319,27 @@ export function HostControls({
                       </button>
                     </>
                   )}
-                  <button
-                    className="primary"
-                    data-testid="advance-phase"
-                    disabled={advancing || view.stage === "ended"}
-                    onClick={() => void next()}
-                  >
-                    {nextAction(view.stage)}
-                  </button>
+                  {view.stage === "lobby" && !players.length ? (
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        const main = document.getElementById("main-content");
+                        main?.focus({ preventScroll: true });
+                        main?.scrollIntoView({ block: "start" });
+                      }}
+                    >
+                      Room setup ↓
+                    </button>
+                  ) : (
+                    <button
+                      className="primary"
+                      data-testid="advance-phase"
+                      disabled={advancing || view.stage === "ended"}
+                      onClick={() => void next()}
+                    >
+                      {nextAction(view.stage)}
+                    </button>
+                  )}
                 </div>
                 {(summary.some(
                   (s) => s.missing.length || s.disconnected.length,

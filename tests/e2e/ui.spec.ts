@@ -132,17 +132,31 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   browser,
   page: host,
 }) => {
+  await host.setViewportSize({ width: 320, height: 740 });
   await host.goto("/");
   await host
     .getByRole("button", { name: "Host a workshop", exact: true })
     .click();
   await host.getByLabel("Host setup secret").fill("test-host-secret");
   await host.getByLabel("Workshop name").fill("Synthetic browser rehearsal");
+  await host.screenshot({
+    path: "test-results/phone/setup.png",
+    fullPage: true,
+  });
+  await fits(host);
   await auditContrast(host, "host-setup-filled", true);
   await host.getByRole("button", { name: "Create workshop →" }).click();
   await expect(
     host.getByRole("heading", { name: "Bring everyone together" }),
   ).toBeVisible();
+  await host.screenshot({
+    path: "test-results/phone/invite.png",
+    fullPage: true,
+  });
+  await fits(host);
+  await expect(host.locator(".local-warning:visible")).toBeVisible();
+  await host.getByRole("button", { name: "Room setup ↓" }).click();
+  await expect(host.locator(".room-code:visible")).toBeInViewport();
   await auditContrast(host, "host-invite", true);
   const code = (await host.locator(".room-code:visible").innerText()).trim();
   expect(code).toMatch(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/);
@@ -161,6 +175,11 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   await player.goto(joinUrl!);
   await expect(player.getByLabel("Room code", { exact: true })).toHaveCount(0);
   await expect(player.getByText("Room " + code, { exact: true })).toBeVisible();
+  await player.screenshot({
+    path: "test-results/phone/join.png",
+    fullPage: true,
+  });
+  await fits(player);
   await player.getByLabel("Your alias").fill("Synthetic player");
   await player.getByRole("button", { name: "Enter the room →" }).click();
   await expect(
@@ -359,6 +378,9 @@ test("hash navigation switches to alias-only join and host setup without a reloa
   page,
 }) => {
   await page.goto("/");
+  const code = page.getByLabel("Room code", { exact: true });
+  await code.fill(" abc 234 ");
+  await expect(code).toHaveValue("ABC234");
   await page.evaluate(() => {
     location.hash = "/join?code=ABC234";
   });
@@ -650,6 +672,7 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
 test("host setup starts with essentials and keeps workshop options in a separate screen", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/#/host");
   await expect(page.getByLabel("Host setup secret")).toBeVisible();
   await expect(page.getByLabel("Workshop name")).toBeVisible();

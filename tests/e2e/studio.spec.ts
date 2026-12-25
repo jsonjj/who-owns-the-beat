@@ -48,6 +48,14 @@ test("studio motion and pattern readout follow the real game and respect reduced
       ),
     )
     .toBe(true);
+  await page.setViewportSize({ width: 812, height: 375 });
+  await expect(editor.locator(".task-pages:visible").last()).toHaveCSS(
+    "overflow-y",
+    "visible",
+  );
+  await pads.last().click();
+  await editor.getByRole("button", { name: "Save only", exact: true }).click();
+  await expect(editor.locator(".save-status:visible")).toContainText("Saved.");
 });
 
 test("the six-row drum grid fits a classroom laptop with all essential controls visible", async ({

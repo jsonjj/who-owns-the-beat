@@ -199,7 +199,7 @@ export default function Home({
                   : mode === "host"
                     ? "Set up your workshop"
                     : invitedCode
-                      ? "Your studio is waiting"
+                      ? "Join your class"
                       : "Join the workshop",
                 content: (
                   <>
@@ -273,11 +273,17 @@ export default function Home({
                                     className="code-input"
                                     required
                                     minLength={6}
-                                    maxLength={6}
+                                    autoCapitalize="characters"
+                                    spellCheck={false}
                                     autoComplete="off"
                                     value={code}
                                     onChange={(e) =>
-                                      setCode(e.target.value.toUpperCase())
+                                      setCode(
+                                        e.target.value
+                                          .replace(/\s/g, "")
+                                          .toUpperCase()
+                                          .slice(0, 6),
+                                      )
                                     }
                                     placeholder="ABC234"
                                   />
@@ -292,10 +298,14 @@ export default function Home({
                                   value={alias}
                                   onChange={(e) => setAlias(e.target.value)}
                                   autoComplete="nickname"
-                                  placeholder="A name for this session"
+                                  placeholder="Name your team will recognize"
                                   autoFocus={!!invitedCode}
                                 />
                               </label>
+                              <p className="caption">
+                                Your team will see this name. You can use a
+                                nickname.
+                              </p>
                               {spectator && (
                                 <p className="caption">
                                   Joining as a spectator
@@ -318,7 +328,9 @@ export default function Home({
                                 />
                               </label>
                               <p className="caption">
-                                Use the secret printed by your local server.
+                                Enter the private setup key from the workshop
+                                server. Share the join link or code, never this
+                                key.
                               </p>
                               <label>
                                 Workshop name
