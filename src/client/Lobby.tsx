@@ -9,18 +9,13 @@ import {
   type StudioView,
 } from "../shared/types";
 import { backend, type Send } from "./api";
+import { joinInvitation } from "./invite";
 import { TaskFlow, TaskLink } from "./journey";
 export function JoinCard({ view }: { view: RoomView }) {
-  const target = new URL(view.joinUrl);
-  if (target.origin !== new URL(backend()).origin) {
-    const parts = target.hash.slice(1).split("?");
-    const params = new URLSearchParams(parts[1]);
-    params.set("backend", backend());
-    target.hash = `${parts[0]}?${params}`;
-  }
-  const shareUrl = target.href;
-  const localOnly = [target, new URL(backend())].some((url) =>
-    ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname),
+  const { shareUrl, localOnly } = joinInvitation(
+    view.joinUrl,
+    backend(),
+    location.origin,
   );
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState("");
