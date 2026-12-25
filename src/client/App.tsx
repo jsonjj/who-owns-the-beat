@@ -686,6 +686,11 @@ function Room({
                   and recognition?
                 </h1>
                 <p>
+                  One facilitator per studio builds a private plan. Once shared,
+                  teammates can review changes and approve. Wait for each studio
+                  to submit before continuing.
+                </p>
+                <p>
                   {
                     view.studios.filter((item) => item.redesign?.submitted)
                       .length
@@ -700,10 +705,26 @@ function Room({
                       <h2>{item.name}</h2>
                       <p>
                         {item.redesign?.submitted
-                          ? "Submitted"
-                          : "In discussion"}{" "}
-                        · {item.redesign?.approvals.length || 0} approvals ·{" "}
-                        {item.redesign?.requests.length || 0} revision requests
+                          ? "Submitted ✓"
+                          : !item.redesign?.draft.revision
+                            ? "Starting plan · awaiting facilitator"
+                            : item.redesign.approvals.length >=
+                                Math.floor(item.members.length / 2) + 1
+                              ? "Majority reached · facilitator can submit"
+                              : "Shared plan · reviewing"}
+                      </p>
+                      <p>
+                        {item.redesign?.approvals.length || 0}/
+                        {Math.floor(item.members.length / 2) + 1} approvals
+                        needed · {item.redesign?.requests.length || 0} revision
+                        requests
+                      </p>
+                      <p className="caption">
+                        Facilitator:{" "}
+                        {view.players.find(
+                          (player) =>
+                            player.id === item.redesign?.facilitatorId,
+                        )?.alias || "Assigning"}
                       </p>
                     </section>
                   ))}
@@ -732,9 +753,19 @@ function Room({
                       How does this connect to Black creativity, cultural joy
                       and unequal access to publication?
                     </p>
-                    <button className="primary" onClick={onExit}>
-                      Leave workshop
-                    </button>
+                    {view.stage === "closing" && (
+                      <p className="caption">
+                        Discuss these questions together.{" "}
+                        {host
+                          ? "Use Finish workshop when the discussion is complete."
+                          : "Stay here until the host finishes the workshop."}
+                      </p>
+                    )}
+                    {(!host || view.stage === "ended" || practice) && (
+                      <button className="primary" onClick={onExit}>
+                        Leave workshop
+                      </button>
+                    )}
                   </section>
                 ),
               },

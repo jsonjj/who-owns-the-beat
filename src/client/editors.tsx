@@ -1151,6 +1151,7 @@ export function RemixEditor({
             </button>
             <button
               className={candidate === i ? "selected" : ""}
+              aria-pressed={candidate === i}
               onClick={() => setCandidate(i)}
             >
               {candidate === i ? "Viewing ✓" : "Choose version"}
@@ -1164,6 +1165,10 @@ export function RemixEditor({
     return (
       <section className="panel remix-review">
         <h2>Which version do you prefer?</h2>
+        <p>
+          Listen to both versions, choose the one you prefer, then send your
+          preference. The Remixer makes the final decision.
+        </p>
         {versions}
         <button
           className="primary"

@@ -374,7 +374,11 @@ export function RedesignWorkspace({
     return (
       <details className="person-payouts" open={expanded || undefined}>
         <summary>
-          {prize ? "See payouts by person" : "See example payouts"}
+          {expanded
+            ? "Payouts by person · live preview"
+            : prize
+              ? "See payouts by person"
+              : "See example payouts"}
         </summary>
         <div className="person-shares">
           <p className="caption">
@@ -514,7 +518,8 @@ export function RedesignWorkspace({
           </strong>
           <p>
             Preview a choice, apply it, then continue to the next section. Keep
-            a split if you already agree with it.
+            a split if you already agree with it. The initial plan splits shares
+            equally by role, unlike the original publisher-owned release.
           </p>
         </div>
       )}
@@ -599,6 +604,11 @@ export function RedesignWorkspace({
             </button>
           ))}
         </div>
+      )}
+      {!isPreview(control) && (
+        <TaskLink to={control ? "control-custom" : "revenue-custom"}>
+          Set my own percentages
+        </TaskLink>
       )}
       {isPreview(control) && (
         <div className="preset-preview">
@@ -701,11 +711,6 @@ export function RedesignWorkspace({
           />
           {!control && people(draft)}
         </>
-      )}
-      {!isPreview(control) && (
-        <TaskLink to={control ? "control-custom" : "revenue-custom"}>
-          Set my own percentages
-        </TaskLink>
       )}
     </div>
   );
@@ -878,7 +883,6 @@ export function RedesignWorkspace({
               disabled={
                 busy ||
                 view.clock.paused ||
-                r.submitted ||
                 r.approvals.includes(view.me.playerId || "")
               }
               onClick={async () => {
@@ -1063,6 +1067,13 @@ export function RedesignWorkspace({
                       {steps(3)}
                       <div className="panel plan-context">
                         <h3>Your suggested changes</h3>
+                        {baseline !== r.draft.revision && (
+                          <p role="status">
+                            The shared version changed while you edited. Compare
+                            your suggestion with the latest version below before
+                            sending.
+                          </p>
+                        )}
                         <ChangeSummary before={r.draft} after={draft} />
                         <p>
                           Sending this does not change the studio's shared plan.
@@ -1298,6 +1309,10 @@ function ProposalGallery({
       <div className="section-intro">
         <span className="eyebrow">Every studio has a voice</span>
         <h1>All studio proposals.</h1>
+        <p>
+          Explore money, control and credit for each studio. Compare their
+          choices before the host combines them.
+        </p>
       </div>
       <div className="gallery-pagination">
         <button disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
@@ -1326,6 +1341,7 @@ function ProposalGallery({
                 <button
                   key={id}
                   className={dimension === id ? "selected" : ""}
+                  aria-pressed={dimension === id}
                   onClick={() => setDimension(id)}
                 >
                   {title}
@@ -1337,7 +1353,7 @@ function ProposalGallery({
             ) : dimension === "control" ? (
               <>
                 <ShareBars shares={proposal.control} control />
-                <p>Reuse: {proposal.access}</p>
+                <p>Reuse rule: {accessLabels[proposal.access]}</p>
               </>
             ) : (
               <>
@@ -1386,7 +1402,11 @@ function AggregateModel({ view }: { view: RoomView }) {
       <div className="section-intro">
         <span className="eyebrow">{a.count} studios · equal weight</span>
         <h1>Our new music industry.</h1>
-        <p>A combined proposal. It does not mean everyone agreed.</p>
+        <p>
+          Every submitted studio has the same weight, regardless of team size.
+          This combined proposal is not unanimous agreement. Explore money,
+          control and credit before comparing it with the original rules.
+        </p>
       </div>
       <TaskFlow
         label="Our combined rules"
@@ -1397,7 +1417,7 @@ function AggregateModel({ view }: { view: RoomView }) {
             content: (
               <section className="panel">
                 <ShareBars shares={a.revenue} />
-                <TaskLink to="control" primary>
+                <TaskLink to="control" primary guide>
                   See control →
                 </TaskLink>
               </section>
@@ -1413,7 +1433,7 @@ function AggregateModel({ view }: { view: RoomView }) {
                   Community control represents shared access in this fictional
                   model.
                 </p>
-                <TaskLink to="credit" primary>
+                <TaskLink to="credit" primary guide>
                   See credit →
                 </TaskLink>
               </section>

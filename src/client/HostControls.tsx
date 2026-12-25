@@ -27,7 +27,7 @@ const prompts: Record<RoomView["stage"], string> = {
   release:
     "Check that each studio has published. Enable audio on one classroom device.",
   listening:
-    "Use playback below to play every track once for the class before voting.",
+    "Use classroom playback to play every release in order before voting. Each receives the same listening time.",
   voting_briefing:
     "Explain how to rank other studios. Students cannot vote for their own.",
   voting: "Give everyone time to save their ballot. Closing locks the votes.",
@@ -37,11 +37,13 @@ const prompts: Record<RoomView["stage"], string> = {
     "Ask who received the money and how that compares with who made the music.",
   history: "Use the contribution history to discuss whose work was recognized.",
   redesign_briefing:
-    "Ask studios to decide who gets paid, who makes decisions and who gets credit.",
+    "Explain the three independent choices: money, decision power, and public credit. One facilitator per studio leads the proposal; everyone discusses and votes.",
   redesign:
-    "Check submissions below. Each facilitator submits after a majority approves.",
-  proposals: "Review each studio’s proposal before combining them.",
-  aggregate: "Explain that each submitted studio has an equal say.",
+    "Ask facilitators to share a proposal, then teammates to approve or request changes. Each facilitator submits when the required majority is reached.",
+  proposals:
+    "Review each studio’s Money, Control and Credit tabs before combining. Use Next studio to compare groups.",
+  aggregate:
+    "Review all three combined rules: money, control and credit. Each submitted studio has equal weight; then compare the results.",
   comparison:
     "Compare payouts below. Ask who gained or lost under the new rules.",
   closing: "Give the class time to discuss the questions below before ending.",
@@ -147,7 +149,10 @@ export function HostControls({
   const briefing =
     view.stage === "orientation" || view.stage.endsWith("_briefing");
   const status = briefing
-    ? players.filter((p) => p.acknowledged).length + " understood"
+    ? players.filter((p) => p.acknowledged).length +
+      "/" +
+      players.length +
+      " understood"
     : view.stage === "release"
       ? view.studios.filter((s) => s.release).length +
         "/" +

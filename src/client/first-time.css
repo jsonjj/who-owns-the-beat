@@ -789,3 +789,34 @@
     transition: none;
   }
 }
+
+.redesign-briefing-rules ol {
+  display: grid;
+  gap: 10px;
+  padding-left: 24px;
+}
+.redesign-briefing-rules li {
+  line-height: 1.45;
+}
+.ballot-selection {
+  border-left: 3px solid #9acdba;
+  padding: 9px 12px;
+  background: #27342d;
+  color: #eff6ed;
+  border-radius: 4px;
+}
+.checkpoint-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  text-align: left;
+}
+.checkpoint-list button small {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: inherit;
+  opacity: 1;
+}

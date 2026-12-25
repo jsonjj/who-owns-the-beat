@@ -72,7 +72,8 @@ export const OBJECTIVES: Record<string, string> = {
   ownership:
     "Separate making the music, receiving credit and controlling its value.",
   history: "The record of who actually contributed, and when.",
-  redesign_briefing: "Redesign revenue, control and recognition independently.",
+  redesign_briefing:
+    "Imagine a different music industry. Choose new rules for the same track and fictional award.",
   redesign:
     "Every studio builds one proposal. Approve, request revision or offer an alternative.",
   proposals:
@@ -164,17 +165,43 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
         </p>
       )}
       {view.stage === "redesign_briefing" && (
-        <p>
-          Your facilitator edits the plan. Everyone can suggest changes and
-          approve. A majority of the whole studio is required.
-        </p>
+        <div className="redesign-briefing-rules">
+          <ol>
+            <li>
+              <strong>Money:</strong> split 100% of fictional earnings among the
+              roles.
+            </li>
+            <li>
+              <strong>Control:</strong> decide who has a say over the track, and
+              whether others need permission to reuse it.
+            </li>
+            <li>
+              <strong>Credit:</strong> choose whose contribution is publicly
+              acknowledged.
+            </li>
+          </ol>
+          <p>
+            {me
+              ? "Your studio has one facilitator, selected automatically. You'll see whether you're the facilitator or reviewer when the activity opens."
+              : "One facilitator per studio builds a draft; everyone else reviews it or sends suggestions."}
+          </p>
+          <p>
+            Discuss as a studio. The facilitator shares the plan, a majority
+            approves it, then the facilitator submits. The original release and
+            award stay unchanged.
+          </p>
+        </div>
       )}
       {me && !me.spectator && (
         <button className="primary" onClick={() => void send("player.ack")}>
           {me.acknowledged ? "Understood ✓" : "I understand my next step"}
         </button>
       )}
-      <p className="caption">Wait for the host to start.</p>
+      <p className="caption">
+        {me?.acknowledged
+          ? "You’re ready. Stay here until the host starts the next activity."
+          : "Read the instructions, then tap the button above when you’re ready. The host starts the next activity."}
+      </p>
     </section>
   );
 }
@@ -628,7 +655,14 @@ export function Voting({
   return (
     <section className="ballot-workspace">
       <span className="eyebrow">
-        {judging ? "Host judging" : "Your private ballot"}
+        {judging ? "Host judging" : "Your private ballot"} ·{" "}
+        {step === "first"
+          ? "1 of 3"
+          : step === "second"
+            ? "2 of 3"
+            : step === "review"
+              ? "3 of 3"
+              : "Complete"}
       </span>
       <h1 ref={heading} tabIndex={-1}>
         {step === "first"
@@ -643,10 +677,16 @@ export function Voting({
         <>
           <p>
             {step === "first"
-              ? "Your first choice earns 2 points."
+              ? "Choose first place now, then second place. Your first choice earns 2 points."
               : "Your second choice earns 1 point. Choose a different studio."}{" "}
             Your studio cannot vote for itself.
           </p>
+          {step === "second" && (
+            <p className="ballot-selection">
+              Favorite selected: <strong>{named(ballot.first)}</strong>. Next,
+              choose your runner-up.
+            </p>
+          )}
           {step === "second" && (
             <button
               onClick={() => {
@@ -916,17 +956,27 @@ export function Reveal({
   const checkpoints = (
     <div className="checkpoint-list">
       {[
-        ["First melody", studio.originSnapshot],
-        ["Production", studio.productionSnapshot],
-        ["Final remix", studio.remixSnapshot],
-        ["Published release", studio.release?.music],
-      ].map(([label, music]) => (
+        ["First melody", studio.originSnapshot, "The starting tune"],
+        [
+          "Production",
+          studio.productionSnapshot,
+          "Instruments added to the melody",
+        ],
+        ["Final remix", studio.remixSnapshot, "How the sounds were arranged"],
+        [
+          "Published release",
+          studio.release?.music,
+          "The version everyone heard",
+        ],
+      ].map(([label, music, description]) => (
         <button
           key={label as string}
+          aria-label={`▶ ${label as string}`}
           disabled={!music}
           onClick={() => void preview(music as Music)}
         >
-          ▶ {label as string}
+          <span>▶ {label as string}</span>
+          <small>{description as string}</small>
         </button>
       ))}
     </div>
@@ -969,6 +1019,10 @@ export function Reveal({
               view.stage === "history" ? (
                 <div className="panel">
                   {view.studios.length > 1 && <h2>{studio.name}</h2>}
+                  <p>
+                    Listen in order to hear how each contributor shaped the
+                    track. Open Details to see the contribution record.
+                  </p>
                   {checkpoints}
                 </div>
               ) : (
@@ -1161,13 +1215,26 @@ export function Listening({
     <>
       <div className="section-intro">
         <h1>{solo ? "Your finished track." : "Hear every studio."}</h1>
-        {!solo && <p>Every studio gets equal listening time.</p>}
+        {!solo && (
+          <p>
+            Every studio gets equal listening time.{" "}
+            {host
+              ? "Play each release for the class, then move to the next track."
+              : "Listen to the classroom audio. Use headphones for personal replays, if enabled."}
+          </p>
+        )}
       </div>
       {studio?.release ? (
         <section className="listening-card panel">
           <Cover cover={studio.release.cover} title={studio.release.title} />
           <div>
-            {!solo && <span className="eyebrow">{studio.name}</span>}
+            {!solo && (
+              <span className="eyebrow">
+                {studio.name} · Track{" "}
+                {Math.max(1, view.listeningOrder.indexOf(studio.id) + 1)} of{" "}
+                {view.listeningOrder.length}
+              </span>
+            )}
             <h2>{studio.release.title}</h2>
             <p className="playback-state">
               {playing

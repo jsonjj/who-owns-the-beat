@@ -93,7 +93,7 @@ export function PlayerWorkspace({
     const next = roles.find((r) => r !== part && !partSaved(r));
     if (next) {
       setPart(next);
-      setMessage("Part saved. Next, finish your other instrument.");
+      setMessage(`Part saved. Next, complete your ${ROLE_NAMES[next]} role.`);
     } else setDone(true);
   };
   const editAgain = async () => {
@@ -140,7 +140,11 @@ export function PlayerWorkspace({
           </button>
         </>
       ) : (
-        <p>Ready. Keep exploring while you wait for the host.</p>
+        <p>
+          {view.stage === "origin" && canSource && !roles.includes("melody")
+            ? "Your draft is saved for production. When the host starts that activity, you can share it with your studio."
+            : "Your current task is complete. You can listen to your studio’s track or edit again until the host moves everyone to the next activity."}
+        </p>
       )}
       {!(publisher && view.stage === "release" && studio.release) && (
         <button className="primary" onClick={() => void editAgain()}>
