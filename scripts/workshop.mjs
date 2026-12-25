@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { Resolver } from "node:dns/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -98,6 +99,35 @@ async function assertPortFree(port) {
     probe.listen(port, "127.0.0.1", () => probe.close(done));
   });
 }
+// Some home routers cache NXDOMAIN for fresh quick-tunnel names. Probe the
+// actual HTTPS endpoint with an independent resolver, preserving TLS validation.
+// This never changes DNS settings on the Mac or any participant's device.
+async function publicHealthFallback(base) {
+  const hostname = new URL(base).hostname;
+  const resolver = new Resolver({ timeout: 2000, tries: 1 });
+  resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+  try {
+    const [address] = await resolver.resolve4(hostname);
+    if (!address) return false;
+    const response = runSync(
+      "curl",
+      [
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "5",
+        "--resolve",
+        hostname + ":443:" + address,
+        base + "/api/health",
+      ],
+      { timeout: 6500 },
+    );
+    return JSON.parse(response).ok === true;
+  } catch {
+    return false;
+  }
+}
 async function waitHealthy(base, child, timeout, label) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
@@ -110,6 +140,12 @@ async function waitHealthy(base, child, timeout, label) {
       if (response.ok && (await response.json()).ok === true) return;
     } catch {
       /* Tunnel DNS and server startup may take a moment. */
+    }
+    if (base.startsWith("https://") && (await publicHealthFallback(base))) {
+      console.log(
+        "Public HTTPS verified via independent DNS; local DNS may need time to refresh.",
+      );
+      return;
     }
     await delay(750);
   }
@@ -250,14 +286,16 @@ async function main() {
     );
   }
   console.log("\nWorkshop ready: " + publicUrl + "/");
+  const hostUrl = "http://localhost:" + port + "/";
+  console.log("Host on this Mac: " + hostUrl);
   console.log(
     "Keep this Terminal open. Share only the participant QR/link. Ctrl+C stops both services.",
   );
   if (!flags.has("--no-open") && process.platform === "darwin") {
     try {
-      runSync("open", [publicUrl + "/"]);
+      runSync("open", [hostUrl]);
     } catch {
-      console.log("Open the URL above manually.");
+      console.log("Open the local host URL above manually.");
     }
   }
   while (!stopping) {
