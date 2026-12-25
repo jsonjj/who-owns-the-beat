@@ -26,6 +26,12 @@ Keep it private. Participants need only the QR link or room code, not your key. 
 
 The production server serves the complete frontend and multiplayer backend from one origin. Default binding is **127.0.0.1**, available only on your Mac. Stop with **Ctrl+C**; sessions persist for recovery. No tunnel or other public exposure starts automatically.
 
+## One-command workshop on macOS
+
+Install Node 24, npm and cloudflared once, then run `npm run workshop` in this checkout (or the local `workshop` shortcut if installed). This launcher explicitly starts a temporary public HTTPS tunnel, updates a clean main branch by fast-forward only, installs locked dependencies/builds when needed, opens the reachable HTTPS app, copies the private host key to the clipboard, and keeps the Mac awake. Choose **Host a workshop**, paste the key, create your room and share the participant QR code. No key is embedded in links or printed by the launcher. Keep the terminal open and stop with Ctrl+C; both launched services shut down. The app stays bound to loopback and existing session data stays in its normal data directory.
+
+The URL changes each time the quick tunnel restarts. Rehearse on the venue network and test from a phone on cellular data. Quick tunnels have no uptime guarantee; a named tunnel is preferable for a critical event. The launcher refuses to overwrite local Git changes or use an occupied port. If you have already rehearsed this specific build and want to skip the Git update, use `npm run workshop -- --no-update`. For automation, `--no-open` and `--no-copy` suppress browser and clipboard actions.
+
 ## Development and verification
 
 ```bash
