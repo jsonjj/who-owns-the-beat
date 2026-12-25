@@ -903,3 +903,13 @@
 .redesign-workspace .preset-choices {
   margin: 8px 0;
 }
+
+.redesign-workspace .reuse-rule {
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px solid #74877b;
+  border-radius: 7px;
+}
+.redesign-workspace .reuse-rule:focus-within {
+  border-color: #a4ffe1;
+}

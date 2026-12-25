@@ -267,6 +267,7 @@ export function RedesignWorkspace({
   const [auto, setAuto] = useState(true);
   const [checked, setChecked] = useState<string[]>([]);
   const [previewPreset, setPreviewPreset] = useState("");
+  const [reuseReviewed, setReuseReviewed] = useState(false);
   const [applied, setApplied] = useState<{
     label: string;
     before: Proposal;
@@ -467,6 +468,7 @@ export function RedesignWorkspace({
           data-guide="true"
           onClick={() => {
             const next = preset(previewPreset, studio, view, draft);
+            if (control) setReuseReviewed(false);
             setApplied({
               label: presetLabels[previewPreset],
               before: draft,
@@ -487,7 +489,7 @@ export function RedesignWorkspace({
       <TaskLink
         to={control ? "credit" : "control"}
         primary
-        guide={applied?.control === control}
+        guide={control ? reuseReviewed : applied?.control === false}
       >
         {control ? "Next: choose credit →" : "Next: choose control →"}
       </TaskLink>
@@ -521,14 +523,32 @@ export function RedesignWorkspace({
       {!isPreview(control) && applied?.control === control && (
         <div className="plan-applied" role="status">
           <strong>✓ Applied: {applied.label}</strong>
-          <p>Private draft updated. Continue when ready.</p>
+          <p>
+            {control
+              ? "Decision power updated. Now review the separate reuse rule."
+              : "Private draft updated. Continue when ready."}
+          </p>
+          {control && (
+            <button
+              data-guide={!reuseReviewed}
+              onClick={(e) => {
+                const rule = e.currentTarget
+                  .closest("[data-task-screen]")
+                  ?.querySelector<HTMLElement>(".reuse-rule");
+                rule?.scrollIntoView({ block: "center", behavior: "instant" });
+                rule?.querySelector("select")?.focus({ preventScroll: true });
+              }}
+            >
+              Review reuse rule ↓
+            </button>
+          )}
           <ChangeSummary before={applied.before} after={applied.after} />
         </div>
       )}
       {!isPreview(control) && (
         <h3>
           {control
-            ? "Who has decision power?"
+            ? "A · Who has decision power?"
             : "Choose how to split the money"}
         </h3>
       )}
@@ -579,9 +599,11 @@ export function RedesignWorkspace({
         </TaskLink>
       )}
       {control && !isPreview(control) && (
-        <label>
-          Reuse policy
+        <label className="reuse-rule">
+          B · Reuse policy
           <select
+            aria-label="Reuse policy"
+            onFocus={() => setReuseReviewed(true)}
             value={draft.access}
             onChange={(e) =>
               edit({ ...draft, access: e.target.value as Proposal["access"] })
@@ -683,7 +705,9 @@ export function RedesignWorkspace({
         <>
           <h3>Current allocation</h3>
           <p className="caption">
-            {dirty ? "Your private draft" : "Starting proposed split"}
+            {dirty
+              ? "Your private draft"
+              : "Starting proposal: equal roles, not the original publisher-owned release"}
           </p>
           <ShareBars
             shares={control ? draft.control : draft.revenue}
@@ -790,13 +814,6 @@ export function RedesignWorkspace({
         >
           Reset this split to the shared plan
         </button>
-        <TaskLink
-          to={control ? "control" : "revenue"}
-          primary
-          guide={total === 10000}
-        >
-          Review allocation →
-        </TaskLink>
         {!control && people(draft, true)}
       </div>
     );
@@ -1140,11 +1157,21 @@ export function RedesignWorkspace({
             id: "revenue-custom",
             title: "Set money percentages",
             content: custom(false),
+            footer: (
+              <TaskLink to="revenue" primary guide={revenueTotal === 10000}>
+                Review allocation →
+              </TaskLink>
+            ),
           },
           {
             id: "control-custom",
             title: "Set control percentages",
             content: custom(true),
+            footer: (
+              <TaskLink to="control" primary guide={controlTotal === 10000}>
+                Review allocation →
+              </TaskLink>
+            ),
           },
           {
             id: "reason",

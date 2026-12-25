@@ -2950,8 +2950,7 @@ button.note.on {
 #root
   :is(
     button[data-guide="true"],
-    .release-workspace .task-footer > button.primary,
-    .redesign-workspace .task-footer > button.primary
+    .release-workspace .task-footer > button.primary
   ):enabled {
   outline: 2px solid #a4ffe1;
   outline-offset: 2px;
@@ -2960,8 +2959,7 @@ button.note.on {
   #root
     :is(
       button[data-guide="true"],
-      .release-workspace .task-footer > button.primary,
-      .redesign-workspace .task-footer > button.primary
+      .release-workspace .task-footer > button.primary
     ):enabled:not(:focus-visible) {
     animation: guide-ring 2.6s ease-out infinite;
   }

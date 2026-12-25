@@ -778,6 +778,28 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         })
         .click();
       await page.getByRole("button", { name: "Use this allocation" }).click();
+      if (i === 0) {
+        await page.getByRole("button", { name: "Review reuse rule ↓" }).click();
+        await expect(page.getByLabel("Reuse policy")).toBeFocused();
+        await page
+          .getByRole("button", { name: "Set my own percentages" })
+          .click();
+        await page
+          .getByRole("slider", {
+            name: "Community / open decision power slider",
+          })
+          .press("End");
+        await expect(
+          page.getByLabel("Control percentage for common"),
+        ).toHaveValue("100");
+        await page
+          .getByRole("button", { name: "Reset this split to the shared plan" })
+          .click();
+        await expect(
+          page.getByLabel("Control percentage for common"),
+        ).toHaveValue("0");
+        await page.getByRole("button", { name: "Review allocation →" }).click();
+      }
       await page
         .getByLabel("Reuse policy")
         .selectOption(i === 2 ? "open" : "attribution");
