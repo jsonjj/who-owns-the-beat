@@ -167,8 +167,13 @@ export function HostControls({
             view.stage === "origin" ||
             view.stage === "production" ||
             view.stage === "remix"
-          ? players.filter((p) => p.ready).length + " ready"
-          : view.studios.length + " studios";
+          ? players.filter((p) => p.ready).length +
+            "/" +
+            players.length +
+            " ready"
+          : view.stage === "voting"
+            ? view.ballotCount + "/" + view.eligibleVoters + " ballots"
+            : view.studios.length + " studios";
   const recoveryFields = (
     <>
       <label>
@@ -346,14 +351,15 @@ export function HostControls({
                     </button>
                   )}
                 </div>
-                {(summary.some(
-                  (s) => s.missing.length || s.disconnected.length,
-                ) ||
-                  !!view.helpRequests?.length) && (
-                  <TaskLink to="attention">
-                    Check studios needing attention →
-                  </TaskLink>
-                )}
+                {!["closing", "ended"].includes(view.stage) &&
+                  (summary.some(
+                    (s) => s.missing.length || s.disconnected.length,
+                  ) ||
+                    !!view.helpRequests?.length) && (
+                    <TaskLink to="attention">
+                      Check studios needing attention →
+                    </TaskLink>
+                  )}
                 {issue && (
                   <section className="notice phase-issue" role="alert">
                     <h3>Review before moving on</h3>

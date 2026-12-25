@@ -228,6 +228,19 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       holder(0, "bass").page!.getByRole("region", { name: "Producer editor" }),
     ).toBeVisible();
+    const combinedEditor = holder(0, "bass").page!;
+    const switches = combinedEditor.getByRole("group", {
+      name: "Switch directly between instruments",
+    });
+    await expect(switches).toBeVisible();
+    await switches.getByRole("button", { name: "Chords" }).click();
+    await expect(
+      combinedEditor.getByRole("region", { name: "Harmony Artist editor" }),
+    ).toBeVisible();
+    await switches.getByRole("button", { name: "Bass" }).click();
+    await expect(
+      combinedEditor.getByRole("region", { name: "Producer editor" }),
+    ).toBeVisible();
     await auditScreen(holder(0, "bass").page!, "live-combined-origin");
     await auditScreen(hostPage, "live-host-origin");
     await hostPage.setViewportSize({ width: 1100, height: 850 });
@@ -698,6 +711,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
             "Starting proposal · your facilitator can revise it",
           ),
         ).toBeVisible();
+        await expect(
+          reviewer.page!.getByRole("list", { name: "Proposal steps" }),
+        ).not.toBeVisible();
         await auditScreen(reviewer.page!, "live-redesign-review");
         const other = reviewer.page!;
         await other
@@ -736,6 +752,32 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ).toBeVisible();
         await other
           .getByRole("button", { name: "Back to shared proposal" })
+          .click();
+        await expect(
+          page
+            .getByText("1 teammate suggestion received", { exact: true })
+            .filter({ visible: true }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: "Review suggestions →" })
+          .click();
+        await expect(
+          page.getByRole("heading", { name: /Suggestion from/ }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Adopt in my editor" }).click();
+        await page
+          .getByRole("button", { name: "Review my private plan →" })
+          .click();
+        await expect(
+          page.getByRole("heading", {
+            name: "Your private changes · not shared yet",
+          }),
+        ).toBeVisible();
+        await expect
+          .poll(() => host.view().studios[i].redesign?.draft.revision)
+          .toBe(0);
+        await page
+          .getByRole("button", { name: "← Build our proposal" })
           .click();
         await page
           .getByRole("button", { name: "Set my own percentages" })
@@ -854,6 +896,40 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           name: "Your studio proposal is submitted ✓",
         }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Submit studio proposal" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Request a revision (reopens plan)" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Set my own percentages" }),
+      ).toHaveCount(0);
+      if (i === 0) {
+        await auditScreen(page, "live-redesign-submitted");
+        await page
+          .getByRole("button", { name: "Request a revision (reopens plan)" })
+          .click();
+        await page.getByRole("button", { name: "Money", exact: true }).click();
+        await expect
+          .poll(() => host.view().studios[i].redesign?.submitted)
+          .toBe(false);
+        await page
+          .getByRole("button", { name: "More build a fairer industry options" })
+          .click();
+        await page
+          .getByRole("button", { name: "Share and approve our plan" })
+          .click();
+        await page
+          .getByRole("button", { name: "Approve shared proposal" })
+          .click();
+        await page
+          .getByRole("button", { name: "Submit studio proposal" })
+          .click();
+        await expect
+          .poll(() => host.view().studios[i].redesign?.submitted)
+          .toBe(true);
+      }
     }
     await advance("proposals");
     await expect(

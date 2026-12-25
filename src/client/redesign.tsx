@@ -325,6 +325,20 @@ export function RedesignWorkspace({
     view.results?.find((result) => result.studioId === studio.id)?.prizeCents ||
     0;
   const example = prize || 150000;
+  const suggestions = Object.keys(r.suggestions).length;
+  const hasApproved = r.approvals.includes(view.me.playerId || "");
+  const suggestedReview =
+    facilitator && suggestions > 0 && !r.submitted ? (
+      <div className="suggestion-notice">
+        <strong>
+          {suggestions} teammate suggestion{suggestions === 1 ? "" : "s"}{" "}
+          received
+        </strong>
+        <TaskLink to="approvals" guide>
+          Review suggestions →
+        </TaskLink>
+      </div>
+    ) : null;
   const edit = (next: Proposal) => {
     if (!dirty) setBaseline(r.draft.revision);
     setDraft(next);
@@ -497,6 +511,16 @@ export function RedesignWorkspace({
   const presets = (control: boolean) => (
     <div className="panel">
       {steps(control ? 1 : 0)}
+      {!control && !isPreview(control) && (
+        <>
+          <p className="task-guidance">
+            {facilitator
+              ? "You are the facilitator. Build the studio’s plan, share it, then ask teammates to approve."
+              : "You are editing a private suggestion. Nothing changes for your studio until the facilitator shares a new plan."}
+          </p>
+          {suggestedReview}
+        </>
+      )}
       {!isPreview(control) && (
         <>
           <p className="plan-brief">
@@ -504,8 +528,15 @@ export function RedesignWorkspace({
               "Choose who decides how the track is used. Set a separate reuse rule below."
             ) : (
               <>
-                Split {dollars(example)} in fictional earnings. Preview a split
-                or set your own.
+                {prize ? (
+                  <>Split your studio's {dollars(prize)} fictional award.</>
+                ) : (
+                  <>
+                    Your studio earned $0. Try a hypothetical {dollars(example)}{" "}
+                    payout to compare the rules.
+                  </>
+                )}{" "}
+                Preview a split or set your own.
               </>
             )}
           </p>
@@ -514,7 +545,9 @@ export function RedesignWorkspace({
               {dirty
                 ? "Private draft · not shared"
                 : facilitator
-                  ? "Starting plan · edit then share"
+                  ? r.draft.revision === 0
+                    ? "Starting plan · edit then share"
+                    : `Shared version ${r.draft.revision} · edit to revise`
                   : "Private suggestion · edit then send"}
             </strong>
           </p>
@@ -707,7 +740,9 @@ export function RedesignWorkspace({
           <p className="caption">
             {dirty
               ? "Your private draft"
-              : "Starting proposal: equal roles, not the original publisher-owned release"}
+              : r.draft.revision === 0
+                ? "Starting proposal: equal roles, not the original publisher-owned release"
+                : `Shared version ${r.draft.revision}`}
           </p>
           <ShareBars
             shares={control ? draft.control : draft.revenue}
@@ -838,13 +873,23 @@ export function RedesignWorkspace({
   ) : undefined;
   const sharedReview = (
     <>
-      {steps(3)}
+      {facilitator && !r.submitted && steps(3)}
+      {(!facilitator || r.submitted) && (
+        <p className="form-step">
+          {r.submitted
+            ? "Submitted · shared version " + r.draft.revision
+            : "Review the shared plan · version " + r.draft.revision}
+        </p>
+      )}
+      {suggestedReview}
       <p className="plan-brief">
-        {practice
-          ? "Check all three choices. If you made edits, share and approve them first. Submit to see the outcome."
-          : facilitator
-            ? "Review money, decision power, reuse and credit. Share your private changes to let the studio vote. A new version resets earlier votes. Submit once a majority approves."
-            : "Your facilitator prepares the plan privately. Review the shared version below; you can suggest an alternative, request a change, or approve. Your facilitator submits after enough people agree."}
+        {r.submitted
+          ? "Your studio’s proposal has been submitted. Wait for the host to show the class results. If something needs changing, you can request a revision before the host advances."
+          : practice
+            ? "Check all three choices. If you made edits, share and approve them first. Submit to see the outcome."
+            : facilitator
+              ? "Review money, decision power, reuse and credit. Share your private changes to let the studio vote. A new version resets earlier votes. Submit once a majority approves."
+              : "Your facilitator prepares the plan privately. Review the shared version below; you can suggest an alternative, request a change, or approve. Your facilitator submits after enough people agree."}
       </p>
       {!facilitator && !r.submitted && (
         <div className="plan-context">
@@ -861,7 +906,7 @@ export function RedesignWorkspace({
           <TaskLink to="revenue">Suggest my own changes →</TaskLink>
         </div>
       )}
-      {sharedUpdate && (
+      {!r.submitted && sharedUpdate && (
         <section
           className="panel plan-applied"
           role="status"
@@ -881,13 +926,13 @@ export function RedesignWorkspace({
           />
         </section>
       )}
-      {facilitator && dirty && (
+      {!r.submitted && facilitator && dirty && (
         <section className="panel plan-context">
           <h3>Changes from the shared plan</h3>
           <ChangeSummary before={r.draft} after={draft} />
         </section>
       )}
-      {facilitator && dirty ? (
+      {!r.submitted && facilitator && dirty ? (
         <ProposalCard
           title="Your private changes · not shared yet"
           proposal={draft}
@@ -910,16 +955,44 @@ export function RedesignWorkspace({
                 : `Waiting for ${Math.max(0, required - r.approvals.length)} more approval${required - r.approvals.length === 1 ? "" : "s"}`}
         </h3>
         <p>
-          {r.approvals.length}/{required} approvals · Facilitator:{" "}
+          {r.approvals.length}/{required} approvals needed · Facilitator:{" "}
           {view.players.find((p) => p.id === r.facilitatorId)?.alias}
         </p>
-        {!valid && dirty && (
+        <progress
+          max={required}
+          value={Math.min(required, r.approvals.length)}
+          aria-label="Approvals toward majority"
+        />
+        {r.submitted ? (
+          <div className="submission-status">
+            <strong>
+              {hasApproved
+                ? "You approved this version ✓"
+                : "Studio majority reached ✓"}
+            </strong>
+            <p>
+              Wait for the host to advance. Requesting a change will reopen this
+              proposal.
+            </p>
+            <TaskLink to="revision">Request a revision (reopens plan)</TaskLink>
+          </div>
+        ) : !facilitator && hasApproved ? (
+          <p className="task-guidance">
+            Your approval is saved. Wait for your facilitator to submit, or
+            request a change if needed.
+          </p>
+        ) : !facilitator && r.approvals.length >= required ? (
+          <p className="task-guidance">
+            The majority has approved. Your facilitator can submit now.
+          </p>
+        ) : null}
+        {!r.submitted && !valid && dirty && (
           <p role="alert">
             Money and control must each total 100%. Open Plan options to correct
             the percentages.
           </p>
         )}
-        {dirty && facilitator && (
+        {!r.submitted && dirty && facilitator && (
           <button
             className="primary"
             data-guide="true"
@@ -929,15 +1002,12 @@ export function RedesignWorkspace({
             Share & approve my plan
           </button>
         )}
-        {!dirty || !facilitator ? (
+        {!r.submitted && (!dirty || !facilitator) ? (
           <div className="button-row">
             <button
-              className="primary"
-              disabled={
-                busy ||
-                view.clock.paused ||
-                r.approvals.includes(view.me.playerId || "")
-              }
+              className={hasApproved ? "approval-saved" : "primary"}
+              data-guide={!hasApproved && !view.clock.paused}
+              disabled={busy || view.clock.paused || hasApproved}
               onClick={async () => {
                 const ack = await send(
                   "redesign.approve",
@@ -985,18 +1055,26 @@ export function RedesignWorkspace({
           <TaskLink to="revenue">Edit our proposal</TaskLink>
         )}
         <p role="status">{message}</p>
-        <TaskLink to="approvals">See approval details</TaskLink>
+        <TaskLink to="approvals">
+          See approval details
+          {suggestions
+            ? ` · ${suggestions} suggestion${suggestions === 1 ? "" : "s"}`
+            : ""}
+        </TaskLink>
       </section>
     </>
   );
   return (
     <section className="redesign-workspace">
       <TaskFlow
-        initial={facilitator ? "revenue" : "review"}
+        key={r.submitted ? "submitted" : "editing"}
+        initial={r.submitted ? "review" : facilitator ? "revenue" : "review"}
         label="Build a fairer industry"
         menuText="Plan options"
         compactIntro
-        homeLabel={facilitator ? "Build our proposal" : "Shared proposal"}
+        homeLabel={
+          facilitator && !r.submitted ? "Build our proposal" : "Shared proposal"
+        }
         onChange={(id) => {
           setPreviewPreset("");
           if (
@@ -1020,7 +1098,9 @@ export function RedesignWorkspace({
             : [
                 {
                   id: "review",
-                  title: "Review your studio’s plan",
+                  title: r.submitted
+                    ? "Submitted studio proposal"
+                    : "Review your studio’s plan",
                   content: sharedReview,
                   footer: reviewFooter,
                 },
@@ -1108,7 +1188,9 @@ export function RedesignWorkspace({
             ? [
                 {
                   id: "review",
-                  title: "Share and approve our plan",
+                  title: r.submitted
+                    ? "Submitted studio proposal"
+                    : "Share and approve our plan",
                   content: sharedReview,
                   footer: reviewFooter,
                 },
@@ -1158,9 +1240,15 @@ export function RedesignWorkspace({
             title: "Set money percentages",
             content: custom(false),
             footer: (
-              <TaskLink to="revenue" primary guide={revenueTotal === 10000}>
-                Review allocation →
-              </TaskLink>
+              <>
+                <p className="allocation-footer-status" role="status">
+                  Money allocated: {pct(revenueTotal)}{" "}
+                  {revenueTotal === 10000 ? "✓" : "· must total 100%"}
+                </p>
+                <TaskLink to="revenue" primary guide={revenueTotal === 10000}>
+                  Review allocation →
+                </TaskLink>
+              </>
             ),
           },
           {
@@ -1168,9 +1256,15 @@ export function RedesignWorkspace({
             title: "Set control percentages",
             content: custom(true),
             footer: (
-              <TaskLink to="control" primary guide={controlTotal === 10000}>
-                Review allocation →
-              </TaskLink>
+              <>
+                <p className="allocation-footer-status" role="status">
+                  Control allocated: {pct(controlTotal)}{" "}
+                  {controlTotal === 10000 ? "✓" : "· must total 100%"}
+                </p>
+                <TaskLink to="control" primary guide={controlTotal === 10000}>
+                  Review allocation →
+                </TaskLink>
+              </>
             ),
           },
           {
@@ -1239,6 +1333,7 @@ export function RedesignWorkspace({
             id: "approvals",
             title: "Studio participation",
             description: "Approval status and teammate suggestions",
+            hideHeader: false,
             content: (
               <div className="panel">
                 <p>
@@ -1293,8 +1388,9 @@ export function RedesignWorkspace({
                       proposal={suggestion}
                       title="Suggested model"
                     />
-                    {facilitator && (
+                    {facilitator && !r.submitted && (
                       <button
+                        className="primary"
                         onClick={() => {
                           edit({ ...suggestion, revision: r.draft.revision });
                           setMessage(
@@ -1305,25 +1401,34 @@ export function RedesignWorkspace({
                         Adopt in my editor
                       </button>
                     )}
+                    {facilitator && !r.submitted && (
+                      <TaskLink to="review">Review my private plan →</TaskLink>
+                    )}
                   </div>
                 ))}
                 <p role="status">{message}</p>
-                <button
-                  onClick={() => {
-                    setDraft(r.draft);
-                    setApplied(undefined);
-                    setDirty(false);
-                    clearPrivateDraft(key);
-                    setBaseline(r.draft.revision);
-                    setMessage("Loaded the current shared proposal");
-                  }}
-                >
-                  Discard private changes
-                </button>
+                {!r.submitted && (
+                  <button
+                    onClick={() => {
+                      setDraft(r.draft);
+                      setApplied(undefined);
+                      setDirty(false);
+                      clearPrivateDraft(key);
+                      setBaseline(r.draft.revision);
+                      setMessage("Loaded the current shared proposal");
+                    }}
+                  >
+                    Discard private changes
+                  </button>
+                )}
               </div>
             ),
           },
-        ]}
+        ].filter(
+          (screen) =>
+            !r.submitted ||
+            ["review", "revision", "approvals"].includes(screen.id),
+        )}
       />
     </section>
   );
@@ -1686,9 +1791,33 @@ function Comparison({ view }: { view: RoomView }) {
                               .map((role) => ROLE_NAMES[role])
                               .join(" + ")}
                           </p>
-                          <p className="comparison-amount">
-                            {dollars(a.beforeCents)} →{" "}
-                            <strong>{dollars(a.afterCents)}</strong>
+                          <div className="comparison-payout">
+                            <div>
+                              <span>Original payout</span>
+                              <strong>{dollars(a.beforeCents)}</strong>
+                            </div>
+                            <div>
+                              <span>New payout</span>
+                              <strong>{dollars(a.afterCents)}</strong>
+                            </div>
+                          </div>
+                          <p
+                            className={
+                              a.afterCents > a.beforeCents
+                                ? "payout-gain"
+                                : a.afterCents < a.beforeCents
+                                  ? "payout-loss"
+                                  : "payout-unchanged"
+                            }
+                          >
+                            {a.afterCents === a.beforeCents
+                              ? "No payout change"
+                              : a.afterCents > a.beforeCents
+                                ? "+" +
+                                  dollars(a.afterCents - a.beforeCents) +
+                                  " more"
+                                : dollars(a.beforeCents - a.afterCents) +
+                                  " less"}
                           </p>
                           <p>
                             Control: {pct(a.beforeControl)} →{" "}

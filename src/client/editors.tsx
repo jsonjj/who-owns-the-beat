@@ -509,7 +509,9 @@ export function TrackEditor({
                   )) ||
                     (practice
                       ? "Save only stays here. Next ends this part."
-                      : "Save only stays here. Finish when ready.")}
+                      : privateOnly
+                        ? "Save only keeps your private draft here. Finish marks this part ready for production."
+                        : "Save only updates your studio without finishing. Share/finish when ready.")}
                 </p>
               </>
             ),
@@ -543,7 +545,9 @@ export function TrackEditor({
                         {window.pages}
                       </strong>
                       <small>
-                        {unseen === undefined ? "All seen ✓" : "Plays in order"}
+                        {unseen === undefined
+                          ? "All sections seen ✓"
+                          : "Check every section"}
                       </small>
                     </span>
                     <button
@@ -1138,7 +1142,7 @@ export function RemixEditor({
         <div key={i} className="panel">
           <h3>
             Version {i + 1}
-            {studio.selectedRemix === i ? " · Selected ✓" : ""}
+            {studio.selectedRemix === i ? " · Release choice" : ""}
           </h3>
           <div className="button-row">
             <button
@@ -1154,7 +1158,11 @@ export function RemixEditor({
               aria-pressed={candidate === i}
               onClick={() => setCandidate(i)}
             >
-              {candidate === i ? "Viewing ✓" : "Choose version"}
+              {candidate === i
+                ? editable
+                  ? "Editing this version ✓"
+                  : "Your choice ✓"
+                : "Choose version"}
             </button>
           </div>
         </div>
@@ -1179,7 +1187,8 @@ export function RemixEditor({
           Prefer version {candidate + 1}
         </button>
         <p role="status">
-          {message || "Your preference helps your Remixer choose."}
+          {message ||
+            "Your choice is not sent yet. Use Prefer version to share it; the Remixer decides which version is released."}
         </p>
       </section>
     );

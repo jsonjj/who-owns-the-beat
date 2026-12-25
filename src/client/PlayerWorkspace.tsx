@@ -119,6 +119,15 @@ export function PlayerWorkspace({
     if (ack.ok) setDone(true);
     else setMessage(ack.error || "Your idea is saved; try finishing again.");
   };
+  const savedCount = roles.filter((r) =>
+    practice ? finished.includes(r) : partSaved(r),
+  ).length;
+  const partNames: Record<TrackKind, string> = {
+    melody: "Melody",
+    drums: "Drums",
+    bass: "Bass",
+    harmony: "Chords",
+  };
   const task = done ? (
     <div className="panel task-complete">
       <h2>
@@ -130,7 +139,9 @@ export function PlayerWorkspace({
               ? remixer
                 ? "Remix selected for release."
                 : "Preference sent."
-              : "Shared with your studio."}
+              : publisher && preparing && !canSource
+                ? "Release plan shared ✓"
+                : "Shared with your studio."}
       </h2>
       {view.stage === "release" && studio.release && publisher ? (
         <>
@@ -143,7 +154,9 @@ export function PlayerWorkspace({
         <p>
           {view.stage === "origin" && canSource && !roles.includes("melody")
             ? "Your draft is saved for production. When the host starts that activity, you can share it with your studio."
-            : "Your current task is complete. You can listen to your studio’s track or edit again until the host moves everyone to the next activity."}
+            : publisher && preparing && !canSource
+              ? "Your title and credits are saved. You can revise them now; the release is only locked during the publishing round. Wait for the host to advance."
+              : "Your current task is complete. You can listen to your studio’s track or edit again until the host moves everyone to the next activity."}
         </p>
       )}
       {!(publisher && view.stage === "release" && studio.release) && (
@@ -164,6 +177,40 @@ export function PlayerWorkspace({
     <>
       {canSource && (
         <>
+          {!practice && roles.length > 1 && (
+            <div className="instrument-progress">
+              <p>
+                <strong>
+                  {savedCount}/{roles.length} instruments saved
+                </strong>{" "}
+                · Switch parts any time
+              </p>
+              <div
+                className="part-checklist"
+                role="group"
+                aria-label="Switch directly between instruments"
+              >
+                {roles.map((r) => (
+                  <button
+                    key={r}
+                    aria-pressed={part === r}
+                    className={part === r ? "selected" : ""}
+                    onClick={() => {
+                      if (part !== r) {
+                        stop();
+                        setPart(r);
+                      }
+                    }}
+                  >
+                    {partNames[r]}
+                    {(practice ? finished.includes(r) : partSaved(r))
+                      ? " ✓"
+                      : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {roles.map((kind) => (
             <div
               key={kind}
@@ -230,6 +277,11 @@ export function PlayerWorkspace({
             {studio.release?.title ||
               studio.direction?.title ||
               "Your Publisher is preparing the release."}
+          </p>
+          <p className="task-guidance">
+            Listen once, then request public credit if you want your
+            contribution acknowledged. Your Publisher makes the final release
+            and locks it; finishing this review does not publish the track.
           </p>
           <TaskLink to="listen" primary>
             Listen to our final track →

@@ -299,6 +299,18 @@ export function Branding({
     );
   return (
     <section className="release-workspace">
+      <div className="release-context" role="note">
+        <strong>
+          {view.stage === "release"
+            ? "Publishing round"
+            : "Release plan · editable"}
+        </strong>
+        <span>
+          {view.stage === "release"
+            ? "Check title, cover and public credit. Publishing locks the release."
+            : "Choose a title, cover and credit now. Your team can revise them until the publishing round."}
+        </span>
+      </div>
       <TaskFlow
         label="Release planning"
         menuText="Release options"
@@ -315,6 +327,7 @@ export function Branding({
             content: (
               <div className="panel">
                 <fieldset disabled={view.clock.paused}>
+                  <p className="form-step">1 of 3 · Title & cover</p>
                   <label>
                     Release title
                     <input
@@ -359,6 +372,7 @@ export function Branding({
             content: (
               <div className="panel">
                 <fieldset disabled={view.clock.paused}>
+                  <p className="form-step">2 of 3 · Public credit</p>
                   <label>
                     Who should get credit?
                     <select
@@ -436,11 +450,18 @@ export function Branding({
             ),
             content: (
               <div className="panel release-review">
+                <p className="form-step">
+                  3 of 3 · Check and{" "}
+                  {view.stage === "release" ? "publish" : "share"}
+                </p>
                 <Cover cover={draft.cover} title={draft.title || "Untitled"} />
                 <h3>{draft.title || "Add a title before publishing"}</h3>
                 <div className="button-row review-edit-links">
                   <TaskLink to="identity">Edit title & cover</TaskLink>
                   <TaskLink to="credit">Edit credits</TaskLink>
+                  <TaskLink to="details">
+                    Mood & acknowledgments (optional)
+                  </TaskLink>
                 </div>
                 <p>
                   Credit:{" "}
@@ -640,7 +661,11 @@ export function Voting({
     return (
       <section className="panel">
         <h1>
-          {view.unranked ? "Every studio is celebrated." : "Listen and enjoy."}
+          {view.unranked
+            ? "Every studio is celebrated."
+            : host
+              ? "Collect the class ballots."
+              : "Voting is underway."}
         </h1>
         <p>
           {view.unranked
@@ -649,9 +674,23 @@ export function Voting({
               ? "Participants are choosing their favorite releases."
               : "The host will reveal the results after voting."}
         </p>
-        <span className="tag">
-          {view.ballotCount}/{view.eligibleVoters} ballots received
-        </span>
+        {!view.unranked && (
+          <div className="ballot-progress">
+            <strong>
+              {view.ballotCount}/{view.eligibleVoters} ballots received
+            </strong>
+            <progress
+              max={Math.max(1, view.eligibleVoters)}
+              value={view.ballotCount}
+              aria-label="Ballots received"
+            />
+            <p>
+              {view.ballotCount >= view.eligibleVoters
+                ? "All ballots received. Ready to close voting."
+                : "Waiting for remaining ballots. The host can extend voting if needed."}
+            </p>
+          </div>
+        )}
       </section>
     );
   return (
@@ -1255,7 +1294,10 @@ export function Listening({
               {solo ? "Playback progress" : "Classroom playback progress"}
               <progress max={duration} value={position} />
               <span>
-                {Math.floor(position)} / {Math.ceil(duration)} seconds
+                {position >= duration
+                  ? Math.ceil(duration)
+                  : Math.floor(position)}{" "}
+                / {Math.ceil(duration)} seconds
               </span>
             </label>
             {host ? (
@@ -1295,13 +1337,17 @@ export function Listening({
                       ? solo
                         ? "Pause track"
                         : "Pause classroom playback"
-                      : view.playback.status === "paused"
+                      : position >= duration
                         ? solo
-                          ? "Resume track"
-                          : "Resume classroom playback"
-                        : solo
-                          ? "▶ Play track"
-                          : "▶ Play in classroom"}
+                          ? "▶ Play again"
+                          : "▶ Replay in classroom"
+                        : view.playback.status === "paused"
+                          ? solo
+                            ? "Resume track"
+                            : "Resume classroom playback"
+                          : solo
+                            ? "▶ Play track"
+                            : "▶ Play in classroom"}
                   </button>
                   {solo ? (
                     <button
@@ -1313,6 +1359,11 @@ export function Listening({
                     </button>
                   ) : (
                     <button
+                      data-guide={
+                        position >= duration &&
+                        view.listeningOrder.indexOf(selected) <
+                          view.listeningOrder.length - 1
+                      }
                       onClick={() =>
                         void send("playback.control", { action: "next" })
                       }
@@ -1321,6 +1372,14 @@ export function Listening({
                     </button>
                   )}
                 </div>
+                {!solo && position >= duration && (
+                  <p className="task-guidance">
+                    {view.listeningOrder.indexOf(selected) <
+                    view.listeningOrder.length - 1
+                      ? "Playback complete. Play the next studio when the room is ready."
+                      : "Last track complete. Check the queue for any skipped releases, then explain voting."}
+                  </p>
+                )}
                 {!solo && <TaskLink to="queue">Choose a release</TaskLink>}
                 <p role="status">{status}</p>
               </>
@@ -1330,7 +1389,11 @@ export function Listening({
                 ▶ Personal replay · headphones
               </button>
             ) : (
-              <p>Listen to the classroom speakers. Your device stays silent.</p>
+              <p>
+                {position >= duration
+                  ? "Track finished. Wait for the host to continue."
+                  : "Listen to the classroom speakers. Your device stays silent."}
+              </p>
             )}
           </div>
         </section>

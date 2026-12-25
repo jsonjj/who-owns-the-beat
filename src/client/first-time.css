@@ -913,3 +913,163 @@
 .redesign-workspace .reuse-rule:focus-within {
   border-color: #a4ffe1;
 }
+
+/* First-time multiplayer cues: keep state and next actions visible without
+   adding another layer of navigation. */
+.instrument-progress {
+  flex: 0 0 auto;
+  margin: 0 0 3px;
+}
+.instrument-progress p {
+  margin: 0 0 2px;
+  font-size: 14px;
+  color: var(--fg);
+}
+.player-shell .instrument-progress .part-checklist {
+  margin: 0 0 4px;
+}
+.release-context {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  padding: 8px 10px;
+  margin: 0 0 6px;
+  border-left: 3px solid var(--mint);
+  background: #222e28;
+  color: #e7f2e9;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.release-context strong {
+  color: #aeead8;
+}
+.form-step,
+.task-guidance,
+.stage-requirements {
+  color: #d6e5d9;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.form-step {
+  font-weight: 700;
+  margin: 0 0 10px;
+  color: #aeead8;
+}
+.stage-display .studio-grid progress,
+.consensus progress,
+.ballot-progress progress {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.ballot-progress {
+  margin-top: 16px;
+}
+.suggestion-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 6px 0 10px;
+  border: 1px solid #709e8c;
+  background: #253a31;
+  border-radius: 6px;
+  color: #e4f5ec;
+}
+.suggestion-notice button {
+  min-height: 48px;
+}
+.consensus .approval-saved:disabled {
+  background: #253a31;
+  color: #b7ecd6;
+  border: 1px solid #709e8c;
+  opacity: 1;
+}
+.submission-status {
+  margin: 8px 0;
+  padding: 10px;
+  border-left: 3px solid var(--mint);
+  background: #253a31;
+  color: #e4f5ec;
+}
+.allocation-footer-status {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #d6e5d9;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .chart-list .chart-row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 10px;
+    padding: 12px;
+  }
+  .chart-list .chart-row .rank {
+    grid-row: span 2;
+  }
+  .chart-list .chart-row > div {
+    min-width: 0;
+  }
+  .chart-list .chart-row h2 {
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  .chart-list .chart-row > strong {
+    grid-column: 2;
+    justify-self: start;
+    text-align: left;
+    font-size: 22px;
+  }
+  .release-context {
+    font-size: 14px;
+  }
+  .suggestion-notice button {
+    width: 100%;
+  }
+}
+.comparison-payout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.comparison-payout > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid #626960;
+  background: #202522;
+  border-radius: 5px;
+}
+.comparison-payout span {
+  font-size: 14px;
+  color: #d6e5d9;
+}
+.comparison-payout strong {
+  font-size: clamp(17px, 2vw, 23px);
+  overflow-wrap: anywhere;
+  color: #f5f0df;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-payout > div:last-child {
+  border-color: #78bba4;
+}
+.payout-gain {
+  color: #a9ead3;
+  font-weight: 700;
+}
+.payout-loss {
+  color: #ffb58d;
+  font-weight: 700;
+}
+.payout-unchanged {
+  color: #d6e5d9;
+  font-weight: 700;
+}

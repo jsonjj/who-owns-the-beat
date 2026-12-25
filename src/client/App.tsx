@@ -575,6 +575,49 @@ function Room({
                               /{item.members.length} ready
                               {item.release ? " · Published ✓" : ""}
                             </p>
+                            <progress
+                              aria-label={item.name + " participants ready"}
+                              max={Math.max(1, item.members.length)}
+                              value={
+                                item.members.filter(
+                                  (id) =>
+                                    view.players.find((p) => p.id === id)
+                                      ?.ready,
+                                ).length
+                              }
+                            />
+                            {["origin", "production"].includes(view.stage) && (
+                              <p className="stage-requirements">
+                                {(view.stage === "origin"
+                                  ? (["melody"] as const)
+                                  : ([
+                                      "melody",
+                                      "drums",
+                                      "bass",
+                                      "harmony",
+                                    ] as const)
+                                )
+                                  .map(
+                                    (kind) =>
+                                      ((item.tracks?.[kind]?.notes.length ??
+                                        0) > 0
+                                        ? "✓ "
+                                        : "○ ") +
+                                      {
+                                        melody: "Melody",
+                                        drums: "Drums",
+                                        bass: "Bass",
+                                        harmony: "Chords",
+                                      }[kind],
+                                  )
+                                  .join(" · ")}
+                              </p>
+                            )}
+                            {view.stage === "release" && !item.release && (
+                              <p className="stage-requirements">
+                                Awaiting Publisher
+                              </p>
+                            )}
                           </article>
                         ))}
                       </div>
@@ -762,7 +805,7 @@ function Room({
                             : "Discuss these questions together. Stay here until the host finishes the workshop."}
                       </p>
                     )}
-                    {(!host || view.stage === "ended" || practice) && (
+                    {view.stage === "ended" && (
                       <button className="primary" onClick={onExit}>
                         Leave workshop
                       </button>
