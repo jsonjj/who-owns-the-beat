@@ -754,11 +754,12 @@ function Room({
                       and unequal access to publication?
                     </p>
                     {view.stage === "closing" && (
-                      <p className="caption">
-                        Discuss these questions together.{" "}
-                        {host
-                          ? "Use Finish workshop when the discussion is complete."
-                          : "Stay here until the host finishes the workshop."}
+                      <p>
+                        {practice
+                          ? "Reflect on these questions, then finish the practice session."
+                          : host
+                            ? "Discuss these questions together, then use Finish workshop."
+                            : "Discuss these questions together. Stay here until the host finishes the workshop."}
                       </p>
                     )}
                     {(!host || view.stage === "ended" || practice) && (

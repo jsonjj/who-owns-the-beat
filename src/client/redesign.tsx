@@ -484,7 +484,11 @@ export function RedesignWorkspace({
         </button>
       </div>
     ) : (
-      <TaskLink to={control ? "credit" : "control"} primary guide>
+      <TaskLink
+        to={control ? "credit" : "control"}
+        primary
+        guide={applied?.control === control}
+      >
         {control ? "Next: choose credit →" : "Next: choose control →"}
       </TaskLink>
     );
@@ -495,67 +499,31 @@ export function RedesignWorkspace({
         <>
           <p className="plan-brief">
             {control ? (
-              "Decision power is who gets to decide how the track is used. Choose a split below, and separately choose what permission others need."
+              "Choose who decides how the track is used. Set a separate reuse rule below."
             ) : (
               <>
-                Imagine splitting {dollars(example)} among the people behind
-                this track. Who should get paid? Choose a ready-made split or
-                set your own percentages. This is a new model, not a change to
-                your original results.
+                Split {dollars(example)} in fictional earnings. Preview a split
+                or set your own.
               </>
             )}
           </p>
-        </>
-      )}
-      {!isPreview(control) && (
-        <div className="plan-context">
-          <strong>
-            {dirty
-              ? "Private draft · changes not shared"
-              : facilitator
-                ? "Starting plan · edit, then share"
-                : "Private suggestion · edit, then send"}
-          </strong>
-          <p>
-            Preview a choice, apply it, then continue to the next section. Keep
-            a split if you already agree with it. The initial plan splits shares
-            equally by role, unlike the original publisher-owned release.
+          <p className="plan-edit-state">
+            <strong>
+              {dirty
+                ? "Private draft · not shared"
+                : facilitator
+                  ? "Starting plan · edit then share"
+                  : "Private suggestion · edit then send"}
+            </strong>
           </p>
-        </div>
+        </>
       )}
       {!isPreview(control) && applied?.control === control && (
         <div className="plan-applied" role="status">
           <strong>✓ Applied: {applied.label}</strong>
-          <p>
-            Your private draft has been updated. Next, review the other sections
-            before sharing.
-          </p>
+          <p>Private draft updated. Continue when ready.</p>
           <ChangeSummary before={applied.before} after={applied.after} />
         </div>
-      )}
-      {control && !isPreview(control) && (
-        <label>
-          Reuse policy
-          <select
-            value={draft.access}
-            onChange={(e) =>
-              edit({ ...draft, access: e.target.value as Proposal["access"] })
-            }
-          >
-            <option value="permission">Ask permission</option>
-            <option value="attribution">Reuse with credit</option>
-            <option value="open">Open reuse</option>
-          </select>
-          <small className="rule-example">
-            {
-              {
-                permission: "Anyone sampling your track must ask first.",
-                attribution: "Anyone can sample it if they name the creators.",
-                open: "Anyone can sample it without asking or giving credit.",
-              }[draft.access]
-            }
-          </small>
-        </label>
       )}
       {!isPreview(control) && (
         <h3>
@@ -610,33 +578,45 @@ export function RedesignWorkspace({
           Set my own percentages
         </TaskLink>
       )}
+      {control && !isPreview(control) && (
+        <label>
+          Reuse policy
+          <select
+            value={draft.access}
+            onChange={(e) =>
+              edit({ ...draft, access: e.target.value as Proposal["access"] })
+            }
+          >
+            <option value="permission">Ask permission</option>
+            <option value="attribution">Reuse with credit</option>
+            <option value="open">Open reuse</option>
+          </select>
+          <small className="rule-example">
+            {
+              {
+                permission: "Anyone sampling your track must ask first.",
+                attribution: "Anyone can sample it if they name the creators.",
+                open: "Anyone can sample it without asking or giving credit.",
+              }[draft.access]
+            }
+          </small>
+        </label>
+      )}
       {isPreview(control) && (
         <div className="preset-preview">
           <h3>Preview: {presetLabels[previewPreset]}</h3>
-          <p className="plan-context">
-            Nothing has changed yet. Compare the current and proposed shares,
-            then choose “Use this allocation” to apply it to your private draft.
+          <p className="plan-edit-state">
+            <strong>Preview only · not applied</strong>
           </p>
-          {Object.entries(control ? preview.control : preview.revenue).every(
-            ([k, v]) =>
-              v ===
-              (control ? draft.control : draft.revenue)[k as keyof Shares],
-          ) ? (
-            <p className="plan-brief">
-              This matches your current split. Keep it or try another option.
-            </p>
-          ) : (
-            <p className="plan-brief">
-              {control
-                ? "Only decision power changes. The reuse rule stays the same."
-                : "Proposed payouts from " +
-                  dollars(example) +
-                  " in fictional prize money."}
-            </p>
-          )}
           <p>
-            Each bar shows the proposed share. A white tick marks the previous
-            share when it changes.
+            {Object.entries(control ? preview.control : preview.revenue).every(
+              ([k, v]) =>
+                v ===
+                (control ? draft.control : draft.revenue)[k as keyof Shares],
+            )
+              ? "This matches your current split. Keep it or try another option."
+              : "Before → proposed. The white tick marks the old share."}{" "}
+            Tap “Use this allocation” to apply.
           </p>
           <div className="split-diff">
             {[...ROLES, ...(control ? ["common" as const] : [])].map((role) => {
@@ -716,67 +696,129 @@ export function RedesignWorkspace({
   );
   const custom = (control: boolean) => {
     const shares = control ? draft.control : draft.revenue;
+    const total = control ? controlTotal : revenueTotal;
+    const update = (role: string, percentage: number) => {
+      const value = Math.max(
+        0,
+        Math.min(10000, Math.round(percentage * 100) || 0),
+      );
+      setApplied(undefined);
+      const next = auto
+        ? rebalance(shares, role as keyof typeof shares, value)
+        : { ...shares, [role]: value };
+      edit(
+        control
+          ? { ...draft, control: next as ControlShares }
+          : { ...draft, revenue: next as Shares },
+      );
+    };
     return (
-      <div className="panel">
+      <div className="panel custom-allocation">
         <p className="plan-brief">
-          Type a percentage for each role. With automatic balancing on,
-          increasing one share reduces the others proportionally so the total
-          stays at 100%. Changes are still private.
+          Drag a slider or type an exact percentage. With automatic balancing
+          on, the other shares adjust to keep the total at 100%. Changes are
+          private until you share your plan or send your suggestion.
         </p>
         <ShareBars shares={shares} control={control} />
+        <div className="allocation-total" role="status">
+          <strong>Allocated {pct(total)}</strong>
+          <span>
+            {total === 10000
+              ? "✓ Ready to review"
+              : total < 10000
+                ? pct(10000 - total) + " left to allocate"
+                : pct(total - 10000) + " over the limit"}
+          </span>
+          <progress
+            max={10000}
+            value={Math.min(total, 10000)}
+            aria-label="Total allocation"
+          />
+        </div>
         <label className="check">
           <input
             type="checkbox"
             checked={auto}
             onChange={(e) => setAuto(e.target.checked)}
           />
-          Keep total at 100% by balancing the other shares
+          Automatically balance the other shares
         </label>
-        {Object.entries(shares).map(([role, amount]) => (
-          <label key={role} className="allocation-stepper">
-            {role === "common"
+        {Object.entries(shares).map(([role, amount]) => {
+          const name =
+            role === "common"
               ? "Community / open"
-              : ROLE_NAMES[role as keyof Shares]}
-            <input
-              aria-label={`${control ? "Control" : "Revenue"} percentage for ${role}`}
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              value={amount / 100}
-              onChange={(e) => {
-                const value = Math.max(
-                  0,
-                  Math.min(
-                    10000,
-                    Math.round(Number(e.target.value) * 100) || 0,
-                  ),
-                );
-                setApplied(undefined);
-                const next = auto
-                  ? rebalance(shares, role as keyof typeof shares, value)
-                  : { ...shares, [role]: value };
-                edit(
-                  control
-                    ? { ...draft, control: next as ControlShares }
-                    : { ...draft, revenue: next as Shares },
-                );
-              }}
-            />
-            <span>%</span>
-          </label>
-        ))}
-        <p role="status">
-          Allocated {pct(control ? controlTotal : revenueTotal)} · remaining{" "}
-          {pct(10000 - (control ? controlTotal : revenueTotal))}
-        </p>
-        <TaskLink to={control ? "control" : "revenue"} primary>
+              : ROLE_NAMES[role as keyof Shares];
+          return (
+            <div key={role} className="custom-share-row">
+              <label className="allocation-stepper">
+                {name}
+                <input
+                  aria-label={`${control ? "Control" : "Revenue"} percentage for ${role}`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={amount / 100}
+                  onChange={(e) => update(role, Number(e.target.value))}
+                />
+                <span>%</span>
+              </label>
+              <input
+                className="allocation-slider"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                aria-label={`${name} ${control ? "decision power" : "money"} slider`}
+                aria-valuetext={pct(amount)}
+                value={amount / 100}
+                onChange={(e) => update(role, Number(e.target.value))}
+              />
+            </div>
+          );
+        })}
+        <button
+          onClick={() => {
+            setApplied(undefined);
+            edit(
+              control
+                ? { ...draft, control: { ...r.draft.control } }
+                : { ...draft, revenue: { ...r.draft.revenue } },
+            );
+          }}
+        >
+          Reset this split to the shared plan
+        </button>
+        <TaskLink
+          to={control ? "control" : "revenue"}
+          primary
+          guide={total === 10000}
+        >
           Review allocation →
         </TaskLink>
         {!control && people(draft, true)}
       </div>
     );
   };
+  const reviewFooter = !r.submitted ? (
+    <button
+      className="primary"
+      onClick={(e) => {
+        const target = e.currentTarget
+          .closest(".task-flow")
+          ?.querySelector<HTMLElement>(
+            "[data-task-screen]:not([hidden]) .consensus",
+          );
+        target?.scrollIntoView({ block: "start", behavior: "instant" });
+        target
+          ?.querySelector<HTMLElement>("button:not(:disabled)")
+          ?.focus({ preventScroll: true });
+      }}
+    >
+      Go to approval options ↓
+    </button>
+  ) : undefined;
   const sharedReview = (
     <>
       {steps(3)}
@@ -800,20 +842,14 @@ export function RedesignWorkspace({
               : "Edits are only visible when your facilitator shares a new version. Approval applies to this version only."}
           </p>
           <TaskLink to="revenue">Suggest my own changes →</TaskLink>
-          <button
-            onClick={(e) =>
-              e.currentTarget
-                .closest("[data-task-screen]")
-                ?.querySelector(".consensus")
-                ?.scrollIntoView({ block: "start", behavior: "instant" })
-            }
-          >
-            Go to approval options ↓
-          </button>
         </div>
       )}
       {sharedUpdate && (
-        <section className="panel plan-applied" role="status">
+        <section
+          className="panel plan-applied"
+          role="status"
+          key={sharedUpdate.after.revision}
+        >
           <h3>
             Shared plan changed · version {sharedUpdate.before.revision} →{" "}
             {sharedUpdate.after.revision}
@@ -830,7 +866,7 @@ export function RedesignWorkspace({
       )}
       {facilitator && dirty && (
         <section className="panel plan-context">
-          <h3>Changes compared with the shared plan</h3>
+          <h3>Changes from the shared plan</h3>
           <ChangeSummary before={r.draft} after={draft} />
         </section>
       )}
@@ -969,6 +1005,7 @@ export function RedesignWorkspace({
                   id: "review",
                   title: "Review your studio’s plan",
                   content: sharedReview,
+                  footer: reviewFooter,
                 },
               ]),
           ...(!facilitator
@@ -985,7 +1022,7 @@ export function RedesignWorkspace({
             : []),
           {
             id: "control",
-            title: "2 · Who can use the music?",
+            title: "2 · Who controls the music?",
             content: presets(true),
             footer: presetActions(true),
           },
@@ -1056,6 +1093,7 @@ export function RedesignWorkspace({
                   id: "review",
                   title: "Share and approve our plan",
                   content: sharedReview,
+                  footer: reviewFooter,
                 },
               ]
             : [

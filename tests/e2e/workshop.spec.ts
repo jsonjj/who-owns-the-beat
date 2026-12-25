@@ -743,8 +743,14 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await expect(
           page.getByLabel("Revenue percentage for melody"),
         ).toBeVisible();
+        await page
+          .getByRole("slider", { name: "Originator money slider" })
+          .press("End");
+        await expect(
+          page.getByLabel("Revenue percentage for melody"),
+        ).toHaveValue("100");
         await page.getByLabel("Revenue percentage for melody").fill("30");
-        await auditContrast(page, "live-custom-allocation", true);
+        await auditScreen(page, "live-custom-allocation");
         await expect(
           page.getByText(/Allocated 100%/).filter({ visible: true }),
         ).toBeVisible();

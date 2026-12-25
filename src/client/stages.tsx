@@ -198,9 +198,11 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
         </button>
       )}
       <p className="caption">
-        {me?.acknowledged
-          ? "You’re ready. Stay here until the host starts the next activity."
-          : "Read the instructions, then tap the button above when you’re ready. The host starts the next activity."}
+        {!me || me.spectator
+          ? "Review the instructions together before the host starts the next activity."
+          : me.acknowledged
+            ? "You’re ready. Stay here until the host starts the next activity."
+            : "Read the instructions, then tap the button above when you’re ready. The host starts the next activity."}
       </p>
     </section>
   );
