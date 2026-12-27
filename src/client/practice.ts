@@ -40,7 +40,7 @@ export function startPractice(
     player.studioId = studio.id;
     player.connected = true;
     studio.members = [player.id];
-    studio.tracks = initialMusic().tracks;
+    studio.tracks = initialMusic(musicOf(studio).seed).tracks;
     studio.history.push({
       id: randomId(),
       playerId: "system",

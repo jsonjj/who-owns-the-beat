@@ -8,6 +8,7 @@ import type {
   TrackKind,
 } from "../shared/types";
 import { ROLE_NAMES } from "../shared/types";
+import { editorStarterTrack } from "../shared/domain";
 import type { Send } from "./api";
 import { INSTRUMENTS } from "../audio/instruments";
 export type Preview = ((music: Music) => Promise<void>) & {
@@ -218,7 +219,14 @@ export function TrackEditor({
   onComplete?: () => void;
   practice?: boolean;
 }) {
-  const base = view.ownDrafts?.[kind] ?? studio.tracks?.[kind];
+  const saved = view.ownDrafts?.[kind] ?? studio.tracks?.[kind];
+  const seed = parseInt(studio.id.replace(/-/g, "").slice(0, 7), 16) || 1;
+  const starting =
+    !!saved &&
+    !view.ownDrafts?.[kind] &&
+    saved.revision === 0 &&
+    !saved.notes.length;
+  const base = starting ? editorStarterTrack(saved!, seed) : saved;
   const key =
     "beat.private-track:" + view.id + ":" + view.me.playerId + ":" + kind;
   const legacyKey =
@@ -518,9 +526,11 @@ export function TrackEditor({
             content: (
               <>
                 <p className="editor-hint">
-                  {kind === "harmony"
-                    ? "Choose a group of notes for each section."
-                    : "Tap squares to add or remove sounds."}
+                  {starting && !dirty
+                    ? "Your studio has a random starter. Listen, edit it, or finish to keep it."
+                    : kind === "harmony"
+                      ? "Choose a group of notes for each section."
+                      : "Tap squares to add or remove sounds."}
                 </p>
                 {kind !== "harmony" && (
                   <div className="beat-pagination">

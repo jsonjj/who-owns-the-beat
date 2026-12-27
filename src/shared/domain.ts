@@ -14,6 +14,7 @@ import {
   type Shares,
   type Stage,
   type Studio,
+  type Track,
   type Role,
 } from "./types";
 import {
@@ -36,19 +37,86 @@ export function seededRandom(seed: number): () => number {
   };
 }
 export function initialMusic(seed = 1): Music {
-  const random = seededRandom(seed),
-    scale = [60, 63, 65, 67, 70];
+  const random = seededRandom(seed);
+  const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
   const notes = (
     steps: number[],
     pitch: (step: number, index: number) => number,
     length: number,
+    strength = 0.72,
   ) =>
     steps.map((step, index) => ({
       step,
       pitch: pitch(step, index),
       length,
-      velocity: 0.72,
+      velocity: Math.round((strength + random() * 0.1 - 0.05) * 100) / 100,
     }));
+  // Every groove is original, in the same C minor pentatonic palette and
+  // two-bar grid. Vary both the rhythm and pitch instead of just the timbre.
+  const twoBars = (patterns: number[][], size: number) => [
+    ...pick(patterns),
+    ...pick(patterns).map((step) => step + size),
+  ];
+  const melodySteps = twoBars(
+    [
+      [0, 2, 4, 7],
+      [0, 1, 3, 6],
+      [0, 3, 5, 6],
+      [0, 2, 3, 5, 7],
+      [0, 4, 6],
+      [0, 1, 4, 6, 7],
+    ],
+    8,
+  );
+  const bassSteps = twoBars(
+    [
+      [0, 3, 6],
+      [0, 2, 5],
+      [0, 4, 7],
+      [0, 2, 4, 6],
+      [0, 5],
+      [0, 1, 4, 7],
+    ],
+    8,
+  );
+  const kickSteps = twoBars(
+    [
+      [0, 7, 10],
+      [0, 6, 12],
+      [0, 3, 10, 15],
+      [0, 8, 11],
+      [0, 5, 8, 14],
+      [0, 7, 12],
+    ],
+    16,
+  );
+  const snares = pick([[4, 12], [8], [4, 12, 15]]);
+  const hatSteps = twoBars(
+    [
+      [0, 4, 8, 12],
+      [2, 6, 10, 14],
+      [0, 2, 4, 6, 8, 10, 12, 14],
+      [0, 3, 6, 8, 11, 14],
+      [0, 4, 6, 10, 12, 14],
+    ],
+    16,
+  );
+  const chords = pick([
+    [48, 48, 51, 55],
+    [48, 51, 55, 48],
+    [48, 55, 51, 58],
+    [48, 58, 51, 55],
+    [51, 48, 55, 58],
+    [48, 55, 58, 48],
+    [55, 48, 51, 48],
+    [48, 51, 58, 55],
+    [51, 58, 48, 55],
+    [55, 51, 48, 58],
+    [48, 58, 55, 51],
+    [58, 51, 55, 48],
+  ]);
+  const melodyScale = [60, 63, 65, 67, 70];
+  const bassScale = [36, 39, 41, 43, 46];
   const tracks: Music["tracks"] = {
     melody: {
       kind: "melody",
@@ -56,8 +124,8 @@ export function initialMusic(seed = 1): Music {
       volume: 0.75,
       revision: 0,
       notes: notes(
-        [0, 2, 3, 6, 8, 11, 12, 14],
-        (_s, i) => scale[(i * 3 + Math.floor(random() * 3)) % 5],
+        melodySteps,
+        (step) => (step % 8 === 0 ? pick([60, 63, 67]) : pick(melodyScale)),
         1,
       ),
     },
@@ -67,12 +135,21 @@ export function initialMusic(seed = 1): Music {
       volume: 0.8,
       revision: 0,
       notes: [
-        ...notes([0, 7, 16, 22], () => 0, 1),
-        ...notes([8, 24], () => 1, 1),
-        ...notes([0, 4, 8, 12, 16, 20, 24, 28], () => 2, 1),
-        ...notes([14, 30], () => 3, 1),
-        ...notes([24], () => 4, 1),
-        ...notes([11, 27], () => 5, 1),
+        ...notes(kickSteps, () => 0, 1, 0.85),
+        ...notes(
+          [...snares, ...snares.map((step) => step + 16)],
+          () => pick([1, 1, 4]),
+          1,
+          0.76,
+        ),
+        ...notes(hatSteps, () => 2, 1, 0.44),
+        ...notes(
+          pick([[14, 30], [6, 22], [10, 26], [30], []]),
+          () => 3,
+          1,
+          0.44,
+        ),
+        ...notes(pick([[11, 27], [7, 19, 31], [15, 29], []]), () => 5, 1, 0.55),
       ],
     },
     bass: {
@@ -81,9 +158,10 @@ export function initialMusic(seed = 1): Music {
       volume: 0.7,
       revision: 0,
       notes: notes(
-        [0, 3, 6, 8, 11, 14],
-        (_s, i) => [36, 36, 43, 39, 39, 43][i],
-        2,
+        bassSteps,
+        (step) => (step % 8 === 0 ? pick([36, 39, 43]) : pick(bassScale)),
+        1,
+        0.76,
       ),
     },
     harmony: {
@@ -91,7 +169,7 @@ export function initialMusic(seed = 1): Music {
       instrument: "pad",
       volume: 0.55,
       revision: 0,
-      notes: notes([0, 1, 2, 3], (_s, i) => [48, 48, 51, 55][i], 1),
+      notes: notes([0, 1, 2, 3], (_s, i) => chords[i], 1, 0.65),
     },
   };
   const section = () => ({
@@ -108,6 +186,14 @@ export function initialMusic(seed = 1): Music {
     seed,
   };
 }
+
+/** Provide a private starting pattern only for an untouched, empty part.
+ * Saved silence and saved drafts are deliberate and must never be replaced. */
+export function editorStarterTrack(track: Track, seed: number): Track {
+  if (track.revision !== 0 || track.notes.length) return track;
+  return { ...track, notes: initialMusic(seed).tracks[track.kind].notes };
+}
+
 const roleGroups = (n: number): Role[][] =>
   n === 4
     ? [["melody"], ["drums"], ["bass", "harmony", "remix"], ["publishing"]]

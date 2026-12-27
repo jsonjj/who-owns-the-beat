@@ -3,6 +3,7 @@ import { auditContrast } from "./contrast";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { readFile } from "node:fs/promises";
+import { initialMusic } from "../../src/shared/domain";
 import {
   ROLE_NAMES,
   type Ack,
@@ -284,7 +285,20 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ["melody", "drums", "bass", "harmony"].includes(role),
       )) {
         const region = await editor(participant, kind);
-        await region.getByRole("button", { name: "Try a sample" }).click();
+        await expect(
+          region.getByText("Your studio has a random starter.", {
+            exact: false,
+          }),
+        ).toBeVisible();
+        const studioId = studios[participant.studioIndex];
+        const studioSeed =
+          parseInt(studioId.replace(/-/g, "").slice(0, 7), 16) || 1;
+        const expectedStarter = initialMusic(studioSeed).tracks[kind].notes;
+        // Merely opening the editor never shares the starter.
+        expect(
+          participant.observer.view().studios.find((s) => s.id === studioId)
+            ?.tracks?.[kind].notes,
+        ).toEqual([]);
         if (kind === "melody") {
           await region
             .getByRole("button", { name: "Edit tools", exact: true })
@@ -313,6 +327,15 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
             )
             .toBeGreaterThan(0);
         }
+        await expect
+          .poll(() =>
+            kind === "melody"
+              ? participant.observer
+                  .view()
+                  .studios.find((s) => s.id === studioId)?.tracks?.melody.notes
+              : participant.observer.view().ownDrafts?.[kind]?.notes,
+          )
+          .toEqual(expectedStarter);
       }
     // Combined-role creator can still access the optional early arrangement task.
     const combined = holder(0, "remix").page!;
