@@ -160,9 +160,9 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
       {view.stage === "voting_briefing" && (
         <p>
           Each studio has equal voting weight. Studios with missing votes are
-          disclosed and excluded as voting sources. With three or more competing
-          studios, first, second, and third earn prizes. Ties share the pooled
-          awards.
+          disclosed and excluded as voting sources. Every studio earns its share
+          of the prize pool based on its vote points. First choices count twice;
+          equal scores earn equal shares, to the nearest cent.
         </p>
       )}
       {view.stage === "redesign_briefing" && (
@@ -865,6 +865,10 @@ export function Voting({
   );
 }
 export function Charts({ view }: { view: RoomView }) {
+  const pool = (view.results || []).reduce(
+    (sum, result) => sum + result.prizeCents,
+    0,
+  );
   return (
     <>
       <div className="section-intro">
@@ -877,9 +881,7 @@ export function Charts({ view }: { view: RoomView }) {
         <p>
           {view.unranked
             ? "Unranked workshop · every studio is celebrated."
-            : (view.results?.length || 0) >= 3
-              ? "First, second and third receive fictional awards. Ties share the pooled awards."
-              : "Exact ties share the pooled awards for occupied ranks. These are fictional dollars."}
+            : "The fictional prize pool is shared in proportion to each studio’s voting score. More support means more money."}
         </p>
       </div>
       <div className="chart-list">
@@ -902,7 +904,15 @@ export function Charts({ view }: { view: RoomView }) {
                     : ""}
                 </p>
               </div>
-              <strong>{dollars(result.prizeCents)}</strong>
+              <div>
+                <strong>{dollars(result.prizeCents)}</strong>
+                {pool > 0 && (
+                  <p>
+                    {((100 * result.prizeCents) / pool).toFixed(1)}% of prize
+                    pool
+                  </p>
+                )}
+              </div>
             </article>
           );
         })}
@@ -920,7 +930,8 @@ export function Charts({ view }: { view: RoomView }) {
           <p>
             Source studios have equal influence. Missing source studios are
             excluded rather than treated as zero. Exact fractions determine
-            rankings; rounded display values never break a tie.
+            rankings and proportional awards; rounding to cents preserves the
+            entire prize pool.
           </p>
           <div className="table-scroll">
             <table>

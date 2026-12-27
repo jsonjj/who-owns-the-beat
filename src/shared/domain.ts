@@ -373,36 +373,44 @@ export function scoreRoom(room: Room): Result[] {
         -compareRational(a.score, b.score) ||
         a.studioId.localeCompare(b.studioId),
     );
-  // Three or more studios award the three configured finishing-place prizes.
-  const paidRanks = studios.length === 2 ? 1 : 3;
+  // The legacy three-element prize setting now represents one shared pot.
+  // Preserve exact normalized voting weights, including unequal source sizes.
+  const pot = room.settings.prizes.reduce((sum, value) => sum + value, 0);
+  const totalScore = rows.reduce(
+    (sum, row) => addRational(sum, row.score),
+    rational(0n),
+  );
+  if (totalScore.num === 0n) return base();
+  const quotas = rows.map(({ score }) =>
+    rational(
+      BigInt(pot) * score.num * totalScore.den,
+      score.den * totalScore.num,
+    ),
+  );
+  const cents = quotas.map((q) => Number(q.num / q.den));
+  const remainderOrder = quotas
+    .map((q, i) => ({ i, remainder: rational(q.num % q.den, q.den) }))
+    .sort(
+      (a, b) =>
+        -compareRational(a.remainder, b.remainder) ||
+        rows[a.i].studioId.localeCompare(rows[b.i].studioId),
+    );
+  const left = pot - cents.reduce((sum, value) => sum + value, 0);
+  for (let i = 0; i < left; i++) cents[remainderOrder[i].i]++;
   const results: Result[] = [];
-  for (let start = 0; start < rows.length;) {
-    let end = start + 1;
-    while (
-      end < rows.length &&
-      compareRational(rows[start].score, rows[end].score) === 0
-    )
-      end++;
-    const tied = rows.slice(start, end);
-    let pooled = 0;
-    for (let rank = start; rank < end; rank++)
-      if (rank < paidRanks) pooled += room.settings.prizes[rank] ?? 0;
-    const cents = largestRemainder(
-      pooled,
-      tied.map(() => 1),
-    );
-    tied.forEach((row, i) =>
-      results.push({
-        studioId: row.studioId,
-        rank: start + 1,
-        score: { num: String(row.score.num), den: String(row.score.den) },
-        rawPoints: row.rawPoints,
-        prizeCents: cents[i],
-        missingSourceStudios: row.missing,
-      }),
-    );
-    start = end;
-  }
+  let rank = 1;
+  rows.forEach((row, i) => {
+    if (i > 0 && compareRational(rows[i - 1].score, row.score) !== 0)
+      rank = i + 1;
+    results.push({
+      studioId: row.studioId,
+      rank,
+      score: { num: String(row.score.num), den: String(row.score.den) },
+      rawPoints: row.rawPoints,
+      prizeCents: cents[i],
+      missingSourceStudios: row.missing,
+    });
+  });
   return results;
 }
 const shares = (values: number[]): Shares =>

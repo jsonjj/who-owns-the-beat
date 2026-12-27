@@ -533,28 +533,38 @@ export default function Home({
               {
                 id: "prizes",
                 menu: false,
-                title: "Fictional prize amounts",
+                title: "Fictional prize pool",
                 content: (
                   <>
-                    {prizes.map((prize, i) => (
-                      <label key={i}>
-                        Rank {i + 1} award ($)
-                        <input
-                          type="number"
-                          min="0"
-                          max="1000000"
-                          step=".01"
-                          value={prize}
-                          onChange={(e) =>
-                            setPrizes(
-                              prizes.map((p, index) =>
-                                index === i ? Number(e.target.value) : p,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
-                    ))}
+                    <p>
+                      Every studio earning vote points receives its proportional
+                      share of this total. Larger vote shares earn more money.
+                    </p>
+                    <label>
+                      Total prize pool ($)
+                      <input
+                        type="number"
+                        min="0"
+                        max="3000000"
+                        step=".01"
+                        value={
+                          Math.round(
+                            prizes.reduce((sum, p) => sum + p, 0) * 100,
+                          ) / 100
+                        }
+                        onChange={(e) => {
+                          const total = Math.max(
+                            0,
+                            Math.min(3000000, Number(e.target.value)),
+                          );
+                          setPrizes([
+                            Math.min(total, 1000000),
+                            Math.min(Math.max(total - 1000000, 0), 1000000),
+                            Math.max(total - 2000000, 0),
+                          ]);
+                        }}
+                      />
+                    </label>
                     <TaskLink to="workshop" primary>
                       Back to workshop options →
                     </TaskLink>

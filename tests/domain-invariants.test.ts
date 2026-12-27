@@ -209,7 +209,7 @@ it("supports equal-person allocations and aggregate role-first money conservatio
     );
   }
 });
-it("keeps exact rational ties and configured top-three prize money across randomized complete ballots", () => {
+it("keeps exact rational ties and configured proportional prize money across randomized complete ballots", () => {
   const rng = seededRandom(188);
   for (let trial = 0; trial < 30; trial++) {
     const room = makeRoom(

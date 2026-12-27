@@ -219,7 +219,7 @@ describe("studio-normalized score and prize allocation", () => {
     expect(result.map((x) => x.rank)).toEqual([1, 1, 1]);
     expect(result.map((x) => x.prizeCents)).toEqual([100000, 100000, 100000]);
   });
-  it("awards distinct positive first, second and third prizes in a three-studio workshop", () => {
+  it("awards distinct positive proportional prizes in a three-studio workshop", () => {
     const r = room([4, 4, 4]);
     r.ballots = r.players.map((p) => {
       const index = Number(p.id.slice(1));
@@ -242,11 +242,53 @@ describe("studio-normalized score and prize allocation", () => {
     expect(
       result.map((x) => [x.studioId, x.rank, x.rawPoints, x.prizeCents]),
     ).toEqual([
-      ["a", 1, 15, 150000],
+      ["a", 1, 15, 125000],
       ["b", 2, 12, 100000],
-      ["c", 3, 9, 50000],
+      ["c", 3, 9, 75000],
     ]);
     expect(result.reduce((sum, x) => sum + x.prizeCents, 0)).toBe(300000);
+  });
+  it("pays every scored studio in larger workshops, not only the top three", () => {
+    const r = room([4, 4, 4, 4, 4, 4]);
+    r.judged = true;
+    r.judging = ["b", "c", "d", "e", "f"].map((second, i) => ({
+      playerId: `judge-${i}`,
+      studioId: "",
+      first: "a",
+      second,
+    }));
+    const result = scoreRoom(r);
+    expect(result.find((x) => x.studioId === "a")?.prizeCents).toBe(200000);
+    expect(
+      result.filter((x) => x.studioId !== "a").map((x) => x.prizeCents),
+    ).toEqual([20000, 20000, 20000, 20000, 20000]);
+    expect(result.reduce((sum, x) => sum + x.prizeCents, 0)).toBe(300000);
+  });
+  it("allocates proportional money in a six-studio student vote with dominant support", () => {
+    const r = room([4, 4, 4, 4, 4, 4]);
+    r.ballots = r.players.map((p) => {
+      const first = p.studioId === "a" ? "b" : "a";
+      const other = r.studios
+        .map((s) => s.id)
+        .filter((id) => id !== p.studioId && id !== first);
+      const second = other[Number(p.id.slice(1)) % other.length];
+      return { playerId: p.id, studioId: p.studioId!, first, second };
+    });
+    const result = scoreRoom(r);
+    expect(result[0]).toMatchObject({
+      studioId: "a",
+      rawPoints: 40,
+      prizeCents: 166667,
+    });
+    expect(result.every((x) => x.prizeCents > 0)).toBe(true);
+    expect(result.reduce((sum, x) => sum + x.prizeCents, 0)).toBe(300000);
+  });
+  it("allocates zero to a zero-score studio and conserves odd cents", () => {
+    const r = room([4, 4, 4, 4, 4]);
+    r.settings.prizes = [100, 0, 1];
+    r.judged = true;
+    r.judging = [{ playerId: "judge", studioId: "", first: "a", second: "b" }];
+    expect(scoreRoom(r).map((x) => x.prizeCents)).toEqual([67, 34, 0, 0, 0]);
   });
   it("discloses missing source studios and averages only eligible ballots", () => {
     const r = room([4, 4, 4]);
@@ -264,7 +306,7 @@ describe("studio-normalized score and prize allocation", () => {
       missingSourceStudios: [],
     });
   });
-  it("pools a tie across a paid and unpaid cutoff without adding money", () => {
+  it("splits the full pot for tied judged studios", () => {
     const r = room([4, 4]);
     r.judged = true;
     r.judging = [
@@ -272,8 +314,8 @@ describe("studio-normalized score and prize allocation", () => {
       { playerId: "cohost", studioId: "", first: "b", second: "a" },
     ];
     expect(scoreRoom(r).map((x) => [x.rank, x.prizeCents])).toEqual([
-      [1, 75000],
-      [1, 75000],
+      [1, 150000],
+      [1, 150000],
     ]);
   });
   it("does not rank when a candidate has no eligible source data", () => {
