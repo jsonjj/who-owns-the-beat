@@ -160,8 +160,9 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
       {view.stage === "voting_briefing" && (
         <p>
           Each studio has equal voting weight. Studios with missing votes are
-          disclosed and excluded as voting sources. Ties share the pooled
-          prizes.
+          disclosed and excluded as voting sources. With three or more competing
+          studios, first, second, and third earn prizes. Ties share the pooled
+          awards.
         </p>
       )}
       {view.stage === "redesign_briefing" && (
@@ -876,7 +877,9 @@ export function Charts({ view }: { view: RoomView }) {
         <p>
           {view.unranked
             ? "Unranked workshop · every studio is celebrated."
-            : "Exact ties share the pooled awards for occupied ranks. These are fictional dollars."}
+            : (view.results?.length || 0) >= 3
+              ? "First, second and third receive fictional awards. Ties share the pooled awards."
+              : "Exact ties share the pooled awards for occupied ranks. These are fictional dollars."}
         </p>
       </div>
       <div className="chart-list">

@@ -373,7 +373,8 @@ export function scoreRoom(room: Room): Result[] {
         -compareRational(a.score, b.score) ||
         a.studioId.localeCompare(b.studioId),
     );
-  const paidRanks = studios.length === 2 ? 1 : studios.length === 3 ? 2 : 3;
+  // Three or more studios award the three configured finishing-place prizes.
+  const paidRanks = studios.length === 2 ? 1 : 3;
   const results: Result[] = [];
   for (let start = 0; start < rows.length;) {
     let end = start + 1;

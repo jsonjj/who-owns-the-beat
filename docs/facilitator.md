@@ -4,7 +4,7 @@
 
 Celebrate musical creativity, Black cultural identity, collaboration and joy while examining how institutions distinguish creating, receiving recognition, controlling access and getting paid. Explain that the game includes unequal fictional rules revealed in stages. No real money or intellectual-property transfer occurs. Participants may use aliases, work visually without listening, choose a less audio-dependent role, or spectate without explanation.
 
-The framing in the supplied brief draws on Matthew D. Morrison's *Blacksound: Making Race and Popular Music in the United States*, especially the introduction's discussion of Mama Lou and Henry J. Sayers. The presenters should verify the account and choose exact academic references themselves. Do not invent quotations, page numbers or revenue splits. Distinguish the book's Blacksound argument from the diverse Black sounds of the diaspora. Neither cultural sharing nor Black music is one uniform practice. The workshop is not a reenactment of racial oppression and does not assign racial identities or ask for stereotyped performances.
+The framing in the supplied brief draws on Matthew D. Morrison's _Blacksound: Making Race and Popular Music in the United States_, especially the introduction's discussion of Mama Lou and Henry J. Sayers. The presenters should verify the account and choose exact academic references themselves. Do not invent quotations, page numbers or revenue splits. Distinguish the book's Blacksound argument from the diverse Black sounds of the diaspora. Neither cultural sharing nor Black music is one uniform practice. The workshop is not a reenactment of racial oppression and does not assign racial identities or ask for stereotyped performances.
 
 ## Before the room arrives
 
@@ -48,3 +48,5 @@ Pause and explain the failure. Use printed role cards, each studio's simple clap
 ## After the workshop
 
 Ask before sharing any music, names or feedback. Export locally for teaching/recovery with aliases removed by default; review all free text and titles for identifiers. End or delete the local session, clean up browser drafts on participant devices as appropriate, and stop server/tunnel separately. Record actual rehearsal/runtime and any accessibility/network/audio failures so the next session improves.
+
+For three or more competing studios, the configured first-, second- and third-place fictional awards are all available. With three studios and distinct ranks, every studio earns an award. Ties share the awards for the occupied ranks. Two-studio judged mode still pays only first place, and unranked mode awards nothing.

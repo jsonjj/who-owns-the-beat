@@ -636,7 +636,7 @@ it("runs mixed 4/5/6 studios through real sockets, persistent recovery, staged r
   }
   expect(
     projector.state.results!.reduce((sum, r) => sum + r.prizeCents, 0),
-  ).toBe(250000);
+  ).toBe(300000);
   await next("closing");
   await next("ended");
   expect(host.state.stage).toBe("ended");

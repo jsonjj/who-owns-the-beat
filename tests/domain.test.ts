@@ -217,7 +217,36 @@ describe("studio-normalized score and prize allocation", () => {
       ["a", "b", "c"].map((id) => [id, { num: "3", den: "2" }]),
     );
     expect(result.map((x) => x.rank)).toEqual([1, 1, 1]);
-    expect(result.map((x) => x.prizeCents)).toEqual([83334, 83333, 83333]);
+    expect(result.map((x) => x.prizeCents)).toEqual([100000, 100000, 100000]);
+  });
+  it("awards distinct positive first, second and third prizes in a three-studio workshop", () => {
+    const r = room([4, 4, 4]);
+    r.ballots = r.players.map((p) => {
+      const index = Number(p.id.slice(1));
+      const first =
+        p.studioId === "a"
+          ? index === 3
+            ? "c"
+            : "b"
+          : p.studioId === "b"
+            ? "a"
+            : index === 3
+              ? "b"
+              : "a";
+      const second = ["a", "b", "c"].find(
+        (id) => id !== p.studioId && id !== first,
+      )!;
+      return { playerId: p.id, studioId: p.studioId!, first, second };
+    });
+    const result = scoreRoom(r);
+    expect(
+      result.map((x) => [x.studioId, x.rank, x.rawPoints, x.prizeCents]),
+    ).toEqual([
+      ["a", 1, 15, 150000],
+      ["b", 2, 12, 100000],
+      ["c", 3, 9, 50000],
+    ]);
+    expect(result.reduce((sum, x) => sum + x.prizeCents, 0)).toBe(300000);
   });
   it("discloses missing source studios and averages only eligible ballots", () => {
     const r = room([4, 4, 4]);
