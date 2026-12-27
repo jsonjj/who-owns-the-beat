@@ -141,7 +141,7 @@ export function PlayerWorkspace({
                 : "Preference sent."
               : publisher && preparing && !canSource
                 ? "Release plan shared ✓"
-                : "Shared with your studio."}
+                : "Your task is complete ✓"}
       </h2>
       {view.stage === "release" && studio.release && publisher ? (
         <>
@@ -160,12 +160,12 @@ export function PlayerWorkspace({
         </p>
       )}
       {!(publisher && view.stage === "release" && studio.release) && (
-        <button className="primary" onClick={() => void editAgain()}>
-          Return to my task
-        </button>
+        <button onClick={() => void editAgain()}>Edit my saved task</button>
       )}
       <div className="button-row">
-        <TaskLink to="listen">Listen to our track</TaskLink>
+        <TaskLink to="listen" primary guide>
+          Listen to our track
+        </TaskLink>
         {!practice && <TaskLink to="notes">Help my studio</TaskLink>}
         {plannedRemix && <TaskLink to="remix-plan">Plan my remix</TaskLink>}
         {plannedRelease && (

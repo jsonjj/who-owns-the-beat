@@ -3516,3 +3516,339 @@ button.note.on {
     overflow: auto;
   }
 }
+
+/* Direct, compact proposal builder: decisions first, details on demand. */
+#root .simple-redesign .task-pages {
+  min-width: 0;
+}
+#root .simple-plan-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 2px 10px;
+}
+#root .simple-plan-card p {
+  margin: 0;
+  line-height: 1.35;
+}
+#root .simple-plan-card .simple-plan-steps {
+  margin: 0;
+}
+#root .simple-plan-state,
+#root .simple-instruction {
+  color: #e8efe8;
+  font-size: 15px;
+  line-height: 1.35;
+  margin: 0;
+}
+#root .simple-plan-state {
+  font-weight: 600;
+}
+#root .simple-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#root .simple-choice-grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px 10px;
+  text-align: left;
+  line-height: 1.2;
+  color: #f0f4eb;
+  background: #313a32;
+  border: 1px solid #88978b;
+  overflow-wrap: anywhere;
+}
+#root .simple-choice-grid button small {
+  font-size: 14px;
+  color: #dfe9df;
+  font-weight: 500;
+  opacity: 1;
+}
+#root .simple-choice-grid button[aria-pressed="true"] {
+  background: #b5edce;
+  color: #132b20;
+  border: 2px solid #b5edce;
+}
+#root .simple-choice-grid button[aria-pressed="true"] small {
+  color: #244031;
+}
+#root .simple-payout {
+  background: #242f28;
+  color: #f2f6ee;
+  border: 1px solid #647468;
+  border-radius: 12px;
+  padding: 10px;
+  min-width: 0;
+}
+#root .simple-payout-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+#root .simple-payout > small {
+  display: block;
+  color: #d5e6d9;
+  font-size: 14px;
+  margin: 5px 0;
+}
+#root .simple-payout .person-shares {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin-top: 5px;
+}
+#root .simple-payout .person-shares > div {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 5px 0;
+  border-bottom: 1px solid #58675d;
+}
+#root .simple-payout .person-shares span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 15px;
+}
+#root .simple-payout .person-shares small {
+  display: block;
+  font-size: 14px;
+  color: #cfe3d6;
+  opacity: 1;
+}
+#root .simple-payout .person-shares strong {
+  color: #b5edce;
+  white-space: nowrap;
+  font-size: 16px;
+}
+#root .simple-plan-details,
+#root .simple-update {
+  min-width: 0;
+  background: #252e27;
+  color: #edf2e9;
+  border: 1px solid #69796b;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+#root .simple-plan-details summary,
+#root .simple-update summary {
+  display: list-item;
+  align-content: center;
+  line-height: 1.2;
+  font-weight: 700;
+  cursor: pointer;
+  color: #e7f4e9;
+}
+#root .simple-plan-details[open],
+#root .simple-update[open] {
+  padding-bottom: 10px;
+}
+#root .simple-plan-details .custom-share-row {
+  margin: 8px 0;
+  min-width: 0;
+}
+#root .simple-reuse {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #798d7c;
+  border-radius: 8px;
+  background: #26342c;
+}
+#root .simple-reuse label {
+  font-weight: 700;
+  color: #f1f6ed;
+}
+#root .simple-reuse small {
+  color: #dce9e0;
+  font-size: 14px;
+}
+#root .simple-credit-actions,
+#root .simple-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#root .simple-credit-actions button,
+#root .simple-secondary-actions button {
+  flex: 1 1 130px;
+}
+#root .simple-credit-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#root .simple-credit-checks label {
+  background: #303a32;
+  color: #f0f5ef;
+  min-height: 48px;
+  padding: 7px;
+  border: 1px solid #718274;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+#root .simple-credit-checks input {
+  flex: 0 0 22px;
+}
+#root .simple-review-status {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  background: #344c3b;
+  color: #edf7ed;
+  border-radius: 8px;
+}
+#root .simple-review-status small,
+#root .simple-review-rules small {
+  font-size: 14px;
+  color: #d5e4d9;
+  opacity: 1;
+}
+#root .simple-review-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#root .simple-review-rules > div {
+  display: grid;
+  gap: 3px;
+  background: #303b32;
+  padding: 8px;
+  min-width: 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#root .simple-review-rules > div:last-child {
+  grid-column: 1/-1;
+}
+#root .simple-vote {
+  display: grid;
+  gap: 5px;
+  background: #29392f;
+  border-radius: 8px;
+  padding: 10px;
+}
+#root .simple-vote progress {
+  width: 100%;
+}
+#root .simple-plan-feedback:empty {
+  display: none;
+}
+#root .simple-vote-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  border-bottom: 1px solid #7b897d;
+}
+#root .simple-suggestion {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #798d7c;
+  border-radius: 8px;
+  padding: 10px;
+}
+#root .simple-redesign .task-footer {
+  display: grid;
+  gap: 5px;
+}
+#root .simple-redesign .task-footer button {
+  width: 100%;
+}
+#root .simple-redesign .task-footer .simple-plan-state {
+  text-align: center;
+}
+#root .payout-table,
+#root .payout-table table {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+#root .payout-table table {
+  table-layout: fixed;
+}
+#root .payout-table :is(th, td, caption) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#root .task-complete > .cover {
+  width: min(100%, 300px);
+  margin-inline: auto;
+}
+@media (max-width: 375px) {
+  #root .simple-choice-grid button {
+    min-height: 74px;
+    padding: 6px;
+  }
+  #root .simple-payout .person-shares {
+    gap: 4px;
+  }
+  #root .simple-credit-checks label {
+    font-size: 14px;
+  }
+}
+
+/* Instant foreground/background changes avoid an unreadable mid-transition. */
+#root .simple-choice-grid button,
+#root .simple-plan-steps button {
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+#root .simple-choice-grid button small {
+  transition: none;
+}
+#root .simple-payout .person-shares {
+  margin: 5px 0 0;
+}
+#root .simple-payout .person-shares:has(> div:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .simple-payout .person-shares > div {
+  padding: 3px 0;
+  background: transparent;
+}
+#root .simple-payout .person-shares small {
+  margin-top: 0;
+}
+#root .simple-plan-card .simple-credit-checks {
+  margin: 0;
+}
+
+#root .simple-review-votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#root .simple-review-votes progress {
+  flex: 1;
+  min-width: 75px;
+  max-width: 220px;
+}
+#root .simple-review-footer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#root .simple-review-footer-actions button {
+  padding: 6px;
+  font-size: 15px;
+  line-height: 1.2;
+}

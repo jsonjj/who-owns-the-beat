@@ -602,27 +602,20 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   ).toBeVisible();
   await expect(page.getByTestId("advance-phase")).toHaveCount(0);
   await auditScreen(page, "solo-11-money");
-  await page.getByText("See example payouts", { exact: true }).click();
   await expect(page.locator(".person-shares strong:visible")).toContainText(
     "$1,500.00",
   );
-  await page.getByText("See example payouts", { exact: true }).click();
   await page.getByRole("button", { name: "Equal people", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Current allocation" }),
-  ).not.toBeVisible();
-  await auditScreen(page, "solo-12-preset-preview");
-  await expect(page.locator(".proposed-cash:visible")).toHaveCount(6);
-  await page.getByRole("button", { name: "Keep current allocation" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Current allocation" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Equal people", exact: true }).click();
-  await page.getByRole("button", { name: "Use this allocation" }).click();
+    page.getByRole("button", { name: "Equal people", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await auditScreen(page, "solo-12-money-selected");
   await page.getByRole("button", { name: "Next: choose control →" }).click();
   await auditScreen(page, "solo-13-control");
-  await page.getByRole("button", { name: "All contributors" }).click();
-  await page.getByRole("button", { name: "Use this allocation" }).click();
+  await page
+    .getByRole("button", { name: "All contributors", exact: true })
+    .click();
+  await page.getByLabel("Reuse policy").selectOption("attribution");
   await page.getByRole("button", { name: "Next: choose credit →" }).click();
   await auditScreen(page, "solo-14-credit");
   await page.getByRole("button", { name: "Credit everyone" }).click();

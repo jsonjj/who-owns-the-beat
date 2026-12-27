@@ -250,7 +250,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     const editor = async (participant: Participant, kind: TrackKind) => {
       const page = participant.page!;
       const returnButton = page.getByRole("button", {
-        name: "Return to my task",
+        name: "Edit my saved task",
       });
       if (await returnButton.isVisible()) {
         await returnButton.click();
@@ -315,7 +315,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
             .click();
           await expect(
             participant.page!.getByRole("heading", {
-              name: "Shared with your studio.",
+              name: "Your task is complete ✓",
             }),
           ).toBeVisible();
         } else {
@@ -729,16 +729,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         }),
       ).toBeVisible();
       if (i === 0) {
-        await expect(
-          reviewer.page!.getByText(
-            "Starting proposal · your facilitator can revise it",
-          ),
-        ).toBeVisible();
-        await expect(
-          reviewer.page!.getByRole("list", { name: "Proposal steps" }),
-        ).not.toBeVisible();
-        await auditScreen(reviewer.page!, "live-redesign-review");
         const other = reviewer.page!;
+        await expect(
+          other.getByText("Starting plan · ready for discussion"),
+        ).toBeVisible();
+        await auditScreen(other, "live-redesign-review");
         await other
           .getByRole("button", { name: "Suggest my own changes →" })
           .click();
@@ -746,16 +741,8 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           .getByRole("button", { name: "Equal people", exact: true })
           .click();
         await expect(
-          other.getByRole("heading", { name: "Preview: Equal people" }),
-        ).toBeVisible();
-        await other
-          .getByRole("button", { name: "Use this allocation" })
-          .click();
-        await expect(
-          other
-            .getByText("✓ Applied: Equal people", { exact: true })
-            .filter({ visible: true }),
-        ).toBeVisible();
+          other.getByRole("button", { name: "Equal people", exact: true }),
+        ).toHaveAttribute("aria-pressed", "true");
         expect(host.view().studios[i].redesign?.draft.revision).toBe(0);
         await other
           .getByRole("button", { name: "Next: choose control →" })
@@ -769,13 +756,10 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await other.getByRole("button", { name: "Send my suggestion" }).click();
         await expect(
           other
-            .getByRole("region", { name: "Build a fairer industry" })
             .getByRole("status")
-            .filter({ hasText: "Suggestion sent to your facilitator ✓" }),
+            .filter({ hasText: "Suggestion sent to your facilitator ✓" })
+            .filter({ visible: true }),
         ).toBeVisible();
-        await other
-          .getByRole("button", { name: "Back to shared proposal" })
-          .click();
         await expect(
           page
             .getByText("1 teammate suggestion received", { exact: true })
@@ -787,27 +771,18 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await expect(
           page.getByRole("heading", { name: /Suggestion from/ }),
         ).toBeVisible();
-        await page.getByRole("button", { name: "Adopt in my editor" }).click();
         await page
-          .getByRole("button", { name: "Review my private plan →" })
+          .getByRole("button", { name: "Adopt suggestion & review" })
           .click();
         await expect(
-          page.getByRole("heading", {
-            name: "Your private changes · not shared yet",
-          }),
+          page.getByText("Private plan · share to start voting"),
         ).toBeVisible();
-        await expect
-          .poll(() => host.view().studios[i].redesign?.draft.revision)
-          .toBe(0);
+        expect(host.view().studios[i].redesign?.draft.revision).toBe(0);
+        await page.getByRole("button", { name: "1 Money" }).click();
         await page
-          .getByRole("button", { name: "← Build our proposal" })
+          .getByText("Customize percentages (optional)", { exact: true })
+          .filter({ visible: true })
           .click();
-        await page
-          .getByRole("button", { name: "Set my own percentages" })
-          .click();
-        await expect(
-          page.getByLabel("Revenue percentage for melody"),
-        ).toBeVisible();
         await page
           .getByRole("slider", { name: "Originator money slider" })
           .press("End");
@@ -817,37 +792,33 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await page.getByLabel("Revenue percentage for melody").fill("30");
         await auditScreen(page, "live-custom-allocation");
         await expect(
-          page.getByText(/Allocated 100%/).filter({ visible: true }),
+          page
+            .getByText("Allocated 100%", { exact: true })
+            .filter({ visible: true }),
         ).toBeVisible();
-        await page.getByRole("button", { name: "Review allocation →" }).click();
       }
-      await page
-        .getByRole("button", {
-          name:
-            i === 0
-              ? "Equal people"
-              : i === 1
-                ? "More to the melody creator"
-                : "Equal roles",
-          exact: true,
-        })
-        .click();
-      await page.getByRole("button", { name: "Use this allocation" }).click();
+      const money =
+        i === 0
+          ? "Equal people"
+          : i === 1
+            ? "More to the melody creator"
+            : "Equal roles";
+      await page.getByRole("button", { name: money, exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: money, exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
       await page
         .getByRole("button", { name: "Next: choose control →" })
         .click();
-      await page
-        .getByRole("button", {
-          name: i === 2 ? "Community / open" : "All contributors",
-          exact: true,
-        })
-        .click();
-      await page.getByRole("button", { name: "Use this allocation" }).click();
+      const control = i === 2 ? "Community / open" : "All contributors";
+      await page.getByRole("button", { name: control, exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: control, exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
       if (i === 0) {
-        await page.getByRole("button", { name: "Review reuse rule ↓" }).click();
-        await expect(page.getByLabel("Reuse policy")).toBeFocused();
         await page
-          .getByRole("button", { name: "Set my own percentages" })
+          .getByText("Customize percentages (optional)", { exact: true })
+          .filter({ visible: true })
           .click();
         await page
           .getByRole("slider", {
@@ -863,7 +834,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await expect(
           page.getByLabel("Control percentage for common"),
         ).toHaveValue("0");
-        await page.getByRole("button", { name: "Review allocation →" }).click();
+        await page
+          .getByRole("button", { name: "All contributors", exact: true })
+          .click();
       }
       await page
         .getByLabel("Reuse policy")
@@ -871,41 +844,55 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       await page.getByRole("button", { name: "Next: choose credit →" }).click();
       await page.getByRole("button", { name: "Credit everyone" }).click();
       await expect(page.getByLabel("Our studio / community")).toBeChecked();
-      await page
-        .getByRole("button", { name: "More build a fairer industry options" })
-        .click();
-      await page.getByRole("button", { name: /Explain your idea/ }).click();
+      await page.getByText("Add a reason (optional)", { exact: true }).click();
       await page
         .getByLabel("What makes this fair? What should be shared?")
         .fill("Each contributor deserves recognition and a voice.");
-      await page.getByRole("button", { name: "Review my plan →" }).click();
+      await page.getByRole("button", { name: "Review our plan →" }).click();
       await page
         .getByRole("button", { name: "Share & approve my plan" })
         .click();
       await expect(
-        page.getByRole("button", { name: "You approved this version ✓" }),
+        page
+          .getByText("You approved this version ✓", { exact: true })
+          .filter({ visible: true }),
       ).toBeVisible();
+      const savedPlan = host.view().studios[i].redesign!.draft;
+      expect(savedPlan.revision).toBe(1);
+      expect(savedPlan.access).toBe(i === 2 ? "open" : "attribution");
+      expect(savedPlan.credits).toHaveLength(6);
+      expect(savedPlan.community).toBe(true);
+      if (i === 0)
+        for (const member of members)
+          expect(
+            member.roles.reduce(
+              (total, role) => total + savedPlan.revenue[role],
+              0,
+            ),
+          ).toBe(2500);
+      if (i === 1) expect(savedPlan.revenue.melody).toBe(4000);
+      if (i === 2) expect(savedPlan.control.common).toBe(10000);
       const required = Math.floor(members.length / 2) + 1;
       for (const member of members
         .filter((p) => p !== facilitator)
         .slice(0, required - 1)) {
         await expect(
           member
-            .page!.getByText("Version 1", { exact: true })
+            .page!.getByText(/Version 1 · Facilitator/)
             .filter({ visible: true }),
         ).toBeVisible();
         await expect(
-          member.page!.getByRole("heading", {
-            name: "Shared plan changed · version 0 → 1",
+          member.page!.getByText("Shared plan changed · version 0 → 1", {
+            exact: true,
           }),
         ).toBeVisible();
         await member
           .page!.getByRole("button", { name: "Approve shared proposal" })
           .click();
         await expect(
-          member.page!.getByRole("button", {
-            name: "You approved this version ✓",
-          }),
+          member
+            .page!.getByText("You approved this version ✓", { exact: true })
+            .filter({ visible: true }),
         ).toBeVisible();
       }
       await expect(
@@ -915,9 +902,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         .getByRole("button", { name: "Submit studio proposal" })
         .click();
       await expect(
-        page.getByRole("heading", {
-          name: "Your studio proposal is submitted ✓",
-        }),
+        page.getByText("Your studio proposal is submitted ✓", { exact: true }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Submit studio proposal" }),
@@ -925,9 +910,6 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       await expect(
         page.getByRole("button", { name: "Request a revision (reopens plan)" }),
       ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Set my own percentages" }),
-      ).toHaveCount(0);
       if (i === 0) {
         await auditScreen(page, "live-redesign-submitted");
         await page
@@ -937,12 +919,6 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         await expect
           .poll(() => host.view().studios[i].redesign?.submitted)
           .toBe(false);
-        await page
-          .getByRole("button", { name: "More build a fairer industry options" })
-          .click();
-        await page
-          .getByRole("button", { name: "Share and approve our plan" })
-          .click();
         await page
           .getByRole("button", { name: "Approve shared proposal" })
           .click();
@@ -1021,9 +997,17 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     }
     const comparison = hostPage.locator(".payout-table:visible");
     await expect(comparison).toBeVisible();
-    expect(
-      await comparison.evaluate((el) => el.scrollWidth - el.clientWidth),
-    ).toBeLessThanOrEqual(1);
+    for (const width of [360, 390, 768, 1100, 1440]) {
+      await hostPage.setViewportSize({ width, height: 850 });
+      expect(
+        await comparison.evaluate((el) => el.scrollWidth - el.clientWidth),
+        "Comparison table at " + width,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await hostPage.evaluate(() => document.documentElement.scrollWidth),
+        "Page at " + width,
+      ).toBeLessThanOrEqual(width + 1);
+    }
     await hostPage.screenshot({
       path: "test-results/full-workshop-comparison.png",
       fullPage: true,

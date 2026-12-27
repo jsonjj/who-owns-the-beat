@@ -1181,25 +1181,41 @@ export function RemixEditor({
   );
   if (!editable)
     return (
-      <section className="panel remix-review">
-        <h2>Which version do you prefer?</h2>
-        <p>
-          Listen to both versions, choose the one you prefer, then send your
-          preference. The Remixer makes the final decision.
-        </p>
-        {versions}
-        <button
-          className="primary"
-          disabled={view?.clock.paused || busy}
-          data-guide={!dirty}
-          onClick={() => void choose()}
-        >
-          Prefer version {candidate + 1}
-        </button>
-        <p role="status">
-          {message ||
-            "Your choice is not sent yet. Use Prefer version to share it; the Remixer decides which version is released."}
-        </p>
+      <section className="remix-review">
+        <TaskFlow
+          label="Remix vote"
+          compactIntro
+          screens={[
+            {
+              id: "vote",
+              title: "Which version do you prefer?",
+              content: (
+                <>
+                  <p>
+                    Listen to both versions, choose your favorite, then send
+                    your vote. Your Remixer makes the final choice.
+                  </p>
+                  {versions}
+                </>
+              ),
+              footer: (
+                <>
+                  <button
+                    className="primary"
+                    disabled={view?.clock.paused || busy}
+                    data-guide={!dirty}
+                    onClick={() => void choose()}
+                  >
+                    Prefer version {candidate + 1}
+                  </button>
+                  <p role="status">
+                    {message || "Not sent yet · press Prefer version to vote."}
+                  </p>
+                </>
+              ),
+            },
+          ]}
+        />
       </section>
     );
   return (

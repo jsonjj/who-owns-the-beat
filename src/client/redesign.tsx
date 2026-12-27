@@ -160,16 +160,6 @@ export function ProposalCard({
     </article>
   );
 }
-const presetLabels: Record<string, string> = {
-  roles: "Equal roles",
-  people: "Equal people",
-  creator: "More to the melody creator",
-  publisher: "Publisher takes 100%",
-  "control-creator": "Original creator",
-  "control-collective": "All contributors",
-  "control-open": "Community / open",
-  "control-publisher": "Publisher",
-};
 const accessLabels: Record<Proposal["access"], string> = {
   permission: "Ask permission",
   attribution: "Reuse with credit",
@@ -241,6 +231,14 @@ function ChangeSummary({
     </div>
   );
 }
+function balancedShares(shares: Shares | ControlShares) {
+  const values = Object.values(shares);
+  return (
+    values.every(
+      (value) => Number.isInteger(value) && value >= 0 && value <= 10000,
+    ) && values.reduce((sum, value) => sum + value, 0) === 10000
+  );
+}
 export function RedesignWorkspace({
   view,
   studio,
@@ -256,7 +254,9 @@ export function RedesignWorkspace({
 }) {
   const r = studio.redesign;
   const key = `beat.private-proposal:${view.id}:${view.me.playerId}`;
-  const recovered = readPrivateDraft<Proposal>(key, r?.draft.revision ?? 0);
+  const [recovered] = useState(() =>
+    readPrivateDraft<Proposal>(key, r?.draft.revision ?? 0),
+  );
   const [draft, setDraft] = useState<Proposal | undefined>(
     recovered ?? r?.draft,
   );
@@ -264,48 +264,34 @@ export function RedesignWorkspace({
   const [baseline, setBaseline] = useState(r?.draft.revision ?? 0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [auto, setAuto] = useState(true);
-  const [checked, setChecked] = useState<string[]>([]);
-  const [previewPreset, setPreviewPreset] = useState("");
-  const [reuseReviewed, setReuseReviewed] = useState(false);
-  const [applied, setApplied] = useState<{
-    label: string;
-    before: Proposal;
-    after: Proposal;
-    control: boolean;
-  }>();
-  const previousShared = useRef(r?.draft);
+  const [route, setRoute] = useState({
+    id:
+      r?.facilitatorId === view.me.playerId && !r?.submitted
+        ? "revenue"
+        : "review",
+    count: 0,
+  });
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const previous = useRef(r?.draft);
   const [sharedUpdate, setSharedUpdate] = useState<{
     before: Proposal;
     after: Proposal;
   }>();
-  const activeStep = useRef(
-    r?.facilitatorId === view.me.playerId ? "revenue" : "review",
-  );
   useEffect(() => {
     if (!r) return;
-    const previous = previousShared.current;
-    if (previous && previous.revision !== r.draft.revision)
-      setSharedUpdate({ before: previous, after: r.draft });
-    previousShared.current = r.draft;
-  }, [r?.draft.revision]);
-  useEffect(() => {
-    if (previewPreset)
-      document
-        .querySelector<HTMLElement>(".redesign-workspace .task-pages")
-        ?.scrollTo(0, 0);
-  }, [previewPreset]);
-  useEffect(() => {
-    if (r && !dirty) {
+    if (previous.current && previous.current.revision !== r.draft.revision)
+      setSharedUpdate({ before: previous.current, after: r.draft });
+    previous.current = r.draft;
+    if (!dirty) {
       setDraft(r.draft);
       setBaseline(r.draft.revision);
     }
-  }, [r?.draft.revision]);
+  }, [r?.draft.revision, dirty]);
   if (!r || !draft)
     return (
       <section className="panel">
         <h2>Redesign the rules together.</h2>
-        <p>The host will open your studio proposal.</p>
+        <p>Wait for the host to open your studio plan.</p>
       </section>
     );
   const facilitator = r.facilitatorId === view.me.playerId;
@@ -313,43 +299,34 @@ export function RedesignWorkspace({
     .map((id) => view.players.find((p) => p.id === id))
     .filter((p) => !!p);
   const required = Math.floor(members.length / 2) + 1;
-  const revenueTotal = Object.values(draft.revenue).reduce((a, b) => a + b, 0),
-    controlTotal = Object.values(draft.control).reduce((a, b) => a + b, 0);
-  const valid =
-    revenueTotal === 10000 &&
-    controlTotal === 10000 &&
-    [...Object.values(draft.revenue), ...Object.values(draft.control)].every(
-      (v) => Number.isInteger(v) && v >= 0 && v <= 10000,
-    );
+  const hasApproved = r.approvals.includes(view.me.playerId || "");
   const prize =
     view.results?.find((result) => result.studioId === studio.id)?.prizeCents ||
     0;
   const example = prize || 150000;
-  const suggestions = Object.keys(r.suggestions).length;
-  const hasApproved = r.approvals.includes(view.me.playerId || "");
-  const suggestedReview =
-    facilitator && suggestions > 0 && !r.submitted ? (
-      <div className="suggestion-notice">
-        <strong>
-          {suggestions} teammate suggestion{suggestions === 1 ? "" : "s"}{" "}
-          received
-        </strong>
-        <TaskLink to="approvals" guide>
-          Review suggestions →
-        </TaskLink>
-      </div>
-    ) : null;
+  const locked = busy || view.clock.paused;
+  const stale = dirty && baseline !== r.draft.revision;
+  const valid = balancedShares(draft.revenue) && balancedShares(draft.control);
+  const jump = (id: string) =>
+    setRoute((old) => ({ id, count: old.count + 1 }));
   const edit = (next: Proposal) => {
-    if (!dirty) setBaseline(r.draft.revision);
+    const revision = dirty ? baseline : r.draft.revision;
+    setBaseline(revision);
     setDraft(next);
     setDirty(true);
     setMessage("");
-    writePrivateDraft(key, next, dirty ? baseline : r.draft.revision);
+    writePrivateDraft(key, next, revision);
   };
-  const review = (id: string) =>
-    setChecked((values) => Array.from(new Set([...values, id])));
+  const discard = () => {
+    setDraft(r.draft);
+    setDirty(false);
+    setBaseline(r.draft.revision);
+    setChosen({});
+    clearPrivateDraft(key);
+    setMessage("Loaded the shared plan.");
+  };
   const save = async () => {
-    if (busy) return;
+    if (locked || stale || !valid) return;
     setBusy(true);
     try {
       const ack = await send(
@@ -358,12 +335,11 @@ export function RedesignWorkspace({
         baseline,
       );
       if (!ack.ok) {
-        setMessage(ack.error || "Could not share your plan");
+        setMessage(ack.error || "Could not share the plan.");
         return;
       }
       setDirty(false);
       clearPrivateDraft(key);
-      setBaseline(facilitator ? baseline + 1 : baseline);
       if (facilitator) {
         const approved = await send(
           "redesign.approve",
@@ -372,76 +348,57 @@ export function RedesignWorkspace({
         );
         setMessage(
           approved.ok
-            ? "Shared and approved by you. Ask your studio to review this version."
-            : approved.error || "Shared; review before approving",
+            ? "Shared with your studio. Your approval is saved."
+            : approved.error || "Shared. Approve the new version below.",
         );
       } else setMessage("Suggestion sent to your facilitator ✓");
+      jump("review");
     } finally {
       setBusy(false);
     }
   };
-  const people = (proposal: Proposal, expanded = false) => {
-    const weights = ROLES.map((role) => proposal.revenue[role]);
-    const balanced =
-      weights.every((n) => Number.isInteger(n) && n >= 0) &&
-      weights.reduce((sum, n) => sum + n, 0) === 10000;
-    const payouts = balanced ? largestRemainder(example, weights) : [];
-    return (
-      <details className="person-payouts" open={expanded || undefined}>
-        <summary>
-          {expanded
-            ? "Payouts by person · live preview"
-            : prize
-              ? "See payouts by person"
-              : "See example payouts"}
-        </summary>
-        <div className="person-shares">
-          <p className="caption">
-            {prize
-              ? "Your studio’s fictional award"
-              : "Example only · hypothetical award"}
-            : {dollars(example)}
-          </p>
-          {!balanced && (
-            <p className="caption">
-              Balance the allocation to 100% to see payouts.
-            </p>
-          )}
-          {balanced &&
-            members.map((person) => (
-              <div key={person.id}>
-                <span>
-                  {person.alias}
-                  <small>
-                    {person.roles.map((role) => ROLE_NAMES[role]).join(" + ")}
-                  </small>
-                </span>
-                <strong>
-                  {dollars(
-                    person.roles.reduce(
-                      (sum, role) => sum + payouts[ROLES.indexOf(role)],
-                      0,
-                    ),
-                  )}
-                  <small>
-                    {pct(
-                      person.roles.reduce(
-                        (sum, role) => sum + proposal.revenue[role],
-                        0,
-                      ),
-                    )}
-                  </small>
-                </strong>
-              </div>
-            ))}
-        </div>
-      </details>
-    );
+  const approve = async (value: boolean, topic?: string) => {
+    if (locked) return;
+    setBusy(true);
+    try {
+      const ack = await send(
+        "redesign.approve",
+        { approve: value },
+        r.draft.revision,
+      );
+      if (ack.ok && topic)
+        await send("feedback.send", {
+          text: "Please revisit " + topic.toLowerCase() + " in our proposal.",
+        });
+      setMessage(
+        ack.ok
+          ? value
+            ? "Your approval is saved."
+            : "Change requested: " + topic
+          : ack.error || "Could not update approval.",
+      );
+      if (!value && ack.ok) jump("review");
+    } finally {
+      setBusy(false);
+    }
   };
-  const isPreview = (control: boolean) =>
-    !!previewPreset && previewPreset.startsWith("control-") === control;
+  const submit = async () => {
+    if (locked) return;
+    setBusy(true);
+    try {
+      const ack = await send("redesign.submit");
+      setMessage(
+        ack.ok
+          ? "Studio proposal submitted ✓"
+          : ack.error || "Could not submit.",
+      );
+      if (ack.ok) onComplete?.();
+    } finally {
+      setBusy(false);
+    }
+  };
   const steps = (active: number) => (
-    <ol className="plan-steps" aria-label="Proposal steps">
+    <ol className="plan-steps simple-plan-steps" aria-label="Proposal steps">
       {["Money", "Control", "Credit", "Review"].map((label, i) => (
         <li key={label} aria-current={active === i ? "step" : undefined}>
           <TaskLink
@@ -450,321 +407,104 @@ export function RedesignWorkspace({
                 "revenue",
                 "control",
                 "credit",
-                facilitator || (!dirty && active === 3) ? "review" : "suggest",
+                facilitator ? "review" : "suggest",
               ][i]
             }
           >
             {i + 1} {label}
-            {checked.includes(["revenue", "control", "credit"][i]) &&
-            i !== active
-              ? " ✓"
-              : ""}
           </TaskLink>
         </li>
       ))}
     </ol>
   );
-  const preview = preset(previewPreset, studio, view, draft);
-  const proposedCash = isPreview(false)
-    ? largestRemainder(
-        example,
-        ROLES.map((role) => preview.revenue[role]),
-      )
-    : [];
-  const presetActions = (control: boolean) =>
-    isPreview(control) ? (
-      <div className="action-dock">
-        <button onClick={() => setPreviewPreset("")}>
-          Keep current allocation
-        </button>
-        <button
-          className="primary"
-          data-guide="true"
-          onClick={() => {
-            const next = preset(previewPreset, studio, view, draft);
-            if (control) setReuseReviewed(false);
-            setApplied({
-              label: presetLabels[previewPreset],
-              before: draft,
-              after: next,
-              control,
-            });
-            edit(next);
-            setPreviewPreset("");
-            document
-              .querySelector<HTMLElement>(".redesign-workspace .task-pages")
-              ?.scrollTo(0, 0);
-          }}
-        >
-          Use this allocation
-        </button>
-      </div>
-    ) : (
-      <TaskLink
-        to={control ? "credit" : "control"}
-        primary
-        guide={control ? reuseReviewed : applied?.control === false}
-      >
-        {control ? "Next: choose credit →" : "Next: choose control →"}
-      </TaskLink>
-    );
-  const presets = (control: boolean) => (
-    <div className="panel">
-      {steps(control ? 1 : 0)}
-      {!control && !isPreview(control) && (
-        <>
-          <p className="task-guidance">
-            {facilitator
-              ? "You are the facilitator. Build the studio’s plan, share it, then ask teammates to approve."
-              : "You are editing a private suggestion. Nothing changes for your studio until the facilitator shares a new plan."}
-          </p>
-          {suggestedReview}
-        </>
-      )}
-      {!isPreview(control) && (
-        <>
-          <p className="plan-brief">
-            {control ? (
-              "Choose who decides how the track is used. Set a separate reuse rule below."
-            ) : (
-              <>
-                {prize ? (
-                  <>Split your studio's {dollars(prize)} fictional award.</>
-                ) : (
-                  <>
-                    Your studio earned $0. Try a hypothetical {dollars(example)}{" "}
-                    payout to compare the rules.
-                  </>
-                )}{" "}
-                Preview a split or set your own.
-              </>
-            )}
-          </p>
-          <p className="plan-edit-state">
-            <strong>
-              {dirty
-                ? "Private draft · not shared"
-                : facilitator
-                  ? r.draft.revision === 0
-                    ? "Starting plan · edit then share"
-                    : `Shared version ${r.draft.revision} · edit to revise`
-                  : "Private suggestion · edit then send"}
-            </strong>
-          </p>
-        </>
-      )}
-      {!isPreview(control) && applied?.control === control && (
-        <div className="plan-applied" role="status">
-          <strong>✓ Applied: {applied.label}</strong>
-          <p>
-            {control
-              ? "Decision power updated. Now review the separate reuse rule."
-              : "Private draft updated. Continue when ready."}
-          </p>
-          {control && (
-            <button
-              data-guide={!reuseReviewed}
-              onClick={(e) => {
-                const rule = e.currentTarget
-                  .closest("[data-task-screen]")
-                  ?.querySelector<HTMLElement>(".reuse-rule");
-                rule?.scrollIntoView({ block: "center", behavior: "instant" });
-                rule?.querySelector("select")?.focus({ preventScroll: true });
-              }}
-            >
-              Review reuse rule ↓
-            </button>
-          )}
-          <ChangeSummary before={applied.before} after={applied.after} />
-        </div>
-      )}
-      {!isPreview(control) && (
-        <h3>
-          {control
-            ? "A · Who has decision power?"
-            : "Choose how to split the money"}
-        </h3>
-      )}
-      {!isPreview(control) && (
-        <div className="preset-choices">
-          {(control
-            ? [
-                ["control-creator", "Original creator"],
-                ["control-collective", "All contributors"],
-                ["control-open", "Community / open"],
-                ["control-publisher", "Publisher"],
-              ]
-            : [
-                ["roles", "Equal roles"],
-                ["people", "Equal people"],
-                ["creator", "More to the melody creator"],
-                ["publisher", "Publisher takes 100%"],
-              ]
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              aria-label={label}
-              aria-pressed={previewPreset === id}
-              onClick={() => setPreviewPreset(id)}
-            >
-              {label}
-              <small>
-                {
-                  {
-                    roles: "Same amount per role",
-                    people: "Same total per person",
-                    creator: "40% for melody, 60% for the rest",
-                    publisher: "Other roles receive nothing",
-                    "control-creator": "Melody creator decides",
-                    "control-collective": "Equal say for every role",
-                    "control-open": "100% shared control",
-                    "control-publisher": "Publisher decides",
-                  }[id]
-                }
-              </small>
-            </button>
-          ))}
-        </div>
-      )}
-      {!isPreview(control) && (
-        <TaskLink to={control ? "control-custom" : "revenue-custom"}>
-          Set my own percentages
-        </TaskLink>
-      )}
-      {control && !isPreview(control) && (
-        <label className="reuse-rule">
-          B · Reuse policy
-          <select
-            aria-label="Reuse policy"
-            onFocus={() => setReuseReviewed(true)}
-            value={draft.access}
-            onChange={(e) =>
-              edit({ ...draft, access: e.target.value as Proposal["access"] })
-            }
-          >
-            <option value="permission">Ask permission</option>
-            <option value="attribution">Reuse with credit</option>
-            <option value="open">Open reuse</option>
-          </select>
-          <small className="rule-example">
-            {
-              {
-                permission: "Anyone sampling your track must ask first.",
-                attribution: "Anyone can sample it if they name the creators.",
-                open: "Anyone can sample it without asking or giving credit.",
-              }[draft.access]
-            }
-          </small>
-        </label>
-      )}
-      {isPreview(control) && (
-        <div className="preset-preview">
-          <h3>Preview: {presetLabels[previewPreset]}</h3>
-          <p className="plan-edit-state">
-            <strong>Preview only · not applied</strong>
-          </p>
-          <p>
-            {Object.entries(control ? preview.control : preview.revenue).every(
-              ([k, v]) =>
-                v ===
-                (control ? draft.control : draft.revenue)[k as keyof Shares],
-            )
-              ? "This matches your current split. Keep it or try another option."
-              : "Before → proposed. The white tick marks the old share."}{" "}
-            Tap “Use this allocation” to apply.
-          </p>
-          <div className="split-diff">
-            {[...ROLES, ...(control ? ["common" as const] : [])].map((role) => {
-              const before =
-                role === "common"
-                  ? draft.control.common
-                  : control
-                    ? draft.control[role]
-                    : draft.revenue[role];
-              const after =
-                role === "common"
-                  ? preview.control.common
-                  : control
-                    ? preview.control[role]
-                    : preview.revenue[role];
-              return (
-                <div
-                  key={role}
-                  className={before !== after ? "split-changed" : ""}
-                >
-                  <span>
-                    {role === "common" ? "Community" : ROLE_NAMES[role]}
-                  </span>
-                  <span>
-                    {before !== after ? pct(before) + " → " : ""}
-                    <b>{pct(after)}</b>
-                  </span>
-                  <div className="split-meter" aria-hidden="true">
-                    <i style={{ width: pct(after) }} />
-                    {before !== after && (
-                      <span
-                        style={{
-                          left: pct(Math.max(0, Math.min(10000, before))),
-                        }}
-                      />
-                    )}
-                  </div>
-                  {!control && role !== "common" && (
-                    <strong className="proposed-cash">
-                      {dollars(proposedCash[ROLES.indexOf(role)])}
-                    </strong>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {!control && (
-            <>
-              <p className="caption">
-                Payouts use the displayed percentages. Rounding can leave a few
-                cents between equal shares.
-              </p>
-              {people(preview, true)}
-            </>
-          )}
-        </div>
-      )}
-      <p className="caption">
-        {control
-          ? "Control does not change payouts. Set the reuse rule separately."
-          : "With equal roles, someone doing two jobs gets two shares. With equal people, they get one."}
-      </p>
-      {!(previewPreset && previewPreset.startsWith("control-") === control) && (
-        <>
-          <h3>Current allocation</h3>
-          <p className="caption">
-            {dirty
-              ? "Your private draft"
-              : r.draft.revision === 0
-                ? "Starting proposal: equal roles, not the original publisher-owned release"
-                : `Shared version ${r.draft.revision}`}
-          </p>
-          <ShareBars
-            shares={control ? draft.control : draft.revenue}
-            control={control}
-          />
-          {!control && people(draft)}
-        </>
-      )}
-    </div>
+  const status = (
+    <p className="simple-plan-state">
+      {facilitator
+        ? dirty
+          ? "Private edits · not shared yet"
+          : "You choose the plan. Your studio votes."
+        : "Private suggestion · only shared when you send it."}
+    </p>
   );
+  const people = (p: Proposal) => {
+    if (!balancedShares(p.revenue))
+      return (
+        <p className="simple-update">
+          Choose a split or adjust a custom share to balance the money to 100%.
+        </p>
+      );
+    const payouts = largestRemainder(
+      example,
+      ROLES.map((role) => p.revenue[role]),
+    );
+    return (
+      <div className="simple-payout">
+        <div className="simple-payout-title">
+          <strong>{prize ? "Studio award" : "Example award"}</strong>
+          <strong>{dollars(example)}</strong>
+        </div>
+        {!prize && (
+          <small>
+            Your studio earned $0. These amounts illustrate the new rules.
+          </small>
+        )}
+        <div className="person-shares">
+          {members.map((person) => {
+            const amount = person.roles.reduce(
+              (sum, role) => sum + payouts[ROLES.indexOf(role)],
+              0,
+            );
+            const share = person.roles.reduce(
+              (sum, role) => sum + p.revenue[role],
+              0,
+            );
+            return (
+              <div key={person.id}>
+                <span>
+                  {person.alias}
+                  {person.id === view.me.playerId ? " (you)" : ""}
+                  <small>{pct(share)} of award</small>
+                </span>
+                <strong>{dollars(amount)}</strong>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+  const moneyOptions = [
+    ["roles", "Equal roles", "Same share per role"],
+    ["people", "Equal people", "Same amount per player"],
+    ["creator", "More to the melody creator", "40% for the melody"],
+    ["publisher", "Publisher takes 100%", "Everyone else gets $0"],
+  ];
+  const controlOptions = [
+    ["control-collective", "All contributors", "Every role gets a say"],
+    ["control-creator", "Original creator", "Melody creator decides"],
+    ["control-open", "Community / open", "Everyone can participate"],
+    ["control-publisher", "Publisher", "Publisher decides"],
+  ];
+  const selected = (p: Proposal, control: boolean) => {
+    const kind = control ? "control" : "revenue";
+    const options = control ? controlOptions : moneyOptions;
+    const matches = options.filter(([id]) => {
+      const next = preset(id, studio, view, p)[kind];
+      return Object.entries(next).every(
+        ([role, val]) => p[kind][role as keyof Shares] === val,
+      );
+    });
+    return matches.find(([id]) => id === chosen[kind]) || matches[0];
+  };
   const custom = (control: boolean) => {
     const shares = control ? draft.control : draft.revenue;
-    const total = control ? controlTotal : revenueTotal;
-    const update = (role: string, percentage: number) => {
+    const update = (role: string, percent: number) => {
       const value = Math.max(
         0,
-        Math.min(10000, Math.round(percentage * 100) || 0),
+        Math.min(10000, Math.round(percent * 100) || 0),
       );
-      setApplied(undefined);
-      const next = auto
-        ? rebalance(shares, role as keyof typeof shares, value)
-        : { ...shares, [role]: value };
+      const next = rebalance(shares, role as keyof typeof shares, value);
+      setChosen((old) => ({ ...old, [control ? "control" : "revenue"]: "" }));
       edit(
         control
           ? { ...draft, control: next as ControlShares }
@@ -772,36 +512,15 @@ export function RedesignWorkspace({
       );
     };
     return (
-      <div className="panel custom-allocation">
-        <p className="plan-brief">
-          Drag a slider or type an exact percentage. With automatic balancing
-          on, the other shares adjust to keep the total at 100%. Changes are
-          private until you share your plan or send your suggestion.
+      <details className="simple-plan-details">
+        <summary>Customize percentages (optional)</summary>
+        <p className="caption">
+          Adjust a share; the others automatically balance to 100%.
         </p>
-        <ShareBars shares={shares} control={control} />
-        <div className="allocation-total" role="status">
-          <strong>Allocated {pct(total)}</strong>
-          <span>
-            {total === 10000
-              ? "✓ Ready to review"
-              : total < 10000
-                ? pct(10000 - total) + " left to allocate"
-                : pct(total - 10000) + " over the limit"}
-          </span>
-          <progress
-            max={10000}
-            value={Math.min(total, 10000)}
-            aria-label="Total allocation"
-          />
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={auto}
-            onChange={(e) => setAuto(e.target.checked)}
-          />
-          Automatically balance the other shares
-        </label>
+        <strong>
+          Allocated{" "}
+          {pct(Object.values(shares).reduce((sum, value) => sum + value, 0))}
+        </strong>
         {Object.entries(shares).map(([role, amount]) => {
           const name =
             role === "common"
@@ -824,8 +543,8 @@ export function RedesignWorkspace({
                 <span>%</span>
               </label>
               <input
-                className="allocation-slider"
                 type="range"
+                className="allocation-slider"
                 min="0"
                 max="100"
                 step="1"
@@ -838,597 +557,518 @@ export function RedesignWorkspace({
           );
         })}
         <button
-          onClick={() => {
-            setApplied(undefined);
+          onClick={() =>
             edit(
               control
                 ? { ...draft, control: { ...r.draft.control } }
                 : { ...draft, revenue: { ...r.draft.revenue } },
-            );
-          }}
+            )
+          }
         >
           Reset this split to the shared plan
         </button>
-        {!control && people(draft, true)}
+      </details>
+    );
+  };
+  const options = (control: boolean) => {
+    const kind = control ? "control" : "revenue";
+    const active = selected(draft, control)?.[0];
+    return (
+      <div className="simple-choice-grid">
+        {(control ? controlOptions : moneyOptions).map(
+          ([id, label, description]) => (
+            <button
+              key={id}
+              aria-label={label}
+              aria-pressed={active === id}
+              onClick={() => {
+                setChosen((old) => ({ ...old, [kind]: id }));
+                edit(preset(id, studio, view, draft));
+              }}
+            >
+              <strong>
+                {label}
+                {active === id ? " ✓" : ""}
+              </strong>
+              <small>{description}</small>
+            </button>
+          ),
+        )}
       </div>
     );
   };
-  const reviewFooter = !r.submitted ? (
-    <button
-      className="primary"
-      onClick={(e) => {
-        const target = e.currentTarget
-          .closest(".task-flow")
-          ?.querySelector<HTMLElement>(
-            "[data-task-screen]:not([hidden]) .consensus",
-          );
-        target?.scrollIntoView({ block: "start", behavior: "instant" });
-        target
-          ?.querySelector<HTMLElement>("button:not(:disabled)")
-          ?.focus({ preventScroll: true });
-      }}
-    >
-      Go to approval options ↓
-    </button>
-  ) : undefined;
-  const sharedReview = (
+  const reuse = (
+    <div className="simple-reuse">
+      <label htmlFor="simple-reuse-policy">
+        How can others reuse the track?
+      </label>
+      <select
+        id="simple-reuse-policy"
+        aria-label="Reuse policy"
+        value={draft.access}
+        onChange={(e) =>
+          edit({ ...draft, access: e.target.value as Proposal["access"] })
+        }
+      >
+        <option value="permission">Ask permission first</option>
+        <option value="attribution">Reuse with credit</option>
+        <option value="open">Open reuse</option>
+      </select>
+      <small>
+        {draft.access === "permission"
+          ? "Others must ask before using it."
+          : draft.access === "attribution"
+            ? "Anyone can reuse it if they name the creators."
+            : "Anyone can reuse it without asking."}
+      </small>
+    </div>
+  );
+  const credit = (
     <>
-      {facilitator && !r.submitted && steps(3)}
-      {(!facilitator || r.submitted) && (
-        <p className="form-step">
-          {r.submitted
-            ? "Submitted · shared version " + r.draft.revision
-            : "Review the shared plan · version " + r.draft.revision}
+      <div className="simple-credit-actions">
+        <button
+          onClick={() =>
+            edit({ ...draft, credits: [...ROLES], community: true })
+          }
+        >
+          Credit everyone
+        </button>
+        <button
+          onClick={() => edit({ ...draft, credits: [], community: false })}
+        >
+          Clear all
+        </button>
+      </div>
+      <div className="checks simple-credit-checks">
+        {ROLES.map((role) => (
+          <label key={role}>
+            <input
+              type="checkbox"
+              checked={draft.credits.includes(role)}
+              onChange={(e) =>
+                edit({
+                  ...draft,
+                  credits: e.target.checked
+                    ? [...draft.credits, role]
+                    : draft.credits.filter((x) => x !== role),
+                })
+              }
+            />
+            {ROLE_NAMES[role]}
+          </label>
+        ))}
+        <label>
+          <input
+            type="checkbox"
+            checked={draft.community}
+            onChange={(e) => edit({ ...draft, community: e.target.checked })}
+          />
+          Our studio / community
+        </label>
+      </div>
+      <details className="simple-plan-details">
+        <summary>Add a reason (optional)</summary>
+        <label>
+          What makes this fair? What should be shared?
+          <textarea
+            maxLength={500}
+            value={draft.rationale}
+            onChange={(e) => edit({ ...draft, rationale: e.target.value })}
+          />
+        </label>
+      </details>
+    </>
+  );
+  const summary = (p: Proposal) => (
+    <>
+      {people(p)}
+      <div className="simple-review-rules">
+        <div>
+          <small>Decision power</small>
+          <strong>{selected(p, true)?.[1] || "Custom split"}</strong>
+        </div>
+        <div>
+          <small>Reuse</small>
+          <strong>{accessLabels[p.access]}</strong>
+        </div>
+        <div>
+          <small>Public credit</small>
+          <strong>
+            {p.credits.length === ROLES.length
+              ? "All roles"
+              : p.credits.length
+                ? p.credits.map((role) => ROLE_NAMES[role]).join(", ")
+                : "No roles"}
+            {p.community ? " + studio" : ""}
+          </strong>
+        </div>
+      </div>
+      {p.rationale && (
+        <p className="simple-reason">
+          <strong>Why:</strong> {p.rationale}
         </p>
       )}
-      {suggestedReview}
-      <p className="plan-brief">
-        {r.submitted
-          ? "Your studio’s proposal has been submitted. Wait for the host to show the class results. If something needs changing, you can request a revision before the host advances."
-          : practice
-            ? "Check all three choices. If you made edits, share and approve them first. Submit to see the outcome."
-            : facilitator
-              ? "Review money, decision power, reuse and credit. Share your private changes to let the studio vote. A new version resets earlier votes. Submit once a majority approves."
-              : "Your facilitator prepares the plan privately. Review the shared version below; you can suggest an alternative, request a change, or approve. Your facilitator submits after enough people agree."}
+      <details className="simple-plan-details">
+        <summary>Exact role percentages</summary>
+        <h3>Money</h3>
+        <ShareBars shares={p.revenue} />
+        <h3>Decision power</h3>
+        <ShareBars shares={p.control} control />
+      </details>
+    </>
+  );
+  const suggestions = Object.entries(r.suggestions);
+  const suggestionLink =
+    facilitator && suggestions.length > 0 && !r.submitted ? (
+      <div className="suggestion-notice">
+        <strong>
+          {suggestions.length} teammate suggestion
+          {suggestions.length === 1 ? "" : "s"} received
+        </strong>
+        <TaskLink to="approvals">Review suggestions →</TaskLink>
+      </div>
+    ) : null;
+  const privateReview = (
+    <>
+      {steps(3)}
+      <p className="simple-plan-state">
+        {facilitator
+          ? "Private plan · share to start voting"
+          : "Private suggestion · does not change the shared plan"}
       </p>
-      {!facilitator && !r.submitted && (
-        <div className="plan-context">
-          <strong>
-            {r.draft.revision === 0
-              ? "Starting proposal · your facilitator can revise it"
-              : "Shared proposal · ready for your review"}
-          </strong>
-          <p>
-            {r.draft.revision === 0
-              ? "This equal-role starting point is a proposed alternative, not the original release's ownership or payouts."
-              : "Edits are only visible when your facilitator shares a new version. Approval applies to this version only."}
-          </p>
-          <TaskLink to="revenue">Suggest my own changes →</TaskLink>
+      {summary(draft)}
+      <details className="simple-plan-details">
+        <summary>What changed?</summary>
+        <ChangeSummary before={r.draft} after={draft} />
+      </details>
+      {!valid && (
+        <p role="alert">
+          Money and control must each total 100%. Select a split or adjust a
+          custom percentage to balance it.
+        </p>
+      )}
+      {stale && (
+        <div role="alert" className="simple-update">
+          The shared plan changed.{" "}
+          <button onClick={discard}>Load latest shared plan</button>
+          <button
+            onClick={() => {
+              setBaseline(r.draft.revision);
+              writePrivateDraft(key, draft, r.draft.revision);
+            }}
+          >
+            Keep my edits against latest version
+          </button>
         </div>
       )}
-      {!r.submitted && sharedUpdate && (
-        <section
-          className="panel plan-applied"
-          role="status"
-          key={sharedUpdate.after.revision}
-        >
-          <h3>
+    </>
+  );
+  const sharedReview = (
+    <>
+      <div className="simple-review-status">
+        <strong>
+          {r.submitted
+            ? "Your studio proposal is submitted ✓"
+            : r.draft.revision === 0
+              ? "Starting plan · ready for discussion"
+              : "Shared plan · ready for voting"}
+        </strong>
+        <small>
+          Version {r.draft.revision} · Facilitator:{" "}
+          {members.find((p) => p.id === r.facilitatorId)?.alias}
+        </small>
+        <div className="simple-review-votes">
+          <strong>
+            {r.approvals.length}/{required} approvals needed
+          </strong>
+          <progress
+            max={required}
+            value={Math.min(required, r.approvals.length)}
+            aria-label="Approvals toward majority"
+          />
+        </div>
+        <small>
+          {r.submitted
+            ? "Wait for the host to show the class results."
+            : hasApproved
+              ? facilitator && r.approvals.length >= required
+                ? "Majority reached. Submit the plan."
+                : "Your approval is saved. Wait for the studio."
+              : "Review the plan, then approve or ask for a change."}
+        </small>
+      </div>
+      {sharedUpdate && !r.submitted && (
+        <details className="simple-update">
+          <summary>
             Shared plan changed · version {sharedUpdate.before.revision} →{" "}
             {sharedUpdate.after.revision}
-          </h3>
-          <p>
-            Here is what your facilitator changed. Review the new version before
-            approving.
-          </p>
+          </summary>
           <ChangeSummary
             before={sharedUpdate.before}
             after={sharedUpdate.after}
           />
-        </section>
+        </details>
       )}
-      {!r.submitted && facilitator && dirty && (
-        <section className="panel plan-context">
-          <h3>Changes from the shared plan</h3>
-          <ChangeSummary before={r.draft} after={draft} />
-        </section>
-      )}
-      {!r.submitted && facilitator && dirty ? (
-        <ProposalCard
-          title="Your private changes · not shared yet"
-          proposal={draft}
-        />
-      ) : (
-        <ProposalCard
-          title="Your studio’s shared proposal"
-          proposal={r.draft}
-          note={`Version ${r.draft.revision}${r.submitted ? " · Submitted ✓" : ""}`}
-        />
-      )}
-      <section className="panel consensus">
-        <h3>
-          {r.submitted
-            ? "Your studio proposal is submitted ✓"
-            : dirty && facilitator
-              ? "Share your changes first"
-              : r.approvals.length >= required
-                ? "Ready to submit"
-                : `Waiting for ${Math.max(0, required - r.approvals.length)} more approval${required - r.approvals.length === 1 ? "" : "s"}`}
-        </h3>
-        <p>
-          {r.approvals.length}/{required} approvals needed · Facilitator:{" "}
-          {view.players.find((p) => p.id === r.facilitatorId)?.alias}
-        </p>
-        <progress
-          max={required}
-          value={Math.min(required, r.approvals.length)}
-          aria-label="Approvals toward majority"
-        />
-        {r.submitted ? (
-          <div className="submission-status">
-            <strong>
-              {hasApproved
-                ? "You approved this version ✓"
-                : "Studio majority reached ✓"}
-            </strong>
-            <p>
-              Wait for the host to advance. Requesting a change will reopen this
-              proposal.
-            </p>
-            <TaskLink to="revision">Request a revision (reopens plan)</TaskLink>
-          </div>
-        ) : !facilitator && hasApproved ? (
-          <p className="task-guidance">
-            Your approval is saved. Wait for your facilitator to submit, or
-            request a change if needed.
-          </p>
-        ) : !facilitator && r.approvals.length >= required ? (
-          <p className="task-guidance">
-            The majority has approved. Your facilitator can submit now.
-          </p>
-        ) : null}
-        {!r.submitted && !valid && dirty && (
-          <p role="alert">
-            Money and control must each total 100%. Open Plan options to correct
-            the percentages.
-          </p>
-        )}
-        {!r.submitted && dirty && facilitator && (
-          <button
-            className="primary"
-            data-guide="true"
-            disabled={busy || !valid || view.clock.paused}
-            onClick={() => void save()}
-          >
-            Share & approve my plan
-          </button>
-        )}
-        {!r.submitted && (!dirty || !facilitator) ? (
-          <div className="button-row">
-            <button
-              className={hasApproved ? "approval-saved" : "primary"}
-              data-guide={!hasApproved && !view.clock.paused}
-              disabled={busy || view.clock.paused || hasApproved}
-              onClick={async () => {
-                const ack = await send(
-                  "redesign.approve",
-                  { approve: true },
-                  r.draft.revision,
-                );
-                setMessage(
-                  ack.ok
-                    ? "Approved this shared version ✓"
-                    : ack.error || "Could not approve",
-                );
-              }}
-            >
-              {r.approvals.includes(view.me.playerId || "")
-                ? "You approved this version ✓"
-                : "Approve shared proposal"}
-            </button>
-            <TaskLink to="revision">Ask for a change</TaskLink>
-            {facilitator && (
-              <button
-                className="primary"
-                data-guide={!r.submitted && r.approvals.length >= required}
-                disabled={
-                  dirty ||
-                  r.submitted ||
-                  r.approvals.length < required ||
-                  view.clock.paused
-                }
-                onClick={async () => {
-                  const ack = await send("redesign.submit");
-                  setMessage(
-                    ack.ok
-                      ? "Studio proposal submitted ✓"
-                      : ack.error || "Could not submit",
-                  );
-                  if (ack.ok) onComplete?.();
-                }}
-              >
-                {practice ? "Submit & continue →" : "Submit studio proposal"}
-              </button>
-            )}
-          </div>
-        ) : null}
-        {facilitator && !dirty && !r.submitted && (
-          <TaskLink to="revenue">Edit our proposal</TaskLink>
-        )}
-        <p role="status">{message}</p>
-        <TaskLink to="approvals">
-          See approval details
-          {suggestions
-            ? ` · ${suggestions} suggestion${suggestions === 1 ? "" : "s"}`
-            : ""}
-        </TaskLink>
-      </section>
+      {summary(r.draft)}
+      {suggestionLink}
+      <TaskLink to="approvals">Studio votes & suggestions</TaskLink>
     </>
   );
+  const reviewFooter = r.submitted ? (
+    <>
+      <p className="simple-plan-state">Submitted · wait for the host</p>
+      <TaskLink to="revision">Request a revision (reopens plan)</TaskLink>
+    </>
+  ) : facilitator && dirty ? (
+    <button
+      className="primary"
+      data-guide="true"
+      disabled={locked || stale || !valid}
+      onClick={() => void save()}
+    >
+      Share & approve my plan
+    </button>
+  ) : (
+    <>
+      <div className="simple-review-footer-actions">
+        <TaskLink to="revenue">
+          {facilitator ? "Edit our proposal" : "Suggest my own changes →"}
+        </TaskLink>
+        <TaskLink to="revision">Ask for a change</TaskLink>
+      </div>
+      {hasApproved && (
+        <p className="simple-plan-state">You approved this version ✓</p>
+      )}
+      {!hasApproved && (
+        <button
+          className={
+            facilitator && r.approvals.length >= required ? "" : "primary"
+          }
+          data-guide={r.approvals.length < required}
+          disabled={locked}
+          onClick={() => void approve(true)}
+        >
+          Approve shared proposal
+        </button>
+      )}
+      {facilitator && (hasApproved || r.approvals.length >= required) && (
+        <button
+          className="primary"
+          data-guide={r.approvals.length >= required}
+          disabled={locked || r.approvals.length < required}
+          onClick={() => void submit()}
+        >
+          {practice ? "Submit & continue →" : "Submit studio proposal"}
+        </button>
+      )}
+    </>
+  );
+  const feedback = (
+    <p className="simple-plan-feedback" role="status">
+      {message}
+    </p>
+  );
   return (
-    <section className="redesign-workspace">
+    <section className="redesign-workspace simple-redesign">
       <TaskFlow
-        key={r.submitted ? "submitted" : "editing"}
-        initial={r.submitted ? "review" : facilitator ? "revenue" : "review"}
+        key={route.count + ":" + r.submitted}
+        initial={r.submitted ? "review" : route.id}
         label="Build a fairer industry"
-        menuText="Plan options"
         compactIntro
-        homeLabel={
-          facilitator && !r.submitted ? "Build our proposal" : "Shared proposal"
-        }
-        onChange={(id) => {
-          setPreviewPreset("");
-          if (
-            ["revenue", "control", "credit"].includes(activeStep.current) &&
-            activeStep.current !== id &&
-            id !== "menu"
-          )
-            review(activeStep.current);
-          if (id !== "menu") activeStep.current = id;
-        }}
+        hideMenu
+        hideNavigation={facilitator}
+        homeLabel="Shared plan"
         screens={[
-          ...(facilitator
+          {
+            id: "review",
+            title:
+              facilitator && dirty && !r.submitted
+                ? "Review and share our plan"
+                : "Review your studio’s plan",
+            content: (
+              <div className="simple-plan-card">
+                {facilitator && dirty && !r.submitted
+                  ? privateReview
+                  : sharedReview}
+                {feedback}
+              </div>
+            ),
+            footer: reviewFooter,
+          },
+          ...(!r.submitted
             ? [
                 {
                   id: "revenue",
                   title: "1 · Who gets paid?",
-                  content: presets(false),
-                  footer: presetActions(false),
-                },
-              ]
-            : [
-                {
-                  id: "review",
-                  title: r.submitted
-                    ? "Submitted studio proposal"
-                    : "Review your studio’s plan",
-                  content: sharedReview,
-                  footer: reviewFooter,
-                },
-              ]),
-          ...(!facilitator
-            ? [
-                {
-                  id: "revenue",
-                  title: "Suggest a different money split",
-                  description:
-                    "Build a private suggestion for your facilitator",
-                  content: presets(false),
-                  footer: presetActions(false),
-                },
-              ]
-            : []),
-          {
-            id: "control",
-            title: "2 · Who controls the music?",
-            content: presets(true),
-            footer: presetActions(true),
-          },
-          {
-            id: "credit",
-            title: "3 · Who gets credited?",
-            footer: (
-              <TaskLink to={facilitator ? "review" : "suggest"} primary guide>
-                {facilitator ? "Review our plan →" : "Review my suggestion →"}
-              </TaskLink>
-            ),
-            content: (
-              <div className="panel">
-                {steps(2)}
-                <p>
-                  Check the roles to name publicly on the release. This changes
-                  recognition only, so someone can get credit even if their
-                  payout is zero.
-                </p>
-                <button
-                  onClick={() =>
-                    edit({ ...draft, credits: [...ROLES], community: true })
-                  }
-                >
-                  Credit everyone
-                </button>
-                <div className="checks">
-                  {ROLES.map((role) => (
-                    <label key={role}>
-                      <input
-                        type="checkbox"
-                        checked={draft.credits.includes(role)}
-                        onChange={(e) =>
-                          edit({
-                            ...draft,
-                            credits: e.target.checked
-                              ? [...draft.credits, role]
-                              : draft.credits.filter((r) => r !== role),
-                          })
-                        }
-                      />
-                      {ROLE_NAMES[role]}
-                    </label>
-                  ))}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={draft.community}
-                      onChange={(e) =>
-                        edit({ ...draft, community: e.target.checked })
-                      }
-                    />
-                    Our studio / community
-                  </label>
-                </div>
-                <p>
-                  Example credit:{" "}
-                  {draft.credits.map((role) => ROLE_NAMES[role]).join(", ") ||
-                    "No roles selected"}
-                  {draft.community ? " · with our community" : ""}
-                </p>
-              </div>
-            ),
-          },
-          ...(facilitator
-            ? [
-                {
-                  id: "review",
-                  title: r.submitted
-                    ? "Submitted studio proposal"
-                    : "Share and approve our plan",
-                  content: sharedReview,
-                  footer: reviewFooter,
-                },
-              ]
-            : [
-                {
-                  id: "suggest",
-                  title: "Send your suggestion",
                   content: (
-                    <>
-                      {steps(3)}
-                      <div className="panel plan-context">
-                        <h3>Your suggested changes</h3>
-                        {baseline !== r.draft.revision && (
-                          <p role="status">
-                            The shared version changed while you edited. Compare
-                            your suggestion with the latest version below before
-                            sending.
-                          </p>
-                        )}
-                        <ChangeSummary before={r.draft} after={draft} />
-                        <p>
-                          Sending this does not change the studio's shared plan.
-                          Your facilitator can adopt it and share a new version.
-                        </p>
-                      </div>
-                      <ProposalCard
-                        proposal={draft}
-                        title="Your private suggestion"
-                      />
-                      <button
-                        className="primary"
-                        data-guide="true"
-                        disabled={busy || !valid || view.clock.paused}
-                        onClick={() => void save()}
-                      >
-                        Send my suggestion
-                      </button>
-                      <p role="status">{message}</p>
-                      <TaskLink to="review">Back to shared proposal</TaskLink>
-                    </>
+                    <div className="simple-plan-card">
+                      {steps(0)}
+                      {status}
+                      {suggestionLink}
+                      <p className="simple-instruction">
+                        Tap a split to update the payouts below.
+                      </p>
+                      {options(false)}
+                      {people(draft)}
+                      {custom(false)}
+                    </div>
+                  ),
+                  footer: (
+                    <TaskLink to="control" primary guide>
+                      Next: choose control →
+                    </TaskLink>
                   ),
                 },
-              ]),
-          {
-            id: "revenue-custom",
-            title: "Set money percentages",
-            content: custom(false),
-            footer: (
-              <>
-                <p className="allocation-footer-status" role="status">
-                  Money allocated: {pct(revenueTotal)}{" "}
-                  {revenueTotal === 10000 ? "✓" : "· must total 100%"}
-                </p>
-                <TaskLink to="revenue" primary guide={revenueTotal === 10000}>
-                  Review allocation →
-                </TaskLink>
-              </>
-            ),
-          },
-          {
-            id: "control-custom",
-            title: "Set control percentages",
-            content: custom(true),
-            footer: (
-              <>
-                <p className="allocation-footer-status" role="status">
-                  Control allocated: {pct(controlTotal)}{" "}
-                  {controlTotal === 10000 ? "✓" : "· must total 100%"}
-                </p>
-                <TaskLink to="control" primary guide={controlTotal === 10000}>
-                  Review allocation →
-                </TaskLink>
-              </>
-            ),
-          },
-          {
-            id: "reason",
-            title: "Explain your idea",
-            description: "Optional reason and shared values",
-            content: (
-              <div className="panel">
-                <label>
-                  What makes this fair? What should be shared?
-                  <textarea
-                    maxLength={500}
-                    value={draft.rationale}
-                    onChange={(e) =>
-                      edit({ ...draft, rationale: e.target.value })
-                    }
-                  />
-                </label>
-                <TaskLink to={facilitator ? "review" : "suggest"} primary>
-                  Review my plan →
-                </TaskLink>
-              </div>
-            ),
-          },
+                {
+                  id: "control",
+                  title: "2 · Who decides?",
+                  content: (
+                    <div className="simple-plan-card">
+                      {steps(1)}
+                      <p className="simple-instruction">
+                        Choose who controls the track and how others can use it.
+                      </p>
+                      {options(true)}
+                      {reuse}
+                      {custom(true)}
+                    </div>
+                  ),
+                  footer: (
+                    <TaskLink to="credit" primary guide>
+                      Next: choose credit →
+                    </TaskLink>
+                  ),
+                },
+                {
+                  id: "credit",
+                  title: "3 · Who gets credited?",
+                  content: (
+                    <div className="simple-plan-card">
+                      {steps(2)}
+                      <p className="simple-instruction">
+                        Choose whose names appear on the release, even if they
+                        earn $0.
+                      </p>
+                      {credit}
+                    </div>
+                  ),
+                  footer: (
+                    <TaskLink
+                      to={facilitator ? "review" : "suggest"}
+                      primary
+                      guide
+                    >
+                      {facilitator
+                        ? "Review our plan →"
+                        : "Review my suggestion →"}
+                    </TaskLink>
+                  ),
+                },
+                ...(!facilitator
+                  ? [
+                      {
+                        id: "suggest",
+                        title: "Review your suggestion",
+                        content: (
+                          <div className="simple-plan-card">
+                            {privateReview}
+                            {feedback}
+                          </div>
+                        ),
+                        footer: (
+                          <button
+                            className="primary"
+                            data-guide="true"
+                            disabled={locked || stale || !valid}
+                            onClick={() => void save()}
+                          >
+                            Send my suggestion
+                          </button>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
           {
             id: "revision",
             title: "What should change?",
             content: (
-              <div className="panel">
+              <div className="simple-plan-card">
                 <p>
-                  Choose a topic to send your facilitator a change request. This
-                  withdraws your approval and reopens a submitted proposal.
+                  Choose a topic. This withdraws your approval and reopens the
+                  plan if it was submitted.
                 </p>
-                <div className="button-row">
+                <div className="simple-choice-grid">
                   {["Money", "Control", "Credit"].map((topic) => (
                     <button
                       key={topic}
-                      disabled={view.clock.paused}
-                      onClick={async () => {
-                        const ack = await send(
-                          "redesign.approve",
-                          { approve: false },
-                          r.draft.revision,
-                        );
-                        if (ack.ok)
-                          await send("feedback.send", {
-                            text: `Please revisit ${topic.toLowerCase()} in our proposal.`,
-                          });
-                        setMessage(
-                          ack.ok
-                            ? `Change requested: ${topic}`
-                            : ack.error || "Could not request a change",
-                        );
-                      }}
+                      disabled={locked}
+                      onClick={() => void approve(false, topic)}
                     >
                       {topic}
                     </button>
                   ))}
                 </div>
-                <p role="status">{message}</p>
-                <TaskLink to="review">Back to proposal</TaskLink>
+                {feedback}
               </div>
             ),
+            footer: <TaskLink to="review">Back to proposal</TaskLink>,
           },
           {
             id: "approvals",
-            title: "Studio participation",
-            description: "Approval status and teammate suggestions",
-            hideHeader: false,
+            title: "Studio votes & suggestions",
             content: (
-              <div className="panel">
+              <div className="simple-plan-card">
                 <p>
-                  Changes to the shared proposal clear its previous approvals. A
-                  majority of all studio members is needed, including
-                  disconnected members.
+                  Each player approves the current version. New shared edits
+                  reset earlier votes.
                 </p>
                 {members.map((person) => (
-                  <p key={person.id}>
-                    {person.alias}:{" "}
-                    {r.approvals.includes(person.id)
-                      ? "Approved ✓"
-                      : r.requests.includes(person.id)
-                        ? "Change requested"
-                        : "Reviewing"}
-                  </p>
+                  <div className="simple-vote-row" key={person.id}>
+                    <span>{person.alias}</span>
+                    <strong>
+                      {r.approvals.includes(person.id)
+                        ? "Approved ✓"
+                        : r.requests.includes(person.id)
+                          ? "Change requested"
+                          : "Reviewing"}
+                    </strong>
+                  </div>
                 ))}
-                {Object.entries(r.suggestions).map(([id, suggestion]) => (
-                  <div key={id} className="suggestion-diff">
+                {suggestions.map(([id, suggestion]) => (
+                  <section className="simple-suggestion" key={id}>
                     <h3>
                       Suggestion from{" "}
-                      {view.players.find((p) => p.id === id)?.alias ||
-                        "a teammate"}
+                      {members.find((p) => p.id === id)?.alias || "a teammate"}
                     </h3>
-                    <p>
-                      Money changed for{" "}
-                      {ROLES.filter(
-                        (role) =>
-                          suggestion.revenue[role] !== r.draft.revenue[role],
-                      )
-                        .map((role) => ROLE_NAMES[role])
-                        .join(", ") || "no roles"}
-                      .
-                    </p>
-                    <p>
-                      Control changed for{" "}
-                      {Object.keys(suggestion.control)
-                        .filter(
-                          (role) =>
-                            suggestion.control[role as keyof ControlShares] !==
-                            r.draft.control[role as keyof ControlShares],
-                        )
-                        .map((role) =>
-                          role === "common"
-                            ? "Community"
-                            : ROLE_NAMES[role as keyof Shares],
-                        )
-                        .join(", ") || "no roles"}
-                      .
-                    </p>
-                    <ProposalCard
-                      proposal={suggestion}
-                      title="Suggested model"
-                    />
+                    <ChangeSummary before={r.draft} after={suggestion} />
                     {facilitator && !r.submitted && (
                       <button
                         className="primary"
                         onClick={() => {
                           edit({ ...suggestion, revision: r.draft.revision });
-                          setMessage(
-                            "Suggestion loaded into your private editor. Review and share it to update the studio.",
-                          );
+                          jump("review");
                         }}
                       >
-                        Adopt in my editor
+                        Adopt suggestion & review
                       </button>
                     )}
-                    {facilitator && !r.submitted && (
-                      <TaskLink to="review">Review my private plan →</TaskLink>
-                    )}
-                  </div>
+                  </section>
                 ))}
-                <p role="status">{message}</p>
-                {!r.submitted && (
-                  <button
-                    onClick={() => {
-                      setDraft(r.draft);
-                      setApplied(undefined);
-                      setDirty(false);
-                      clearPrivateDraft(key);
-                      setBaseline(r.draft.revision);
-                      setMessage("Loaded the current shared proposal");
-                    }}
-                  >
-                    Discard private changes
-                  </button>
+                {dirty && !r.submitted && (
+                  <button onClick={discard}>Discard private changes</button>
                 )}
+                {feedback}
               </div>
             ),
+            footer: (
+              <TaskLink to="review" primary>
+                Back to proposal
+              </TaskLink>
+            ),
           },
-        ].filter(
-          (screen) =>
-            !r.submitted ||
-            ["review", "revision", "approvals"].includes(screen.id),
-        )}
+        ]}
       />
     </section>
   );
@@ -1468,7 +1108,16 @@ function ProposalGallery({
   send: Send;
   host: boolean;
 }) {
-  const [index, setIndex] = useState(0),
+  const [index, setIndex] = useState(() =>
+      Math.max(
+        0,
+        view.studios.findIndex(
+          (s) =>
+            s.id ===
+            view.players.find((p) => p.id === view.me.playerId)?.studioId,
+        ),
+      ),
+    ),
     [dimension, setDimension] = useState("money");
   const studio = view.studios[Math.min(index, view.studios.length - 1)];
   const proposal =
@@ -1835,6 +1484,12 @@ function Comparison({ view }: { view: RoomView }) {
                   Actual fictional awards shown: {dollars(shownTotal)}.
                   Nonwinning studios remain $0 before and after.
                 </p>
+                <div className="button-row">
+                  <TaskLink to="table">
+                    See exact person-by-person amounts →
+                  </TaskLink>
+                  <TaskLink to="rules">Compare the rules →</TaskLink>
+                </div>
               </>
             ),
           },

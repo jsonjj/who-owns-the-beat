@@ -105,6 +105,8 @@ export function TaskFlow({
   menuText = "More options",
   compactIntro = false,
   hideHomeHeader = false,
+  hideMenu = false,
+  hideNavigation = false,
 }: {
   screens: TaskScreen[];
   initial?: string;
@@ -114,6 +116,8 @@ export function TaskFlow({
   menuText?: string;
   compactIntro?: boolean;
   hideHomeHeader?: boolean;
+  hideMenu?: boolean;
+  hideNavigation?: boolean;
 }) {
   const [selected, setSelected] = useState(initial || screens[0]?.id);
   const [menu, setMenu] = useState(false);
@@ -122,7 +126,7 @@ export function TaskFlow({
   const first = useRef(true);
   const active = screens.find((s) => s.id === selected) || screens[0];
   const home = !menu && active?.id === screens[0]?.id;
-  const compact = compactIntro && home;
+  const compact = compactIntro && home && !hideNavigation;
   const hideHeader = (!menu && active?.hideHeader) || (hideHomeHeader && home);
   const go = (id: string) => {
     setSelected(id);
@@ -144,7 +148,7 @@ export function TaskFlow({
   return (
     <Navigation.Provider value={go}>
       <section className="task-flow" aria-label={label}>
-        {!hideHeader && (
+        {!hideHeader && !hideNavigation && (
           <div className="task-navigation">
             {active?.id !== screens[0]?.id && !menu ? (
               <button onClick={() => go(screens[0].id)}>← {homeLabel}</button>
@@ -168,7 +172,7 @@ export function TaskFlow({
             ) : (
               <span className="eyebrow">{label}</span>
             )}
-            {screens.length > 1 && !menu && (
+            {screens.length > 1 && !menu && !hideMenu && (
               <button
                 onClick={() => {
                   setMenu(true);

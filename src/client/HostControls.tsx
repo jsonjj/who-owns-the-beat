@@ -37,9 +37,9 @@ const prompts: Record<RoomView["stage"], string> = {
     "Ask who received the money and how that compares with who made the music.",
   history: "Use the contribution history to discuss whose work was recognized.",
   redesign_briefing:
-    "Explain the three independent choices: money, decision power, and public credit. One facilitator per studio leads the proposal; everyone discusses and votes.",
+    "Explain the three choices: who gets paid, who decides how music is used, and who gets public credit. Each studio has one facilitator who selects a plan.",
   redesign:
-    "Ask facilitators to share a proposal, then teammates to approve or request changes. Each facilitator submits when the required majority is reached.",
+    "Facilitators: choose Money → Control → Credit, then share the plan. Teammates: review and approve or request changes. Facilitators submit when a majority agrees.",
   proposals:
     "Review each studio’s Money, Control and Credit tabs before combining. Use Next studio to compare groups.",
   aggregate:
@@ -236,6 +236,41 @@ export function HostControls({
             {studio.members.length - disconnected.length}/
             {studio.members.length} connected
           </p>
+          {view.stage === "redesign" && studio.redesign && (
+            <div className="simple-vote">
+              <strong>
+                {studio.redesign.submitted
+                  ? "Submitted ✓"
+                  : studio.redesign.excludedReason
+                    ? "Excluded"
+                    : studio.redesign.approvals.length >=
+                        Math.floor(studio.members.length / 2) + 1
+                      ? "Majority reached · facilitator can submit"
+                      : studio.redesign.draft.revision === 0
+                        ? "Facilitator choosing the plan"
+                        : "Teammates voting on the shared plan"}
+              </strong>
+              <span>
+                Facilitator:{" "}
+                {view.players.find(
+                  (p) => p.id === studio.redesign?.facilitatorId,
+                )?.alias || "Unassigned"}
+              </span>
+              <progress
+                max={Math.floor(studio.members.length / 2) + 1}
+                value={Math.min(
+                  studio.redesign.approvals.length,
+                  Math.floor(studio.members.length / 2) + 1,
+                )}
+                aria-label={studio.name + " approvals"}
+              />
+              <span>
+                {studio.redesign.approvals.length}/
+                {Math.floor(studio.members.length / 2) + 1} approvals ·{" "}
+                {studio.redesign.requests.length} change requests
+              </span>
+            </div>
+          )}
           <details>
             <summary>Members and accepted work</summary>
             {studio.members.map((id) => {
@@ -264,14 +299,6 @@ export function HostControls({
               Remix: version {(studio.selectedRemix ?? 0) + 1} · Release:{" "}
               {studio.release ? "Published" : "Not published"}
             </p>
-            {studio.redesign && (
-              <p>
-                Proposal:{" "}
-                {studio.redesign.submitted ? "Submitted" : "In discussion"} ·{" "}
-                {studio.redesign.approvals.length}/
-                {Math.floor(studio.members.length / 2) + 1} approvals
-              </p>
-            )}
           </details>
           {disconnected.map((id) => (
             <div key={id}>
