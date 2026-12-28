@@ -750,6 +750,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           other.getByText("Starting plan · ready for discussion"),
         ).toBeVisible();
         await auditScreen(other, "live-redesign-review");
+        await expect(
+          other.locator(".simple-review-rules:visible"),
+        ).toBeInViewport({ ratio: 0.95 });
         await other
           .getByRole("button", { name: "Suggest my own changes →" })
           .click();

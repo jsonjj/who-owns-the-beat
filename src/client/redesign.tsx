@@ -785,8 +785,9 @@ export function RedesignWorkspace({
       </p>
       {summary(draft)}
       <p className="simple-instruction">
-        Happy with this plan? Share it below. To change a rule, choose a
-        section.
+        {facilitator
+          ? "Happy with this plan? Share it below. To change a rule, choose a section."
+          : "Happy with your suggestion? Send it below. To change a rule, choose a section."}
       </p>
       {steps(3)}
       <TaskLink to="start">Choose another plan</TaskLink>
@@ -976,29 +977,29 @@ export function RedesignWorkspace({
                           : "Your suggestion goes to the facilitator."}{" "}
                       </p>
                       <p>
-                        Pick a complete plan, or build your own. You can change
-                        any rule before sharing.
+                        Pick a complete plan or build your own. All three credit
+                        everyone; you can change any rule before sharing.
                       </p>
                       {suggestionLink}
                       <div className="quick-plan-options">
                         <button onClick={() => quickPlan("equal")}>
                           <strong>Share equally</strong>
                           <span>
-                            Same money per person · all roles get a say · credit
-                            everyone
+                            Equal pay per person · shared decisions · reuse with
+                            credit
                           </span>
                         </button>
                         <button onClick={() => quickPlan("creator")}>
                           <strong>Creator-led</strong>
                           <span>
-                            40% to the melody creator · they decide reuse ·
-                            credit everyone
+                            40% to the melody creator · they decide · ask
+                            permission to reuse
                           </span>
                         </button>
                         <button onClick={() => quickPlan("open")}>
                           <strong>Open community</strong>
                           <span>
-                            Equal money per role · open reuse · credit everyone
+                            Equal pay per role · open decisions and reuse
                           </span>
                         </button>
                       </div>

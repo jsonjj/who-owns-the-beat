@@ -4029,3 +4029,20 @@ button.note.on {
     transition: none;
   }
 }
+
+/* See the three core outcomes together on wider classroom screens. */
+@media (min-width: 760px) {
+  #root .simple-review-rules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #root .simple-review-rules > div:last-child {
+    grid-column: auto;
+  }
+  #root .simple-redesign .simple-review-votes {
+    align-items: center;
+  }
+  #root .simple-redesign .simple-review-votes progress {
+    flex: 1 1 140px;
+    max-width: 220px;
+  }
+}
