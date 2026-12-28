@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Preflight } from "./WorkshopExtras";
 import type { RoomView, Session, TrackKind } from "../shared/types";
 import { ROLE_NAMES } from "../shared/types";
 import { backend, downloadExport, request, type Send } from "./api";
@@ -88,6 +89,9 @@ export function HostControls({
   outputId,
   practice,
   onScreenChange,
+  audio = false,
+  testAudio,
+  stopAudio,
 }: {
   view: RoomView;
   send: Send;
@@ -96,6 +100,9 @@ export function HostControls({
   outputId: string;
   practice: boolean;
   onScreenChange?: (id: string) => void;
+  audio?: boolean;
+  testAudio?: () => void;
+  stopAudio?: () => void;
 }) {
   const [reason, setReason] = useState("");
   const [extra, setExtra] = useState(60);
@@ -421,6 +428,9 @@ export function HostControls({
                     </button>
                   )}
                 </div>
+                {view.stage === "lobby" && (
+                  <TaskLink to="preflight">Presenter checklist →</TaskLink>
+                )}
                 {!["closing", "ended"].includes(view.stage) &&
                   (summary.some(
                     (s) => s.missing.length || s.disconnected.length,
@@ -478,6 +488,24 @@ export function HostControls({
               </>
             ),
           },
+          ...(view.stage === "lobby"
+            ? [
+                {
+                  id: "preflight",
+                  title: "Presenter checklist",
+                  description:
+                    "Test your invitation, audio, and classroom setup",
+                  content: (
+                    <Preflight
+                      view={view}
+                      audio={audio}
+                      testAudio={testAudio}
+                      stopAudio={stopAudio}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             id: "attention",
             title: "Studios needing attention",

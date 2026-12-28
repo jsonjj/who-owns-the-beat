@@ -731,6 +731,14 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       melody.locator(".personal-facts").getByText("$0.00", { exact: true }),
     ).toBeVisible();
+    await expect(
+      melody.getByRole("region", {
+        name: "Creation and ownership under the original rules",
+      }),
+    ).toBeVisible();
+    await expect(melody.locator(".ownership-owner:visible")).toContainText(
+      "100% control",
+    );
     await advance("history");
     await expect(
       melody.getByRole("heading", {
@@ -1081,6 +1089,29 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await expect(
       hostPage.getByRole("heading", { name: "Take the question with you." }),
     ).toBeVisible();
+    const recap = melody
+      .getByRole("region", { name: "Your workshop recap" })
+      .filter({ visible: true });
+    await expect(recap).toBeVisible();
+    const playerId = participants.find((p) => p.page === melody)!.observer
+      .session.playerId;
+    const actualAllocation = Object.values(host.view().allocations || {})
+      .flat()
+      .find((a) => a.playerId === playerId);
+    expect(actualAllocation).toBeTruthy();
+    const money = (cents: number) =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(cents / 100);
+    await expect(recap.locator(".recap-outcome")).toContainText(
+      money(actualAllocation!.beforeCents),
+    );
+    await expect(recap.locator(".recap-outcome")).toContainText(
+      money(actualAllocation!.afterCents),
+    );
+    await auditScreen(melody, "live-personal-recap");
+
     expect(errors).toEqual([]);
     expect(unexpectedDialogs).toEqual([]);
   } finally {

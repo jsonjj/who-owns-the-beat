@@ -155,6 +155,35 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   });
   await fits(host);
   await expect(host.locator(".local-warning:visible")).toBeVisible();
+  await host.getByRole("button", { name: "Presenter checklist →" }).click();
+  await expect(
+    host.getByRole("heading", { name: "Presenter checklist" }),
+  ).toBeVisible();
+  await expect(
+    host.getByText("Local only — use a shared network address", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await host
+    .getByLabel(
+      "I have a plan for studios of 4–6 and accessible participation.",
+    )
+    .check();
+  await expect(host.getByText("1 of 4 checked", { exact: true })).toBeVisible();
+  await host.getByRole("button", { name: "▶ Test sound" }).click();
+  await expect(
+    host.getByText("Audio enabled on this host", { exact: true }),
+  ).toBeVisible();
+  await host.getByRole("button", { name: "■ Stop test" }).click();
+  await auditScreen(host, "host-preflight-mobile");
+  await host.reload();
+  await host.getByRole("button", { name: "Presenter checklist →" }).click();
+  await expect(
+    host.getByLabel(
+      "I have a plan for studios of 4–6 and accessible participation.",
+    ),
+  ).toBeChecked();
+  await host.getByRole("button", { name: "← Run workshop" }).click();
   await host.getByRole("button", { name: "Room setup ↓" }).click();
   await expect(host.locator(".room-code:visible")).toBeInViewport();
   await auditContrast(host, "host-invite", true);

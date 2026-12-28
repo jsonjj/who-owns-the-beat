@@ -17,8 +17,9 @@ import { practiceSteps } from "./experience";
 import { StudioRail } from "./studio";
 import Lobby from "./Lobby";
 import { HostControls } from "./HostControls";
+import { PersonalRecap } from "./WorkshopExtras";
 import { PlayerWorkspace } from "./PlayerWorkspace";
-import { Journey, TaskFlow, FocusDialog, ScrollCue } from "./journey";
+import { Journey, TaskFlow, TaskLink, FocusDialog, ScrollCue } from "./journey";
 import { musicOf } from "./editors";
 import { RedesignWorkspace, EndModels } from "./redesign";
 import {
@@ -550,6 +551,9 @@ function Room({
           outputId={outputId}
           practice={practice}
           onScreenChange={setHostScreen}
+          audio={audio}
+          testAudio={() => void preview(initialMusic())}
+          stopAudio={stop}
           key={view.phaseEpoch}
         />
       )}
@@ -839,8 +843,21 @@ function Room({
                 id: "reflect",
                 title: "Who should own the beat?",
                 content: (
-                  <section className="panel closing">
+                  <section
+                    className={
+                      "panel closing" +
+                      (own && view.stage === "ended"
+                        ? " closing-with-recap"
+                        : "")
+                    }
+                  >
                     <h1>Take the question with you.</h1>
+                    {view.stage === "ended" && own && (
+                      <PersonalRecap view={view} studio={own} />
+                    )}
+                    {view.stage === "closing" && own && (
+                      <TaskLink to="recap">See my workshop recap →</TaskLink>
+                    )}
                     <p>What changed when you changed the rules?</p>
                     <p>
                       How can credit, consent, compensation and community value
@@ -869,6 +886,11 @@ function Room({
               },
               ...(own
                 ? [
+                    {
+                      id: "recap",
+                      title: "Your workshop recap",
+                      content: <PersonalRecap view={view} studio={own} />,
+                    },
                     {
                       id: "listen",
                       title: "Listen again",

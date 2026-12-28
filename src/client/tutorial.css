@@ -1,0 +1,236 @@
+/* A self-contained, silent first-time workshop tour. */
+#root .tutorial {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+
+#root .tutorial .tour-intro {
+  color: #b7f7db;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+#root .tutorial .tour-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#root .tutorial .tour-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 8px;
+  color: #d4dfd5;
+  font-size: 14px;
+  line-height: 1.3;
+  border-radius: 8px;
+  background: #273029;
+  border: 1px solid #617268;
+  overflow-wrap: anywhere;
+}
+
+#root .tutorial .tour-steps li[aria-current="step"] {
+  border-color: #91efce;
+  background: #304437;
+  color: #fdfdf6;
+}
+
+#root .tutorial .tour-steps li > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: #48564c;
+  color: #fdfdf6;
+  font-weight: 800;
+}
+
+#root .tutorial .tour-steps .tour-step-active:first-child {
+  background: #91efce;
+  color: #162b23;
+}
+
+#root .tutorial .tour-lesson {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid #65766b;
+  border-radius: 10px;
+  background: #202923;
+}
+
+#root .tutorial .tour-lesson h3,
+#root .tutorial .tour-lesson p {
+  margin: 0;
+}
+
+#root .tutorial .tour-lesson h3 {
+  font-size: 22px;
+}
+
+#root .tutorial .tour-lesson p {
+  color: #e3ece4;
+  font-size: 15px;
+}
+
+#root .tutorial .tour-pattern {
+  display: grid;
+  grid-template-columns: minmax(38px, 0.85fr) repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+#root .tutorial .tour-pattern-row {
+  display: contents;
+}
+
+#root .tutorial .tour-beat-number {
+  font:
+    600 14px/1.3 "DM Sans",
+    sans-serif;
+  color: #b7c9bc;
+  text-align: center;
+}
+
+#root .tutorial .tour-instrument {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fdfdf6;
+}
+
+#root .tutorial .tour-pad {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: #303a33;
+  border: 1px solid #79877e;
+  border-radius: 6px;
+  color: #e3ece4;
+  box-shadow: none;
+  font-size: 18px;
+}
+
+#root .tutorial .tour-pad[aria-pressed="true"] {
+  background: #91efce;
+  color: #162b23;
+  border-color: #b4f5de;
+}
+
+#root .tutorial .tour-previewing .tour-pad {
+  animation: tour-beat 2s linear infinite;
+}
+
+#root .tutorial .tour-beat-1 {
+  animation-delay: 0.5s !important;
+}
+#root .tutorial .tour-beat-2 {
+  animation-delay: 1s !important;
+}
+#root .tutorial .tour-beat-3 {
+  animation-delay: 1.5s !important;
+}
+
+@keyframes tour-beat {
+  0%,
+  23% {
+    outline: 3px solid #ffb68f;
+    outline-offset: 1px;
+  }
+  24%,
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 1px;
+  }
+}
+
+#root .tutorial .tour-feedback {
+  color: #d3f5e7;
+  background: #253b30;
+  border-left: 3px solid #91efce;
+  padding: 8px 10px;
+  border-radius: 5px;
+  min-height: 48px;
+}
+
+#root .tutorial .tour-question {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+
+#root .tutorial .tour-question legend {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fdfdf6;
+}
+
+#root .tutorial .tour-question button {
+  width: 100%;
+  min-height: 48px;
+}
+
+#root .tutorial .tour-question button[aria-pressed="true"] {
+  background: #91efce;
+  color: #162b23;
+}
+
+#root .tutorial .tour-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+#root .tutorial .tour-actions button,
+#root .tutorial .tour-preview,
+#root .tutorial .tour-reset {
+  min-height: 48px;
+  white-space: normal;
+  min-width: 0;
+}
+
+#root .tutorial .tour-reset {
+  background: transparent;
+  box-shadow: none;
+  border-color: #617268;
+}
+
+@media (max-width: 380px) {
+  #root .tutorial .tour-lesson {
+    padding: 10px;
+  }
+  #root .tutorial .tour-pattern {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #root .tutorial .tour-pattern > span:first-child {
+    display: none;
+  }
+  #root .tutorial .tour-instrument {
+    grid-column: 1 / -1;
+  }
+  #root .tutorial .tour-steps li {
+    padding: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .tutorial .tour-previewing .tour-pad {
+    animation: none;
+  }
+}

@@ -4137,3 +4137,244 @@ button.note.on {
   order: -1;
   flex: 1;
 }
+
+/* Presenter preflight and visual workshop outcomes. */
+#root .preflight-card,
+#root .personal-recap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+#root .preflight-card p,
+#root .personal-recap p {
+  margin: 0;
+}
+#root .preflight-progress {
+  display: grid;
+  gap: 5px;
+}
+#root .preflight-progress progress {
+  width: 100%;
+  accent-color: #b7f7db;
+}
+#root .preflight-live {
+  display: grid;
+  gap: 8px;
+}
+#root .preflight-live > div {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #647468;
+  background: #253129;
+  padding: 10px;
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#root .preflight-live a {
+  color: #b5edce;
+  text-decoration: underline;
+  padding-block: 8px;
+}
+#root .preflight-warn {
+  color: #ffd0a3;
+}
+#root .preflight-checks {
+  display: grid;
+  gap: 8px;
+}
+#root .preflight-checks label {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 48px;
+  padding: 9px;
+  border: 1px solid #647468;
+  border-radius: 8px;
+  background: #242f28;
+}
+#root .preflight-checks input {
+  flex: 0 0 22px;
+  align-self: flex-start;
+  width: 22px;
+  height: 22px;
+  accent-color: #b7f7db;
+}
+#root .preflight-complete {
+  color: #b7f7db;
+  font-weight: 700;
+}
+#root .ownership-diagram {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+#root .ownership-node {
+  padding: 12px;
+  background: #253129;
+  border: 1px solid #647468;
+  border-radius: 9px;
+  display: grid;
+  gap: 8px;
+}
+#root .ownership-node > span {
+  font-weight: 700;
+}
+#root .ownership-roles,
+#root .recap-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+#root .ownership-roles span,
+#root .recap-roles span {
+  color: #edf5ed;
+  border: 1px solid #758778;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#root .ownership-roles span.recorded {
+  background: #344c3b;
+  color: #d8ffe8;
+}
+#root .ownership-node small {
+  color: #d7e8db;
+  font-size: 14px;
+}
+#root .ownership-arrow {
+  text-align: center;
+  color: #ffb47f;
+  font-size: 23px;
+  line-height: 1;
+}
+#root .ownership-owner {
+  border-color: #ffb47f;
+  background: #352a22;
+}
+#root .ownership-owner strong {
+  color: #ffcfaa;
+  font-size: 21px;
+}
+#root .ownership-meter {
+  height: 7px;
+  background: #645249;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#root .ownership-meter i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ffb47f;
+  transform-origin: left;
+  animation: ownership-fill 750ms ease-out;
+}
+@keyframes ownership-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+#root .checkpoint-list .checkpoint-step {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  min-height: 68px;
+  white-space: normal;
+}
+#root .checkpoint-number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: #344c3b;
+  color: #ddffe9;
+  border: 1px solid #91c5a6;
+  border-radius: 50%;
+  font-weight: 700;
+}
+#root .checkpoint-label {
+  display: grid;
+  gap: 4px;
+}
+#root .checkpoint-label small {
+  color: #e0e8df;
+  font-size: 14px;
+}
+#root .recap-title h2 {
+  margin: 4px 0;
+}
+#root .personal-recap {
+  background: #202c25;
+  border-color: #779585;
+  text-align: left;
+}
+#root .recap-contribution {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#root .recap-contribution > strong {
+  font-size: 28px;
+  color: #b7f7db;
+}
+#root .recap-contribution small {
+  display: block;
+  font-size: 14px;
+  color: #dbe7de;
+}
+#root .recap-outcome,
+#root .recap-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#root .recap-outcome > div,
+#root .recap-rules p {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: #303b32;
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#root .recap-outcome span,
+#root .recap-rules span {
+  font-size: 14px;
+  color: #dbe7de;
+}
+#root .recap-outcome strong {
+  color: #b7f7db;
+  font-size: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .ownership-meter i {
+    animation: none;
+  }
+}
+
+/* Keep the main result visible before optional details on small displays. */
+#root .closing-with-recap > h1 {
+  font-size: clamp(25px, 4vw, 38px);
+  line-height: 1.1;
+  margin-block: 0 10px;
+}
+#root .closing-with-recap {
+  padding: 10px;
+}
+#root .closing-with-recap .personal-recap {
+  padding: 10px;
+  margin: 0;
+}
+#root .personal-recap .recap-outcome {
+  margin: 0;
+}

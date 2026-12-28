@@ -19,6 +19,7 @@ import {
   useCompact,
 } from "./journey";
 import { chooseRank } from "./experience";
+import { OwnershipDiagram } from "./WorkshopExtras";
 export const STAGE_NAMES: Record<string, string> = {
   lobby: "Studio lobby",
   orientation: "Meet your roles",
@@ -1015,15 +1016,21 @@ export function Reveal({
           studio.release?.music,
           "The version everyone heard",
         ],
-      ].map(([label, music, description]) => (
+      ].map(([label, music, description], index) => (
         <button
+          className="checkpoint-step"
           key={label as string}
           aria-label={`▶ ${label as string}`}
           disabled={!music}
           onClick={() => void preview(music as Music)}
         >
-          <span>▶ {label as string}</span>
-          <small>{description as string}</small>
+          <span className="checkpoint-number" aria-hidden="true">
+            {index + 1}
+          </span>
+          <span className="checkpoint-label">
+            ▶ {label as string}
+            <small>{description as string}</small>
+          </span>
         </button>
       ))}
     </div>
@@ -1135,6 +1142,10 @@ export function Reveal({
                     <p className="caption">
                       The rules assign ownership, not creative authorship.
                     </p>
+                    <OwnershipDiagram
+                      studio={studio}
+                      prize={result?.prizeCents || 0}
+                    />
                   </div>
                   <TaskLink to="checkpoints">
                     Listen to the contributions →

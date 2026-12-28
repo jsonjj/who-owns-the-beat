@@ -10,6 +10,7 @@ import {
 } from "../shared/types";
 import { backend, getSession, request, saveSession, setBackend } from "./api";
 import { TaskFlow, TaskLink } from "./journey";
+import { Tutorial } from "./Tutorial";
 
 export default function Home({
   route,
@@ -149,6 +150,7 @@ export default function Home({
       {!hasPractice && (
         <p className="caption">Saved in this browser · no live participants</p>
       )}
+      <TaskLink to="tutorial">Try the quick interactive tour</TaskLink>
     </div>
   );
   return (
@@ -385,6 +387,11 @@ export default function Home({
                                 : "Create workshop →"}
                           </button>
                         </form>
+                        {mode === "join" && (
+                          <TaskLink to="tutorial">
+                            Try the quick interactive tour
+                          </TaskLink>
+                        )}
                         {!invitedCode && (
                           <button
                             className="full solo-entry"
@@ -399,6 +406,13 @@ export default function Home({
                     )}
                   </>
                 ),
+              },
+              {
+                id: "tutorial",
+                title: "Quick interactive tour",
+                description: "Practice tapping a pattern, saving and finishing",
+                menu: mode === "join",
+                content: <Tutorial />,
               },
               {
                 id: "participation",
