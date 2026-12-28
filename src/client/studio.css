@@ -4046,3 +4046,78 @@ button.note.on {
     max-width: 220px;
   }
 }
+
+/* Live workshop signals: color and text both convey state. */
+#root .host-live-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+#root .host-live-status > div {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #65766b;
+  border-radius: 8px;
+  background: #253129;
+  color: #edf5ed;
+}
+#root .host-live-status strong {
+  font-size: 22px;
+  line-height: 1.1;
+  color: #b7f7db;
+  font-variant-numeric: tabular-nums;
+}
+#root .host-live-status span {
+  font-size: 14px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#root .host-live-status progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #b7f7db;
+}
+#root .host-live-status .needs-attention {
+  border-color: #f9b478;
+}
+#root .host-live-status .needs-attention strong {
+  color: #ffd0a3;
+}
+#root .attention-row small {
+  display: block;
+  color: #dbe7de;
+  font-size: 14px;
+}
+#root .help-pending-indicator {
+  display: inline-block;
+  margin-left: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffb47f;
+}
+#root .timer.timer-urgent {
+  border-color: #ffb47f;
+  background: #382a20;
+}
+#root .timer.timer-urgent > span {
+  color: #ffdfbd;
+}
+#root .timer.timer-urgent > strong {
+  color: #ffd3ad;
+}
+@media (max-width: 380px) {
+  #root .host-live-status {
+    gap: 4px;
+  }
+  #root .host-live-status > div {
+    padding: 6px;
+  }
+  #root .host-live-status strong {
+    font-size: 19px;
+  }
+}

@@ -241,4 +241,23 @@ it("registers named classroom audio devices privately and rejects participant re
       h.state as RoomView & { helpRequests?: { playerId: string }[] }
     ).helpRequests?.some((r) => r.playerId === joined.body.playerId),
   ).toBe(true);
+  expect(player.state.helpRequests?.map((r) => r.playerId)).toEqual([
+    joined.body.playerId,
+  ]);
+  const other = await f.request("/api/join", {
+    code: f.host.code,
+    alias: "Other participant",
+  });
+  const peer = await connect(f.url, other.body);
+  expect(peer.state.helpRequests).toEqual([]);
+  expect(
+    (
+      await command(h.socket, h.state, "help.resolve", {
+        playerId: joined.body.playerId,
+      })
+    ).ok,
+  ).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(player.state.helpRequests).toEqual([]);
+  expect(h.state.helpRequests).toEqual([]);
 });

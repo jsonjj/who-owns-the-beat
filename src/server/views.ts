@@ -107,7 +107,15 @@ export function roomView(room: Room, p: Principal, baseUrl: string): RoomView {
     players,
     studios,
     me: p,
-    ...(host ? { helpRequests: room.helpRequests || [] } : {}),
+    ...(host
+      ? { helpRequests: room.helpRequests || [] }
+      : own && !own.spectator
+        ? {
+            helpRequests: (room.helpRequests || []).filter(
+              (request) => request.playerId === own.id,
+            ),
+          }
+        : {}),
     ...(host || afterCharts ? { results: room.results } : {}),
     ...(room.aggregate && (host || aggregate)
       ? { aggregate: room.aggregate }

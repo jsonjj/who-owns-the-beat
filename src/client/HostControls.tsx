@@ -148,32 +148,44 @@ export function HostControls({
   const players = view.players.filter((p) => !p.spectator);
   const briefing =
     view.stage === "orientation" || view.stage.endsWith("_briefing");
-  const status = briefing
-    ? players.filter((p) => p.acknowledged).length +
-      "/" +
-      players.length +
-      " understood"
+  const connected = players.filter((p) => p.connected).length;
+  const progress = briefing
+    ? {
+        done: players.filter((p) => p.acknowledged).length,
+        total: players.length,
+        label: "understood",
+      }
     : view.stage === "release"
-      ? view.studios.filter((s) => s.release).length +
-        "/" +
-        view.studios.length +
-        " published"
+      ? {
+          done: view.studios.filter((s) => s.release).length,
+          total: view.studios.length,
+          label: "published",
+        }
       : view.stage === "redesign"
-        ? view.studios.filter((s) => s.redesign?.submitted).length +
-          "/" +
-          view.studios.length +
-          " submitted"
-        : view.stage === "lobby" ||
-            view.stage === "origin" ||
-            view.stage === "production" ||
-            view.stage === "remix"
-          ? players.filter((p) => p.ready).length +
-            "/" +
-            players.length +
-            " ready"
-          : view.stage === "voting"
-            ? view.ballotCount + "/" + view.eligibleVoters + " ballots"
-            : view.studios.length + " studios";
+        ? {
+            done: view.studios.filter(
+              (s) => s.redesign?.submitted || s.redesign?.excludedReason,
+            ).length,
+            total: view.studios.length,
+            label: "resolved proposals",
+          }
+        : ["lobby", "origin", "production", "remix"].includes(view.stage)
+          ? {
+              done: players.filter((p) => p.ready).length,
+              total: players.length,
+              label: "ready",
+            }
+          : view.stage === "voting" && !view.judged && !view.unranked
+            ? {
+                done: view.ballotCount,
+                total: view.eligibleVoters,
+                label: "ballots",
+              }
+            : null;
+  const needsAttention = summary.filter(
+    (s) => s.missing.length || s.disconnected.length,
+  ).length;
+  const helpCount = view.helpRequests?.length || 0;
   const recoveryFields = (
     <>
       <label>
@@ -202,12 +214,17 @@ export function HostControls({
     <section className="attention-list">
       {!!view.helpRequests?.length && (
         <div className="panel">
-          <h3>Players asking for help</h3>
+          <h3>Players asking for help ({view.helpRequests.length})</h3>
           {view.helpRequests.map((r) => (
             <div className="attention-row" key={r.playerId}>
               <span>
                 {view.players.find((p) => p.id === r.playerId)?.alias ||
                   "Participant"}
+                <small>
+                  {view.studios.find((studio) =>
+                    studio.members.includes(r.playerId),
+                  )?.name || "Not assigned to a studio"}
+                </small>
               </span>
               <button
                 onClick={() =>
@@ -335,10 +352,36 @@ export function HostControls({
             content: (
               <>
                 <p className="host-prompt">{prompts[view.stage]}</p>
-                <p className="host-counts">
-                  {players.filter((p) => p.connected).length}/{players.length}{" "}
-                  connected · {status}
-                </p>
+                <div className="host-live-status">
+                  <div>
+                    <strong>
+                      {connected}/{players.length}
+                    </strong>
+                    <span>Connected</span>
+                  </div>
+                  {progress ? (
+                    <div>
+                      <strong>
+                        {progress.done}/{progress.total}
+                      </strong>
+                      <span>{progress.label}</span>
+                      <progress
+                        aria-label={progress.label}
+                        max={Math.max(1, progress.total)}
+                        value={progress.done}
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <strong>{view.studios.length}</strong>
+                      <span>Studios</span>
+                    </div>
+                  )}
+                  <div className={helpCount ? "needs-attention" : ""}>
+                    <strong>{helpCount}</strong>
+                    <span>Help requests</span>
+                  </div>
+                </div>
                 <div className="button-row">
                   {(view.clock.deadline !== null || view.clock.paused) && (
                     <>
@@ -384,7 +427,14 @@ export function HostControls({
                   ) ||
                     !!view.helpRequests?.length) && (
                     <TaskLink to="attention">
-                      Check studios needing attention →
+                      Check studios needing attention
+                      {needsAttention
+                        ? ` · ${needsAttention} studio${needsAttention === 1 ? "" : "s"}`
+                        : ""}
+                      {helpCount
+                        ? ` · ${helpCount} help request${helpCount === 1 ? "" : "s"}`
+                        : ""}{" "}
+                      →
                     </TaskLink>
                   )}
                 {issue && (

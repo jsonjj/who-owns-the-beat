@@ -58,14 +58,21 @@ function Timer({ view }: { view: RoomView }) {
     );
   const overtime = remaining < 0;
   const seconds = Math.ceil(Math.abs(remaining) / 1000);
+  const urgent = !view.clock.paused && !overtime && seconds <= 30;
   return (
     <div
-      className={`timer ${overtime ? "overtime" : ""}`}
+      className={`timer ${overtime ? "overtime" : urgent ? "timer-urgent" : ""}`}
       role="timer"
       aria-label={`${view.clock.paused ? "Paused. " : ""}${overtime ? "Overtime " : ""}${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds`}
     >
       <span>
-        {view.clock.paused ? "PAUSED" : overtime ? "OVERTIME" : "TIME LEFT"}
+        {view.clock.paused
+          ? "PAUSED"
+          : overtime
+            ? "OVERTIME"
+            : urgent
+              ? "FINISH UP"
+              : "TIME LEFT"}
       </span>
       <strong>
         {`${overtime ? "+" : ""}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
@@ -115,6 +122,25 @@ function Room({
     }
   };
   const me = view.players.find((player) => player.id === view.me.playerId);
+  const helpPending = !!view.helpRequests?.some(
+    (request) => request.playerId === me?.id,
+  );
+  const canAskHelp =
+    !practice &&
+    !host &&
+    !projector &&
+    !!me &&
+    !me.spectator &&
+    view.stage !== "ended";
+  const [askingHelp, setAskingHelp] = useState(false);
+  const askHelp = async () => {
+    setAskingHelp(true);
+    try {
+      await send("help.request");
+    } finally {
+      setAskingHelp(false);
+    }
+  };
   useEffect(() => {
     if (!practice && status === "Connected" && (host || projector))
       void send("audio.register", {
@@ -251,6 +277,19 @@ function Room({
       >
         Role guide
       </button>
+      {canAskHelp && (
+        <button
+          className="ask-host-button"
+          disabled={helpPending || askingHelp || status !== "Connected"}
+          onClick={() => void askHelp()}
+        >
+          {helpPending
+            ? "Help requested ✓"
+            : askingHelp
+              ? "Sending request…"
+              : "Ask the host for help"}
+        </button>
+      )}
       <button
         onClick={() => {
           if (!audio) void enable();
@@ -371,7 +410,15 @@ function Room({
           )}
           {playerShell ? (
             <details className="player-options" ref={optionsRef}>
-              <summary>Help & options</summary>
+              <summary data-help-pending={helpPending || undefined}>
+                Help & options
+                {helpPending && (
+                  <span
+                    className="help-pending-indicator"
+                    aria-label="Help requested"
+                  />
+                )}
+              </summary>
               <div className="player-options-panel">{roomActions}</div>
             </details>
           ) : (
@@ -905,6 +952,19 @@ function Room({
             sections of the same repeating pattern. Save only keeps you editing;
             Finish saves your part and tells the host you are ready.
           </p>
+          {canAskHelp && (
+            <button
+              className="ask-host-button"
+              disabled={helpPending || askingHelp || status !== "Connected"}
+              onClick={() => void askHelp()}
+            >
+              {helpPending
+                ? "Help requested ✓"
+                : askingHelp
+                  ? "Sending request…"
+                  : "Ask the host for help"}
+            </button>
+          )}
           <p>
             Audio is optional. Patterns, labels and contribution receipts
             support participation without listening. Ask your host for help or

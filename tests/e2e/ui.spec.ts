@@ -214,6 +214,37 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
   await expect(
     player.getByRole("heading", { name: "Browser Beats" }),
   ).toBeVisible();
+  // A player may request help even before music creation starts.
+  await player.getByText("Help & options", { exact: true }).click();
+  await player.getByRole("button", { name: "Ask the host for help" }).click();
+  await expect(
+    player.getByRole("button", { name: "Help requested ✓" }),
+  ).toBeDisabled();
+  await player.reload();
+  await expect(player.locator(".connection")).toHaveText("Connected");
+  await player.getByText("Help & options", { exact: true }).click();
+  await expect(
+    player.getByRole("button", { name: "Help requested ✓" }),
+  ).toBeDisabled();
+  await host
+    .getByRole("button", {
+      name: /Check studios needing attention.*1 help request/,
+    })
+    .click();
+  await expect(
+    host.getByRole("heading", { name: "Players asking for help (1)" }),
+  ).toBeVisible();
+  await expect(host.locator(".attention-row")).toContainText("Browser Beats");
+  await host.getByRole("button", { name: "Helped ✓" }).click();
+  await expect(
+    player.getByRole("button", { name: "Ask the host for help" }),
+  ).toBeEnabled();
+  await player.getByText("Help & options", { exact: true }).click();
+  await host.getByRole("button", { name: "← Run workshop" }).click();
+  await expect(host.locator(".host-live-status")).toContainText(
+    "Help requests",
+  );
+
   await auditScreen(player, "live-player-lobby");
   await fits(player);
   await accessible(player);

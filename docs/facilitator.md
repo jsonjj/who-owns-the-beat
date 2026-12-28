@@ -14,7 +14,7 @@ Set self-selected teams or review an auto/manual proposal. All competing studios
 
 ## Suggested facilitation
 
-Aim for15–22 minutes of core activity after rehearsal, allowing more for beginners and discussion. Default creation time8minutes excludes orientation/briefings: Origin1:30, Production3:30, Remix2:00, Release1:00. Use +30s directly; +15s and custom extensions are in Session tools, output & recovery. A red/overtime timer means time to check progress, not that people lost work. Every live stage needs your explicit named next-step action; pause freezes countdown and editing.
+Aim for15–22 minutes of core activity after rehearsal, allowing more for beginners and discussion. Default creation time8minutes excludes orientation/briefings: Origin1:30, Production3:30, Remix2:00, Release1:00. Use +30s directly; +15s and custom extensions are in Session tools, output & recovery. The final 30 seconds display Finish up; overtime means time to check progress, not that people lost work. The live host dashboard shows connections, phase completion and help requests separately. Students can request assistance from Help & options on any active stage; the host opens Check studios needing attention and marks the request helped after assisting. A pending request survives a page reload. Every live stage needs your explicit named next-step action; pause freezes countdown and editing.
 
 Introduce the six responsibilities. Four-person studios combine bass/harmony/remix; five combine bass/harmony; six separate them. Same tools and track duration in each studio. Explain equal capabilities without claiming identical workload.
 

@@ -77,7 +77,7 @@ export function connect(
     transports: ["websocket", "polling"],
     reconnection: true,
   });
-  socket.on("connect", () => onStatus("Connected"));
+  socket.on("connect", () => onStatus("Syncing room…"));
   socket.on("room:deleted", () => onDeleted?.());
   socket.on("session:revoked", (data: { reason?: string } | string) =>
     onRevoked?.(
@@ -87,22 +87,23 @@ export function connect(
             "This session was revoked by the host. Ask the host for a new access credential.",
     ),
   );
-  socket.on("disconnect", () =>
-    onStatus("Disconnected · edits stay on this device"),
-  );
+  socket.on("disconnect", () => {
+    latest = undefined;
+    onStatus("Reconnecting · private drafts stay on this device");
+  });
   socket.on("connect_error", (error: Error) =>
     onStatus(`Connection error · ${error.message}`),
   );
   socket.on("room:state", (view: RoomView) => {
     latest = view;
     onView(view);
+    onStatus("Connected");
   });
   const send: Send = async (type, payload = {}, entityRevision) => {
-    if (!socket.connected)
+    if (!socket.connected || !latest)
       return {
         ok: false,
-        error:
-          "Reconnect before sharing edits. Your private draft is saved on this device.",
+        error: "Wait for the room to reconnect and sync before trying again.",
       };
     const command: Command = {
       id: randomId(),

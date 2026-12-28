@@ -463,6 +463,11 @@ export function PlayerWorkspace({
                       <CreditRequest studio={studio} view={view} send={send} />
                     )}
                     <button
+                      disabled={
+                        !!view.helpRequests?.some(
+                          (request) => request.playerId === me.id,
+                        )
+                      }
                       onClick={async () => {
                         const ack = await send("help.request");
                         setMessage(
@@ -472,7 +477,11 @@ export function PlayerWorkspace({
                         );
                       }}
                     >
-                      Ask the host for help
+                      {view.helpRequests?.some(
+                        (request) => request.playerId === me.id,
+                      )
+                        ? "Help requested ✓"
+                        : "Ask the host for help"}
                     </button>
                     {message && <p role="status">{message}</p>}
                   </>
