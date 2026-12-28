@@ -4121,3 +4121,19 @@ button.note.on {
     font-size: 19px;
   }
 }
+
+/* The desktop sidebar is narrower than a phone viewport: use two cards and
+   a full-width help row to keep words intact in every layout. */
+#root .host-live-status {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#root .host-live-status > div:last-child {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#root .host-live-status > div:last-child span {
+  order: -1;
+  flex: 1;
+}

@@ -171,6 +171,13 @@ function Room({
     if (host && !practice) window.scrollTo(0, 0);
   }, [view.stage, host, practice]);
   useEffect(() => {
+    // A stale playback snapshot must not keep the classroom speakers running.
+    // Private local previews remain available while reconnecting.
+    if (!practice && status !== "Connected") {
+      if (classroomTransport.current) engine.current?.stop();
+      classroomTransport.current = false;
+      return;
+    }
     const music = view.studios.find(
       (item) => item.id === view.playback.studioId,
     )?.release?.music;
@@ -195,7 +202,7 @@ function Room({
     void engine.current
       ?.playRendered(music, { offset, repeats: view.settings.listeningRepeats })
       .catch((error) => setAudioError((error as Error).message));
-  }, [view.playback.generation, view.playback.status, audio]);
+  }, [view.playback.generation, view.playback.status, audio, status, practice]);
   const enable = async () => {
     try {
       await engine.current?.enable();

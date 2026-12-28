@@ -18,6 +18,7 @@ declare global {
   interface Window {
     classroomStarts: number;
     classroomStops: number;
+    workshopWebSocket?: WebSocket;
   }
 }
 
@@ -104,6 +105,17 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       },
       { value: session, origin: baseURL },
     );
+    // Capture the actual browser transport so the test can simulate a dropped
+    // classroom connection without interrupting the whole test server.
+    await context.addInitScript(() => {
+      const Native = window.WebSocket;
+      window.WebSocket = class extends Native {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          window.workshopWebSocket = this;
+        }
+      };
+    });
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("dialog", (dialog) => void dialog.accept());
@@ -586,6 +598,23 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
         ),
       )
       .toBeGreaterThan(0);
+    const interrupted = await hostPage.evaluate(() => {
+      const before = {
+        starts: window.classroomStarts,
+        stops: window.classroomStops,
+      };
+      if (!window.workshopWebSocket)
+        throw new Error("Missing classroom transport");
+      window.workshopWebSocket.close();
+      return before;
+    });
+    await expect
+      .poll(() => hostPage.evaluate(() => window.classroomStops))
+      .toBeGreaterThan(interrupted.stops);
+    await expect(hostPage.locator(".connection")).toHaveText("Connected");
+    await expect
+      .poll(() => hostPage.evaluate(() => window.classroomStarts))
+      .toBeGreaterThan(interrupted.starts);
     await hostPage
       .getByRole("button", { name: "More listening party options" })
       .click();
@@ -612,6 +641,9 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
     await hostPage
       .getByLabel("Playback device")
       .selectOption({ label: "Projector" });
+    const stopsBeforeHandoff = await hostPage.evaluate(
+      () => window.classroomStops,
+    );
     await hostPage
       .getByRole("button", { name: "Use this playback device" })
       .click();
@@ -625,7 +657,7 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
           ),
         { timeout: 1000 },
       )
-      .toBeGreaterThan(0);
+      .toBeGreaterThan(stopsBeforeHandoff);
     await hostPage
       .getByRole("button", { name: "Stop classroom audio" })
       .click();
