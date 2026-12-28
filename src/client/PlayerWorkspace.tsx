@@ -339,6 +339,7 @@ export function PlayerWorkspace({
                   "work-content" +
                   (!done &&
                   (canSource ||
+                    view.stage === "remix" ||
                     (remixer &&
                       ["origin", "production", "remix"].includes(view.stage)) ||
                     (publisher &&

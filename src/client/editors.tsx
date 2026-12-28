@@ -1209,7 +1209,8 @@ export function RemixEditor({
                     Prefer version {candidate + 1}
                   </button>
                   <p role="status">
-                    {message || "Not sent yet · press Prefer version to vote."}
+                    {message ||
+                      "Tap a version above, then send your preference."}
                   </p>
                 </>
               ),

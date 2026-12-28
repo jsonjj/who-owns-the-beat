@@ -729,9 +729,9 @@ function Room({
                   and recognition?
                 </h1>
                 <p>
-                  One facilitator per studio builds a private plan. Once shared,
-                  teammates can review changes and approve. Wait for each studio
-                  to submit before continuing.
+                  Each studio chooses a plan for money, control and credit. The
+                  facilitator shares it, teammates approve, then the facilitator
+                  submits. Wait for all studios before continuing.
                 </p>
                 <p>
                   {
@@ -757,10 +757,10 @@ function Room({
                               : "Shared plan · reviewing"}
                       </p>
                       <p>
-                        {item.redesign?.approvals.length || 0}/
-                        {Math.floor(item.members.length / 2) + 1} approvals
-                        needed · {item.redesign?.requests.length || 0} revision
-                        requests
+                        {item.redesign?.approvals.length || 0} of{" "}
+                        {item.members.length} approved ·{" "}
+                        {Math.floor(item.members.length / 2) + 1} required ·{" "}
+                        {item.redesign?.requests.length || 0} change requests
                       </p>
                       <p className="caption">
                         Facilitator:{" "}

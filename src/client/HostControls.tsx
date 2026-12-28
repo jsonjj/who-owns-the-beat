@@ -39,7 +39,7 @@ const prompts: Record<RoomView["stage"], string> = {
   redesign_briefing:
     "Explain the three choices: who gets paid, who decides how music is used, and who gets public credit. Each studio has one facilitator who selects a plan.",
   redesign:
-    "Facilitators: choose Money → Control → Credit, then share the plan. Teammates: review and approve or request changes. Facilitators submit when a majority agrees.",
+    "Facilitators: pick a complete plan or customize it, then share. Teammates review and approve or request changes. Submit when a majority agrees.",
   proposals:
     "Review each studio’s Money, Control and Credit tabs before combining. Use Next studio to compare groups.",
   aggregate:
@@ -265,9 +265,9 @@ export function HostControls({
                 aria-label={studio.name + " approvals"}
               />
               <span>
-                {studio.redesign.approvals.length}/
-                {Math.floor(studio.members.length / 2) + 1} approvals ·{" "}
-                {studio.redesign.requests.length} change requests
+                {studio.redesign.approvals.length} of {studio.members.length}{" "}
+                approved · {Math.floor(studio.members.length / 2) + 1} required
+                · {studio.redesign.requests.length} change requests
               </span>
             </div>
           )}

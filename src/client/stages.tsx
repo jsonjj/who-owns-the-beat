@@ -169,28 +169,20 @@ export function Guide({ view, send }: { view: RoomView; send: Send }) {
         <div className="redesign-briefing-rules">
           <ol>
             <li>
-              <strong>Money:</strong> split 100% of fictional earnings among the
-              roles.
+              <strong>Money:</strong> who gets paid?
             </li>
             <li>
-              <strong>Control:</strong> decide who has a say over the track, and
-              whether others need permission to reuse it.
+              <strong>Control:</strong> who decides how the track is used?
             </li>
             <li>
-              <strong>Credit:</strong> choose whose contribution is publicly
-              acknowledged.
+              <strong>Credit:</strong> whose work is named?
             </li>
           </ol>
           <p>
-            {me
-              ? "Your studio has one facilitator, selected automatically. You'll see whether you're the facilitator or reviewer when the activity opens."
-              : "One facilitator per studio builds a draft; everyone else reviews it or sends suggestions."}
+            One facilitator picks a complete plan or builds one. Everyone
+            reviews. A majority approves, then the facilitator submits.
           </p>
-          <p>
-            Discuss as a studio. The facilitator shares the plan, a majority
-            approves it, then the facilitator submits. The original release and
-            award stay unchanged.
-          </p>
+          <p>The track and total prize stay the same. Only the rules change.</p>
         </div>
       )}
       {me && !me.spectator && (

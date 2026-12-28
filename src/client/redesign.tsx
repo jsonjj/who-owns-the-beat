@@ -267,7 +267,9 @@ export function RedesignWorkspace({
   const [route, setRoute] = useState({
     id:
       r?.facilitatorId === view.me.playerId && !r?.submitted
-        ? "revenue"
+        ? r?.draft.revision
+          ? "review"
+          : "start"
         : "review",
     count: 0,
   });
@@ -303,7 +305,12 @@ export function RedesignWorkspace({
   const prize =
     view.results?.find((result) => result.studioId === studio.id)?.prizeCents ||
     0;
-  const example = prize || 150000;
+  const example = prize || (practice ? 150000 : 0);
+  const privatePlan =
+    facilitator && !r.submitted && (dirty || r.draft.revision === 0);
+  const majority = r.approvals.length >= required;
+  const facilitatorName =
+    members.find((p) => p.id === r.facilitatorId)?.alias || "your facilitator";
   const locked = busy || view.clock.paused;
   const stale = dirty && baseline !== r.draft.revision;
   const valid = balancedShares(draft.revenue) && balancedShares(draft.control);
@@ -422,7 +429,7 @@ export function RedesignWorkspace({
       {facilitator
         ? dirty
           ? "Private edits · not shared yet"
-          : "You choose the plan. Your studio votes."
+          : "You choose the plan. Your teammates vote after you share it."
         : "Private suggestion · only shared when you send it."}
     </p>
   );
@@ -440,14 +447,22 @@ export function RedesignWorkspace({
     return (
       <div className="simple-payout">
         <div className="simple-payout-title">
-          <strong>{prize ? "Studio award" : "Example award"}</strong>
+          <strong>
+            {prize || !practice ? "Studio award" : "Practice example"}
+          </strong>
           <strong>{dollars(example)}</strong>
         </div>
         {!prize && (
           <small>
-            Your studio earned $0. These amounts illustrate the new rules.
+            {practice
+              ? "Practice uses example earnings."
+              : "Your studio earned $0. The percentages still show how future earnings would be split."}
           </small>
         )}
+        <p className="payout-context">
+          Original rule: the publisher receives the entire award. Proposed
+          split:
+        </p>
         <div className="person-shares">
           {members.map((person) => {
             const amount = person.roles.reduce(
@@ -465,7 +480,10 @@ export function RedesignWorkspace({
                   {person.id === view.me.playerId ? " (you)" : ""}
                   <small>{pct(share)} of award</small>
                 </span>
-                <strong>{dollars(amount)}</strong>
+                <strong className="payout-amount">{dollars(amount)}</strong>
+                <div className="proposal-payout-meter" aria-hidden="true">
+                  <i style={{ width: `${share / 100}%` }} />
+                </div>
               </div>
             );
           })}
@@ -473,9 +491,39 @@ export function RedesignWorkspace({
       </div>
     );
   };
+  const quickPlan = (kind: "equal" | "creator" | "open") => {
+    let next = preset(
+      kind === "equal" ? "people" : kind === "creator" ? "creator" : "roles",
+      studio,
+      view,
+      draft,
+    );
+    next = preset(
+      kind === "equal"
+        ? "control-collective"
+        : kind === "creator"
+          ? "control-creator"
+          : "control-open",
+      studio,
+      view,
+      next,
+    );
+    edit({
+      ...next,
+      access:
+        kind === "open"
+          ? "open"
+          : kind === "creator"
+            ? "permission"
+            : "attribution",
+      credits: [...ROLES],
+      community: true,
+    });
+    jump(facilitator ? "review" : "suggest");
+  };
   const moneyOptions = [
-    ["roles", "Equal roles", "Same share per role"],
     ["people", "Equal people", "Same amount per player"],
+    ["roles", "Equal roles", "Multi-role players get more"],
     ["creator", "More to the melody creator", "40% for the melody"],
     ["publisher", "Publisher takes 100%", "Everyone else gets $0"],
   ];
@@ -730,13 +778,18 @@ export function RedesignWorkspace({
     ) : null;
   const privateReview = (
     <>
-      {steps(3)}
       <p className="simple-plan-state">
         {facilitator
           ? "Private plan · share to start voting"
           : "Private suggestion · does not change the shared plan"}
       </p>
       {summary(draft)}
+      <p className="simple-instruction">
+        Happy with this plan? Share it below. To change a rule, choose a
+        section.
+      </p>
+      {steps(3)}
+      <TaskLink to="start">Choose another plan</TaskLink>
       <details className="simple-plan-details">
         <summary>What changed?</summary>
         <ChangeSummary before={r.draft} after={draft} />
@@ -779,7 +832,10 @@ export function RedesignWorkspace({
         </small>
         <div className="simple-review-votes">
           <strong>
-            {r.approvals.length}/{required} approvals needed
+            {r.approvals.length} of {members.length} approved ·{" "}
+            {majority
+              ? "majority reached"
+              : `${required - r.approvals.length} more needed`}
           </strong>
           <progress
             max={required}
@@ -794,9 +850,14 @@ export function RedesignWorkspace({
               ? facilitator && r.approvals.length >= required
                 ? "Majority reached. Submit the plan."
                 : "Your approval is saved. Wait for the studio."
-              : "Review the plan, then approve or ask for a change."}
+              : r.draft.revision === 0
+                ? `${facilitatorName} is choosing a plan. Suggest a change while you wait.`
+                : "Check the money, control and credit below, then vote."}
         </small>
       </div>
+      {!facilitator && r.draft.revision === 0 && !r.submitted && (
+        <TaskLink to="revenue">Suggest my own changes →</TaskLink>
+      )}
       {sharedUpdate && !r.submitted && (
         <details className="simple-update">
           <summary>
@@ -811,6 +872,14 @@ export function RedesignWorkspace({
       )}
       {summary(r.draft)}
       {suggestionLink}
+      {!r.submitted && (facilitator || r.draft.revision > 0) && (
+        <div className="simple-review-footer-actions">
+          <TaskLink to={facilitator ? "start" : "revenue"}>
+            {facilitator ? "Edit our proposal" : "Suggest my own changes →"}
+          </TaskLink>
+          <TaskLink to="revision">Ask for a change</TaskLink>
+        </div>
+      )}
       <TaskLink to="approvals">Studio votes & suggestions</TaskLink>
     </>
   );
@@ -819,7 +888,7 @@ export function RedesignWorkspace({
       <p className="simple-plan-state">Submitted · wait for the host</p>
       <TaskLink to="revision">Request a revision (reopens plan)</TaskLink>
     </>
-  ) : facilitator && dirty ? (
+  ) : privatePlan ? (
     <button
       className="primary"
       data-guide="true"
@@ -830,16 +899,10 @@ export function RedesignWorkspace({
     </button>
   ) : (
     <>
-      <div className="simple-review-footer-actions">
-        <TaskLink to="revenue">
-          {facilitator ? "Edit our proposal" : "Suggest my own changes →"}
-        </TaskLink>
-        <TaskLink to="revision">Ask for a change</TaskLink>
-      </div>
       {hasApproved && (
         <p className="simple-plan-state">You approved this version ✓</p>
       )}
-      {!hasApproved && (
+      {!hasApproved && r.draft.revision > 0 && (
         <button
           className={
             facilitator && r.approvals.length >= required ? "" : "primary"
@@ -851,7 +914,12 @@ export function RedesignWorkspace({
           Approve shared proposal
         </button>
       )}
-      {facilitator && (hasApproved || r.approvals.length >= required) && (
+      {!facilitator && r.draft.revision === 0 && (
+        <p className="simple-plan-state">
+          Waiting for {facilitatorName} to share the plan
+        </p>
+      )}
+      {facilitator && (hasApproved || majority) && (
         <button
           className="primary"
           data-guide={r.approvals.length >= required}
@@ -881,15 +949,12 @@ export function RedesignWorkspace({
         screens={[
           {
             id: "review",
-            title:
-              facilitator && dirty && !r.submitted
-                ? "Review and share our plan"
-                : "Review your studio’s plan",
+            title: privatePlan
+              ? "Review and share our plan"
+              : "Review your studio’s plan",
             content: (
               <div className="simple-plan-card">
-                {facilitator && dirty && !r.submitted
-                  ? privateReview
-                  : sharedReview}
+                {privatePlan ? privateReview : sharedReview}
                 {feedback}
               </div>
             ),
@@ -897,6 +962,50 @@ export function RedesignWorkspace({
           },
           ...(!r.submitted
             ? [
+                {
+                  id: "start",
+                  title: facilitator
+                    ? "Choose your studio’s plan"
+                    : "Suggest a different plan",
+                  content: (
+                    <div className="simple-plan-card quick-plan">
+                      <p className="simple-plan-state">
+                        {" "}
+                        {facilitator
+                          ? "You’re the studio facilitator."
+                          : "Your suggestion goes to the facilitator."}{" "}
+                      </p>
+                      <p>
+                        Pick a complete plan, or build your own. You can change
+                        any rule before sharing.
+                      </p>
+                      {suggestionLink}
+                      <div className="quick-plan-options">
+                        <button onClick={() => quickPlan("equal")}>
+                          <strong>Share equally</strong>
+                          <span>
+                            Same money per person · all roles get a say · credit
+                            everyone
+                          </span>
+                        </button>
+                        <button onClick={() => quickPlan("creator")}>
+                          <strong>Creator-led</strong>
+                          <span>
+                            40% to the melody creator · they decide reuse ·
+                            credit everyone
+                          </span>
+                        </button>
+                        <button onClick={() => quickPlan("open")}>
+                          <strong>Open community</strong>
+                          <span>
+                            Equal money per role · open reuse · credit everyone
+                          </span>
+                        </button>
+                      </div>
+                      <TaskLink to="revenue">Build my own plan →</TaskLink>
+                    </div>
+                  ),
+                },
                 {
                   id: "revenue",
                   title: "1 · Who gets paid?",
@@ -906,7 +1015,8 @@ export function RedesignWorkspace({
                       {status}
                       {suggestionLink}
                       <p className="simple-instruction">
-                        Tap a split to update the payouts below.
+                        Pick a money split. See each person's new payout
+                        instantly.
                       </p>
                       {options(false)}
                       {people(draft)}
@@ -926,7 +1036,8 @@ export function RedesignWorkspace({
                     <div className="simple-plan-card">
                       {steps(1)}
                       <p className="simple-instruction">
-                        Choose who controls the track and how others can use it.
+                        Pick who can make decisions about the track. Then choose
+                        the reuse rule.
                       </p>
                       {options(true)}
                       {reuse}

@@ -3852,3 +3852,180 @@ button.note.on {
   font-size: 15px;
   line-height: 1.2;
 }
+
+/* One complete proposal, then optional rule-by-rule edits. */
+#root .quick-plan-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#root .quick-plan-options button {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 110px;
+  text-align: left;
+  white-space: normal;
+  padding: 12px;
+  color: #f0f6ed;
+  background: #2d3b32;
+  border: 1px solid #8aa193;
+  border-left: 4px solid #a2e9c5;
+  border-radius: 10px;
+}
+#root .quick-plan-options button strong {
+  font-size: 19px;
+}
+#root .quick-plan-options button span {
+  font-size: 15px;
+  line-height: 1.3;
+  color: #e0eae0;
+}
+#root .quick-plan-options button:hover {
+  border-color: #b5edce;
+  background: #364b3f;
+}
+#root .quick-plan-options button:focus-visible {
+  outline: 2px solid #b5edce;
+  outline-offset: 2px;
+}
+#root .payout-context {
+  font-size: 14px;
+  color: #dbe8dd;
+  margin: 4px 0;
+}
+#root .proposal-payout-meter {
+  width: 100%;
+  height: 5px;
+  border-radius: 9px;
+  background: #56675c;
+  overflow: hidden;
+}
+#root .proposal-payout-meter i {
+  display: block;
+  height: 100%;
+  background: #a5e8c4;
+  border-radius: inherit;
+  transition: width 240ms ease-out;
+}
+#root .simple-payout .person-shares > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 6px;
+}
+#root .proposal-payout-meter {
+  grid-column: 1/-1;
+}
+#root .simple-payout .person-shares strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .simple-payout .person-shares span {
+  min-width: 0;
+}
+#root .simple-redesign .simple-review-votes {
+  align-items: flex-start;
+}
+#root .simple-redesign .simple-review-votes strong {
+  min-width: 0;
+}
+#root .simple-redesign .simple-review-votes progress {
+  width: 100%;
+  max-width: none;
+  flex: 1 1 100%;
+}
+#root .simple-redesign .task-footer {
+  flex: 0 0 auto;
+}
+#root .simple-redesign .task-pages {
+  padding-bottom: 10px;
+}
+
+/* Keep the nested remix voter from collapsing to a zero-height content area. */
+#root .player-shell .work-content > .remix-review {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+#root .player-shell .remix-review .task-flow {
+  flex: 1 1 0;
+  min-height: 0;
+}
+#root .player-shell .remix-review .task-pages {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+#root .player-shell .remix-review .version-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#root .player-shell .remix-review .version-choices .panel {
+  min-width: 0;
+  padding: 10px;
+  margin: 0;
+}
+#root .player-shell .remix-review .version-choices .button-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .player-shell .remix-review .version-choices button {
+  width: 100%;
+  white-space: normal;
+}
+#root .player-shell .scroll-cue {
+  flex-shrink: 0;
+  position: static;
+}
+#root .player-shell .task-pages > [data-task-screen]:not([hidden]) {
+  min-width: 0;
+}
+#root .chart-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#root .chart-row > div:last-child {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  #root .quick-plan-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .quick-plan-options button {
+    min-height: 84px;
+  }
+  #root .player-shell .remix-review .version-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .simple-payout .person-shares {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  #root .simple-payout .person-shares > div {
+    padding: 4px 0;
+  }
+  #root .simple-payout .person-shares span small {
+    display: inline;
+    margin-left: 6px;
+  }
+  #root .simple-redesign .simple-review-footer-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 540px) {
+  #root .player-shell .work-content > .remix-review,
+  #root .player-shell .remix-review .task-flow,
+  #root .player-shell .remix-review .task-pages {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .proposal-payout-meter i {
+    transition: none;
+  }
+}

@@ -598,6 +598,16 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
   await auditScreen(page, "solo-10-history");
   await page.getByTestId("advance-phase").click();
   await expect(
+    page.getByRole("heading", { name: "Choose your studio’s plan" }),
+  ).toBeVisible();
+  await auditScreen(page, "solo-11-quick-plan");
+  await page.getByRole("button", { name: /Share equally/ }).click();
+  await expect(
+    page.getByText("Private plan · share to start voting"),
+  ).toBeVisible();
+  await auditScreen(page, "solo-11-quick-review");
+  await page.getByRole("button", { name: "1 Money" }).click();
+  await expect(
     page.getByRole("button", { name: "Equal people", exact: true }),
   ).toBeVisible();
   await expect(page.getByTestId("advance-phase")).toHaveCount(0);

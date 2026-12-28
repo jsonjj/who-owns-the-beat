@@ -90,7 +90,7 @@ export function ScrollCue({
           });
       }}
     >
-      {position === "down" ? "More on this screen ↓" : "Back to top ↑"}
+      {position === "down" ? "Scroll down for more ↓" : "Back to top ↑"}
     </button>
   );
 }
