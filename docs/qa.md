@@ -42,9 +42,9 @@ Rehearsed on the development Mac with Node 24.24.0 and the pinned lockfile. The 
 - Automated usability snapshots of 32 screen states at desktop, projector and phone widths (including 320px) inspected 396 enabled visible buttons. No measured button under 48px in either dimension or below 15px text, no primary button under 56px high, no sampled main paragraph/heading/label/caption under 14px, no page-width overflow, and no axe WCAG 2.1 A/AA or WCAG 2.0 A/AA findings in those states. These are scoped automated checks, not a complete accessibility certification. Representative screenshots were visually reviewed.
 - Solo practice playback/reload, preset apply/cancel, example payouts, and private preview isolation have explicit browser regression checks. Production Pages-base build passed. Both 60-client load scenarios completed through ended with zero disconnects: 10x6 in 4.47s (p95 676.47ms) and 15x4 in 5.89s (p95 841.32ms). Physical-device and venue checks remain required.
 
-## Measured 60-client rehearsal
+## Historical measured 60-client rehearsal
 
-`npm run test:load` uses independent real Socket.IO credentials/connections and a temporary SQLite DB. Both scenarios complete every phase, ballots, proposals and payout-conservation checks through ended. Latest local measurements:
+`npm run test:load` uses independent real Socket.IO credentials/connections and a temporary SQLite DB. The two original scenarios completed every phase, ballots, proposals and payout-conservation checks through ended. Historical local measurements:
 
 | Lineup | Commands | Total | Median ack | p95 ack | Maximum ack | Disconnects |
 |---|---:|---:|---:|---:|---:|---:|
@@ -52,6 +52,21 @@ Rehearsed on the development Mac with Node 24.24.0 and the pinned lockfile. The 
 |15 studios × 4 players|368|3.12s|87.76ms|440.57ms|471.35ms|0|
 
 RSS is measured for a **combined server + 60 simulated-client Node process**, not isolated server memory: first scenario baseline 118.05MiB / peak 512.58MiB; second baseline 806.22MiB / peak 817.16MiB. Allocator memory from the first scenario may remain in the second baseline. These are local burst-load results, not a guarantee for every Mac or classroom network. Coalesced peer broadcasts 24 ms preserve immediate initiating-client state/acks and avoid redundant full-room fanout; phase/playback changes broadcast immediately.
+
+## Extended burst-load rehearsal (December 27, 2026)
+
+The default `npm run test:load` now runs four isolated workshops with distinct credentials, concurrent loopback WebSocket connections, independently created temporary SQLite databases and synthetic aliases. Every client reaches the ended phase; all participant ballots, studio results and individual payouts are asserted. Choices are spread across studios and the complete fictional $3,000 pot is conserved; every studio receives a positive award in these test ballots.
+
+| Players / lineup | Commands | Total | Median ack | p95 ack | Maximum ack | Disconnects |
+|---|---:|---:|---:|---:|---:|---:|
+| 30 / 6 × 5 | 179 | 1.36s | 36.87ms | 141.59ms | 189.26ms | 0 |
+| 60 / 10 × 6 | 313 | 3.74s | 88.01ms | 602.61ms | 637.13ms | 0 |
+| 60 / 15 × 4 | 368 | 5.41s | 178.50ms | 833.57ms | 902.84ms | 0 |
+| 90 / 15 × 6 | 458 | 7.95s | 177.93ms | 1378.80ms | 1463.22ms | 0 |
+
+Reproducible single-profile command: `npm run test:load -- 15x6`. A fresh standalone 90-player repeat also completed successfully in 8.24s (median/p95/max acknowledgment 242.90/1143.72/1221.96ms), with zero disconnected players and total awards of exactly $3,000. Its combined server-plus-synthetic-clients Node RSS rose from 92.84 MiB to a sampled peak of 604.13 MiB. This is **not** isolated production server memory. These results are local burst-load observations, not a guarantee for classroom Wi-Fi, physical-device rendering, or audio hardware; the test uses the authoritative socket protocol, not 90 browser tabs.
+
+An independent edge-condition rehearsal, `npx tsx scripts/stress-edge.ts 90`, also passed: 90 participants plus one spectator, 246 commands in 5.4s (median/p95/max acknowledgment 76/101/102ms), 30 duplicate browser-session connections, wave reconnect of all 90 participants, 45 help requests, and 18 concurrent edit conflicts. The harness asserts capacity, role, privacy, and authority boundaries; it accepts 30, 60 or 90 participants. It also uses a throwaway SQLite database and synthetic sessions, not the presenter's room.
 
 ## Discovered and repaired issues
 

@@ -1,4 +1,4 @@
-/** Real loopback Socket.IO rehearsal, including 60 independent session credentials.
+/** Real loopback Socket.IO rehearsal, including up to 90 independent session credentials.
  * No browser/audio hardware is simulated. Synthetic aliases and temporary DB only.
  */
 import { io, type Socket } from "socket.io-client";
@@ -102,7 +102,10 @@ async function scenario(studioCount: number, studioSize: number) {
     };
     const session = await post(
         "/api/rooms",
-        { name: `Load ${studioCount} x ${studioSize}`, maxPlayers: 80 },
+        {
+          name: `Load ${studioCount} x ${studioSize}`,
+          maxPlayers: studioCount * studioSize,
+        },
         "load-test-only-secret",
       ),
       host = await connect(session);
@@ -227,14 +230,17 @@ async function scenario(studioCount: number, studioSize: number) {
     await phase();
     await phase();
     await Promise.all(
-      participants.map((client) => {
+      participants.map((client, index) => {
         const own = client
           .view()
           .players.find((p) => p.id === client.session.playerId)!.studioId;
         const others = studios.filter((id) => id !== own);
+        // Spread choices across studios rather than assigning every voter the
+        // same ballot. Even the largest rooms should exercise every prize.
+        const rank = index % others.length;
         return command(client, "vote.save", {
-          first: others[0],
-          second: others[1],
+          first: others[rank],
+          second: others[(rank + 1) % others.length],
         });
       }),
     );
@@ -281,8 +287,28 @@ async function scenario(studioCount: number, studioSize: number) {
     await phase();
     if (host.view().stage !== "ended")
       throw new Error(`Did not complete workshop: ${host.view().stage}`);
-    const allocations = host.view().allocations!;
-    for (const result of host.view().results!) {
+    const final = host.view();
+    if (
+      final.players.length !== participants.length ||
+      final.studios.length !== studioCount ||
+      final.ballotCount !== participants.length ||
+      final.results?.length !== studioCount ||
+      participants.some(
+        (c) => c.view().stage !== "ended" || !c.socket.connected,
+      )
+    )
+      throw new Error(
+        "Final participant, studio, ballot, result, or connection count mismatch",
+      );
+    const allocations = final.allocations!;
+    const pot = final.settings.prizes.reduce((sum, value) => sum + value, 0);
+    const awarded = final.results.reduce(
+      (sum, result) => sum + result.prizeCents,
+      0,
+    );
+    if (awarded !== pot || final.results.some((r) => r.prizeCents <= 0))
+      throw new Error("Proportional prize pool mismatch");
+    for (const result of final.results) {
       if (
         allocations[result.studioId].reduce(
           (sum, p) => sum + p.afterCents,
@@ -303,7 +329,10 @@ async function scenario(studioCount: number, studioSize: number) {
       participants: participants.length,
       studios: studioCount,
       studioSize,
-      completedStage: host.view().stage,
+      completedStage: final.stage,
+      ballots: final.ballotCount,
+      studioAwards: final.results.length,
+      totalAwardedCents: awarded,
       commands: latencies.length,
       seconds: Math.round((performance.now() - started) / 10) / 100,
       ackMs: {
@@ -326,11 +355,23 @@ async function scenario(studioCount: number, studioSize: number) {
   }
 }
 try {
-  for (const [count, size] of [
-    [10, 6],
-    [15, 4],
-  ])
-    console.log(JSON.stringify(await scenario(count, size)));
+  const profiles = process.argv.slice(2);
+  for (const profile of profiles.length
+    ? profiles
+    : ["6x5", "10x6", "15x4", "15x6"]) {
+    const match = /^(\d+)x([4-6])$/.exec(profile);
+    if (
+      !match ||
+      Number(match[1]) < 3 ||
+      Number(match[1]) * Number(match[2]) > 120
+    )
+      throw new Error(
+        "Use studio-count x studio-size, e.g. 15x6 (3+ studios, 4–6 people per studio, at most 120 players)",
+      );
+    console.log(
+      JSON.stringify(await scenario(Number(match[1]), Number(match[2]))),
+    );
+  }
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

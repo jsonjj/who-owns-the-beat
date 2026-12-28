@@ -42,7 +42,9 @@ npm test                # domain, real sockets, real browser audio and diagnosti
 npx playwright install chromium
 npm run build
 npm run test:e2e        # independent browser sessions and accessibility/layout checks
-npm run test:load       # measured real 60-client simulations
+npm run test:load       # complete 30-, 60-, and 90-client loopback rehearsals
+npm run test:load -- 15x6 # one 90-client rehearsal (15 teams of six)
+npx tsx scripts/stress-edge.ts 90 # independent reconnect and concurrent edit rehearsal
 npm run check          # read-only local/network/configuration diagnostics
 ```
 
