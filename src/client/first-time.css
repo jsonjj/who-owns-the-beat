@@ -1073,3 +1073,64 @@
   color: #d6e5d9;
   font-weight: 700;
 }
+
+/* Large-class navigation: searchable lists and clear live progress. */
+.ballot-tools,
+.attention-filters,
+.team-wait {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ballot-tools label,
+.attention-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ballot-tools input,
+.attention-filters input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+.ballot-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.ballot-count button {
+  min-height: 48px;
+}
+.attention-filters .button-row {
+  flex-wrap: wrap;
+}
+.attention-filters .button-row button {
+  flex: 1 1 140px;
+}
+.attention-filters p,
+.team-wait p {
+  margin: 0;
+}
+.team-wait {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+.team-wait progress {
+  width: 100%;
+}
+@media (min-width: 601px) {
+  .ballot-tools {
+    grid-template-columns: minmax(180px, 1fr) auto;
+    align-items: end;
+  }
+  .ballot-count {
+    margin: 0;
+  }
+}

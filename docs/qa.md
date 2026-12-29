@@ -87,3 +87,18 @@ A real GitHub Pages-style static build reproduced the unreadable saved-practice 
 - 8/8 Playwright scenarios and 60/60 unit/integration/audio tests passed. TypeScript and lint passed.
 - The expanded contrast audit produced 215 screen/interaction snapshots and 7,193 text measurements, with zero failures or unmeasured entries among the sampled text. Minimum measured contrast was 4.96:1, above the 4.5:1 target. The original Continue my practice button now measures 8.64:1 (10.08:1 hovered).
 - The audit includes main journeys, secondary editor and host screens, dialogs, disabled controls, six artwork palettes, and forced hover/focus/active states. The published screenshot is docs/qa-screenshots/pages-saved-practice.png. This is a scoped Chromium contrast audit, not a guarantee for every browser, OS-native widget, or unvisited combination of app state.
+
+## December 29 large-class usability and capacity pass
+
+The default 30/60/60/90-player load profiles and independent 90-player mixed studio stress-edge test completed again (zero disconnected clients at the end of each full game, exact $3,000 award conservation). The 90-player default repeat had median/p95/max acknowledgment times of 217.57/1124.70/1200.96ms; the 246-command edge rehearsal had 75/101/103ms. These are local synthetic observations, not production network latency.
+
+After building the updated frontend, `npm run test:load -- 15x6 20x6 --browser` also exercised real Chromium sessions at 320×700 and 1280×800 in the ongoing large room: page through 14 or 19 eligible releases, search a title on a later page, select it, confirm the runner-up search resets and excludes the first choice, submit the ballot, and check horizontal overflow and page errors. Two browser sessions per scenario supplement the protocol clients; the full roster is not rendered in separate browsers.
+
+| Participants | Studios | Protocol commands | Completion | Ballots | Awards | Ack p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 90 | 15 | 458 | 10.03s | 90 | 15 positive, $3,000 total | 1,337ms |
+| 120 | 20 | 603 | 15.60s | 120 | 20 positive, $3,000 total | 2,005ms |
+
+Both profiles reached ended and had zero disconnected clients. Browser interaction checks passed at both sizes with zero horizontal overflow. The 120-player profile is the server's configured maximum, not a recommendation to exceed the default 90-player workshop size without a venue rehearsal. Concurrent updates at capacity take longer; real Wi-Fi and devices still need preflight.
+
+The UI change adds a searchable track list with result ranges, a clear search action and correct host-judging instruction; a host studio/participant filter with help-request awareness and direct recovery actions; studio readiness on completion and live help-request status; and an explicit return-to-first-track action at the end of the listening queue. TypeScript, lint, 71 unit/integration/audio tests and all 12 Playwright scenarios passed. The 320px empty ballot-search screen passed the scoped contrast, tap-target, accessibility and overflow checks.

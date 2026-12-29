@@ -330,6 +330,11 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
               name: "Your task is complete ✓",
             }),
           ).toBeVisible();
+          await expect(
+            participant.page!.getByRole("progressbar", {
+              name: "Studio readiness",
+            }),
+          ).toBeVisible();
         } else {
           await region.getByRole("button", { name: "Finish my draft" }).click();
           await expect
@@ -691,6 +696,33 @@ test("a complete mixed 4/5/6 classroom uses actual editing, release, voting and 
       }),
     ).toBeVisible();
     await auditScreen(holder(0, "bass").page!, "live-ballot-mobile");
+    const mobileBallot = holder(0, "bass").page!;
+    await mobileBallot.setViewportSize({ width: 320, height: 700 });
+    const search = mobileBallot.getByRole("searchbox", {
+      name: "Find a release",
+    });
+    await search.fill("no release matches this");
+    await expect(mobileBallot.locator(".ballot-count")).toContainText(
+      "No matching tracks",
+    );
+    await expect(mobileBallot.locator(".ballot-choices article")).toHaveCount(
+      0,
+    );
+    await auditScreen(mobileBallot, "live-ballot-search-empty-320");
+    await mobileBallot.getByRole("button", { name: "Clear search" }).click();
+    await search.fill(titles[2]);
+    await expect(mobileBallot.locator(".ballot-choices article")).toHaveCount(
+      1,
+    );
+    await expect(mobileBallot.locator(".ballot-choices article")).toContainText(
+      titles[2],
+    );
+    await mobileBallot.getByRole("button", { name: "Clear search" }).click();
+    await expect(mobileBallot.locator(".ballot-choices article")).toHaveCount(
+      2,
+    );
+    await mobileBallot.setViewportSize({ width: 360, height: 800 });
+
     for (const participant of participants) {
       const page = participant.page!,
         others = titles.filter((_, i) => i !== participant.studioIndex);

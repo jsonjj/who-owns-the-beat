@@ -74,6 +74,13 @@ export function PlayerWorkspace({
   }, [progressKey, part, finished]);
   const [done, setDone] = useState(me.ready);
   const [message, setMessage] = useState("");
+  const [helpError, setHelpError] = useState("");
+  const helpPending = !!view.helpRequests?.some(
+    (request) => request.playerId === me.id,
+  );
+  const teamReady = studio.members.filter(
+    (id) => view.players.find((p) => p.id === id)?.ready,
+  ).length;
   const complete = async () => {
     if (practice) {
       const completed = [...new Set([...finished, part])];
@@ -158,6 +165,23 @@ export function PlayerWorkspace({
               ? "Your title and credits are saved. You can revise them now; the release is only locked during the publishing round. Wait for the host to advance."
               : "Your current task is complete. You can listen to your studio’s track or edit again until the host moves everyone to the next activity."}
         </p>
+      )}
+      {!practice && (
+        <div className="team-wait" role="status">
+          <strong>
+            {teamReady} of {studio.members.length} studio members ready
+          </strong>
+          <progress
+            max={Math.max(1, studio.members.length)}
+            value={teamReady}
+            aria-label="Studio readiness"
+          />
+          <p>
+            {teamReady === studio.members.length
+              ? "Your studio is ready. The host will start the next activity."
+              : "You can listen or help your teammates while the host waits for the class."}
+          </p>
+        </div>
       )}
       {!(publisher && view.stage === "release" && studio.release) && (
         <button onClick={() => void editAgain()}>Edit my saved task</button>
@@ -463,27 +487,25 @@ export function PlayerWorkspace({
                       <CreditRequest studio={studio} view={view} send={send} />
                     )}
                     <button
-                      disabled={
-                        !!view.helpRequests?.some(
-                          (request) => request.playerId === me.id,
-                        )
-                      }
+                      disabled={helpPending}
                       onClick={async () => {
                         const ack = await send("help.request");
-                        setMessage(
-                          ack.ok
-                            ? "The host has your help request."
-                            : ack.error || "Could not request help",
+                        setHelpError(
+                          ack.ok ? "" : ack.error || "Could not request help",
                         );
                       }}
                     >
-                      {view.helpRequests?.some(
-                        (request) => request.playerId === me.id,
-                      )
+                      {helpPending
                         ? "Help requested ✓"
                         : "Ask the host for help"}
                     </button>
-                    {message && <p role="status">{message}</p>}
+                    {(helpPending || helpError) && (
+                      <p role="status">
+                        {helpPending
+                          ? "The host has your help request. You can keep working while you wait."
+                          : helpError}
+                      </p>
+                    )}
                   </>
                 ),
               },

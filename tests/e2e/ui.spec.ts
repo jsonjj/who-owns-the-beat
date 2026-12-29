@@ -264,6 +264,20 @@ test("host creates room, name-only invitation joins, studio recovery and read-on
     host.getByRole("heading", { name: "Players asking for help (1)" }),
   ).toBeVisible();
   await expect(host.locator(".attention-row")).toContainText("Browser Beats");
+  await host.getByRole("button", { name: /All studios \(/ }).click();
+  const studioSearch = host.getByRole("searchbox", {
+    name: "Find a studio or participant",
+  });
+  await studioSearch.fill("no studio matches this");
+  await expect(
+    host.getByText("No matching studios.", { exact: false }),
+  ).toBeVisible();
+  await studioSearch.fill("Synthetic player");
+  await expect(host.getByText("Showing 1 of 1 studios.")).toBeVisible();
+  await studioSearch.clear();
+  await host.getByRole("button", { name: /Needs attention \(/ }).click();
+  await expect(host.getByText("Showing 1 of 1 studios.")).toBeVisible();
+
   await host.getByRole("button", { name: "Helped ✓" }).click();
   await expect(
     player.getByRole("button", { name: "Ask the host for help" }),

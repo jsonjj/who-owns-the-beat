@@ -44,6 +44,7 @@ npm run build
 npm run test:e2e        # independent browser sessions and accessibility/layout checks
 npm run test:load       # complete 30-, 60-, and 90-client loopback rehearsals
 npm run test:load -- 15x6 # one 90-client rehearsal (15 teams of six)
+npm run test:load -- 20x6 --browser # 120 clients plus actual 320px/1280px ballot interaction (build first)
 npx tsx scripts/stress-edge.ts 90 # independent reconnect and concurrent edit rehearsal
 npm run check          # read-only local/network/configuration diagnostics
 ```

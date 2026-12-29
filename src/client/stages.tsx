@@ -616,6 +616,7 @@ export function Voting({
   });
   const compact = useCompact();
   const [listPage, setListPage] = useState(0);
+  const [trackQuery, setTrackQuery] = useState("");
   const [step, setStep] = useState<"first" | "second" | "review" | "receipt">(
     view.ballot ? "receipt" : "first",
   );
@@ -639,8 +640,16 @@ export function Voting({
   const choices = eligible.filter(
     (s) => step !== "second" || s.id !== ballot.first,
   );
+  const query = trackQuery.trim().toLocaleLowerCase();
+  const matching = choices.filter((s) =>
+    (s.name + " " + s.release!.title).toLocaleLowerCase().includes(query),
+  );
+  const resetTrackList = () => {
+    setListPage(0);
+    setTrackQuery("");
+  };
   const perPage = compact ? 4 : 6;
-  const pages = Math.max(1, Math.ceil(choices.length / perPage));
+  const pages = Math.max(1, Math.ceil(matching.length / perPage));
   const visiblePage = Math.min(listPage, pages - 1);
   const named = (id: string) =>
     view.studios.find((s) => s.id === id)?.release?.title || "Not selected";
@@ -714,7 +723,7 @@ export function Voting({
             {step === "first"
               ? "Choose first place now, then second place. Your first choice earns 2 points."
               : "Your second choice earns 1 point. Choose a different studio."}{" "}
-            Your studio cannot vote for itself.
+            {!judging && "Your studio cannot vote for itself."}
           </p>
           {step === "second" && (
             <p className="ballot-selection">
@@ -725,15 +734,40 @@ export function Voting({
           {step === "second" && (
             <button
               onClick={() => {
-                setListPage(0);
+                resetTrackList();
                 setStep("first");
               }}
             >
               ← Change favorite
             </button>
           )}
+          <div className="ballot-tools">
+            <label>
+              Find a release
+              <input
+                type="search"
+                placeholder="Track or studio name"
+                value={trackQuery}
+                onChange={(e) => {
+                  setTrackQuery(e.target.value);
+                  setListPage(0);
+                }}
+              />
+            </label>
+            <p role="status" className="ballot-count">
+              {matching.length
+                ? `${visiblePage * perPage + 1}–${Math.min((visiblePage + 1) * perPage, matching.length)} of ${matching.length} available tracks`
+                : "No matching tracks"}
+              {query && (
+                <button type="button" onClick={resetTrackList}>
+                  Clear search
+                </button>
+              )}
+            </p>
+          </div>
+          {!matching.length && <p>Try another studio or track name.</p>}
           <div className="release-grid ballot-choices">
-            {choices
+            {matching
               .slice(visiblePage * perPage, (visiblePage + 1) * perPage)
               .map((s) => (
                 <article className="panel" key={s.id}>
@@ -746,7 +780,7 @@ export function Voting({
                     className="primary"
                     onClick={() => {
                       setBallot(chooseRank(ballot, s.id, step));
-                      setListPage(0);
+                      resetTrackList();
                       setStep(step === "first" ? "second" : "review");
                     }}
                   >
@@ -793,7 +827,7 @@ export function Voting({
               <div className="button-row">
                 <button
                   onClick={() => {
-                    setListPage(0);
+                    resetTrackList();
                     setStep("first");
                   }}
                 >
@@ -843,7 +877,7 @@ export function Voting({
               <p>The host will close voting and reveal the charts.</p>
               <button
                 onClick={() => {
-                  setListPage(0);
+                  resetTrackList();
                   setStep("first");
                 }}
               >
@@ -1381,11 +1415,22 @@ export function Listening({
                         view.listeningOrder.indexOf(selected) <
                           view.listeningOrder.length - 1
                       }
-                      onClick={() =>
-                        void send("playback.control", { action: "next" })
-                      }
+                      disabled={busy}
+                      onClick={async () => {
+                        const ack = await send("playback.control", {
+                          action: "next",
+                        });
+                        setStatus(
+                          ack.ok
+                            ? ""
+                            : ack.error || "Could not change the track",
+                        );
+                      }}
                     >
-                      Next track →
+                      {view.listeningOrder.indexOf(selected) ===
+                      view.listeningOrder.length - 1
+                        ? "Return to first track ↻"
+                        : "Next track →"}
                     </button>
                   )}
                 </div>

@@ -1,8 +1,10 @@
 /** Real loopback Socket.IO rehearsal, including up to 90 independent session credentials.
- * No browser/audio hardware is simulated. Synthetic aliases and temporary DB only.
+ * Synthetic aliases and temporary DB only. Optional --browser verifies real Chrome
+ * desktop and handset-sized ballots; no physical audio/network hardware is simulated.
  */
 import { io, type Socket } from "socket.io-client";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -18,7 +20,122 @@ import {
 
 type Client = { socket: Socket; session: Session; view: () => RoomView };
 const mb = (bytes: number) => Math.round((bytes / 1048576) * 100) / 100;
-async function scenario(studioCount: number, studioSize: number) {
+async function checkLargeBallot(
+  url: string,
+  participants: Client[],
+  studioCount: number,
+  studioSize: number,
+) {
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch();
+  try {
+    await mkdir("test-results/large-room", { recursive: true });
+    for (const device of [
+      {
+        name: "mobile",
+        width: 320,
+        height: 700,
+        perPage: 4,
+        client: participants[0],
+      },
+      {
+        name: "desktop",
+        width: 1280,
+        height: 800,
+        perPage: 6,
+        client: participants[studioSize],
+      },
+    ]) {
+      const context = await browser.newContext({
+        viewport: { width: device.width, height: device.height },
+      });
+      try {
+        await context.addInitScript(
+          ({ session, url }) => {
+            localStorage.setItem(
+              "beat.session:" + url,
+              JSON.stringify(session),
+            );
+            sessionStorage.setItem(
+              "beat.session:" + url,
+              JSON.stringify(session),
+            );
+          },
+          { session: device.client.session, url },
+        );
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(url + "/#/room/" + device.client.session.roomId);
+        await page
+          .getByRole("heading", { name: "Choose your favorite." })
+          .waitFor();
+        const expected = studioCount - 1;
+        await page
+          .getByText(new RegExp("of " + expected + " available tracks"))
+          .waitFor();
+        assert.equal(
+          await page.locator(".ballot-choices article").count(),
+          Math.min(device.perPage, expected),
+        );
+        if (expected > device.perPage) {
+          await page.getByRole("button", { name: "More tracks →" }).click();
+          await page.getByText(new RegExp(device.perPage + 1 + "–")).waitFor();
+        }
+        const search = page.getByRole("searchbox", { name: "Find a release" });
+        const target = "Original synthetic " + studioCount;
+        await search.fill(target);
+        await page
+          .getByRole("heading", { name: target, exact: true })
+          .waitFor();
+        assert.equal(await page.locator(".ballot-choices article").count(), 1);
+        await page.screenshot({
+          path: "test-results/large-room/" + device.name + "-search.png",
+          fullPage: true,
+        });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        assert.ok(overflow <= 1, device.name + " ballot overflow: " + overflow);
+        await page.getByRole("button", { name: "Choose as favorite" }).click();
+        await page
+          .getByRole("heading", { name: "Choose your runner-up." })
+          .waitFor();
+        assert.equal(await search.inputValue(), "");
+        await search.fill(target);
+        await page.getByText("Try another studio or track name.").waitFor();
+        await page.getByRole("button", { name: "Clear search" }).click();
+        await page
+          .getByRole("button", { name: "Choose as runner-up" })
+          .first()
+          .click();
+        await page.getByRole("button", { name: "Submit ballot" }).click();
+        await page
+          .getByRole("heading", { name: "Your ballot is saved ✓" })
+          .waitFor();
+        assert.equal(errors.length, 0, errors.join("\n"));
+        console.log(
+          JSON.stringify({
+            browser: device.name,
+            width: device.width,
+            eligibleTracks: expected,
+            ballot: "saved",
+            overflow,
+          }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+async function scenario(
+  studioCount: number,
+  studioSize: number,
+  browserCheck = false,
+) {
   const directory = await mkdtemp(join(tmpdir(), "beat-load-"));
   const game = await createGameServer({
     dbPath: join(directory, "room.sqlite"),
@@ -229,6 +346,8 @@ async function scenario(studioCount: number, studioSize: number) {
     await phase();
     await phase();
     await phase();
+    if (browserCheck)
+      await checkLargeBallot(url, participants, studioCount, studioSize);
     await Promise.all(
       participants.map((client, index) => {
         const own = client
@@ -355,7 +474,8 @@ async function scenario(studioCount: number, studioSize: number) {
   }
 }
 try {
-  const profiles = process.argv.slice(2);
+  const browserCheck = process.argv.includes("--browser");
+  const profiles = process.argv.slice(2).filter((arg) => arg !== "--browser");
   for (const profile of profiles.length
     ? profiles
     : ["6x5", "10x6", "15x4", "15x6"]) {
@@ -369,7 +489,9 @@ try {
         "Use studio-count x studio-size, e.g. 15x6 (3+ studios, 4–6 people per studio, at most 120 players)",
       );
     console.log(
-      JSON.stringify(await scenario(Number(match[1]), Number(match[2]))),
+      JSON.stringify(
+        await scenario(Number(match[1]), Number(match[2]), browserCheck),
+      ),
     );
   }
 } catch (error) {

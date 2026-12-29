@@ -115,6 +115,8 @@ export function HostControls({
   const [advancing, setAdvancing] = useState(false);
   const [issue, setIssue] = useState("");
   const [output, setOutput] = useState("");
+  const [attentionOnly, setAttentionOnly] = useState(true);
+  const [studioQuery, setStudioQuery] = useState("");
   const next = async (confirm = false) => {
     setAdvancing(true);
     try {
@@ -189,9 +191,29 @@ export function HostControls({
                 label: "ballots",
               }
             : null;
-  const needsAttention = summary.filter(
-    (s) => s.missing.length || s.disconnected.length,
-  ).length;
+  const helpIds = new Set(view.helpRequests?.map((r) => r.playerId));
+  const studioNeedsAttention = (s: (typeof summary)[number]) =>
+    !!(
+      s.missing.length ||
+      s.disconnected.length ||
+      s.studio.members.some((id) => helpIds.has(id))
+    );
+  const needsAttention = summary.filter(studioNeedsAttention).length;
+  const visibleStudios = summary.filter((s) => {
+    const names = [
+      s.studio.name,
+      ...s.studio.members.map(
+        (id) => view.players.find((p) => p.id === id)?.alias || "",
+      ),
+    ];
+    return (
+      (!attentionOnly || studioNeedsAttention(s)) &&
+      names
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(studioQuery.trim().toLocaleLowerCase())
+    );
+  });
   const helpCount = view.helpRequests?.length || 0;
   const recoveryFields = (
     <>
@@ -244,7 +266,46 @@ export function HostControls({
           ))}
         </div>
       )}
-      {summary.map(({ studio, missing, disconnected }) => (
+      <div className="panel attention-filters">
+        <div className="button-row" role="group" aria-label="Filter studios">
+          <button
+            aria-pressed={attentionOnly}
+            className={attentionOnly ? "selected" : ""}
+            onClick={() => setAttentionOnly(true)}
+          >
+            Needs attention ({needsAttention})
+          </button>
+          <button
+            aria-pressed={!attentionOnly}
+            className={!attentionOnly ? "selected" : ""}
+            onClick={() => setAttentionOnly(false)}
+          >
+            All studios ({summary.length})
+          </button>
+        </div>
+        <label>
+          Find a studio or participant
+          <input
+            type="search"
+            placeholder="Studio or player name"
+            value={studioQuery}
+            onChange={(e) => setStudioQuery(e.target.value)}
+          />
+        </label>
+        <p role="status">
+          Showing {visibleStudios.length} of {summary.length} studios.
+        </p>
+        {!visibleStudios.length && (
+          <p>
+            {studioQuery.trim()
+              ? "No matching studios. Try another name or select All studios."
+              : attentionOnly
+                ? "No studios need attention right now. Select All studios to review the class."
+                : "No studios have been created yet."}
+          </p>
+        )}
+      </div>
+      {visibleStudios.map(({ studio, missing, disconnected }) => (
         <article key={studio.id} className="panel">
           <h3>{studio.name}</h3>
           <p>
@@ -326,19 +387,20 @@ export function HostControls({
           </details>
           {disconnected.map((id) => (
             <div key={id}>
-              <button onClick={() => setRecovery(id)}>
-                Select {view.players.find((p) => p.id === id)?.alias} for
-                recovery
-              </button>
-              <TaskLink to="recovery">Reconnect or replace →</TaskLink>
+              <TaskLink to="recovery" onNavigate={() => setRecovery(id)}>
+                Reconnect or replace{" "}
+                {view.players.find((p) => p.id === id)?.alias} →
+              </TaskLink>
             </div>
           ))}
           {view.stage === "redesign" && !studio.redesign?.submitted && (
             <>
-              <button onClick={() => setSelected(studio.id)}>
-                Select this proposal for help
-              </button>
-              <TaskLink to="exceptions">Resolve missing proposal →</TaskLink>
+              <TaskLink
+                to="exceptions"
+                onNavigate={() => setSelected(studio.id)}
+              >
+                Resolve this studio’s missing proposal →
+              </TaskLink>
             </>
           )}
         </article>
