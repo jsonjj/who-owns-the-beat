@@ -1,0 +1,255 @@
+/* Consequence previews stay readable without changing the authoritative rules. */
+#root .plan-impact {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin: 4px 0 10px;
+  border: 1px solid #798779;
+  border-radius: 12px;
+  background: #222925;
+  color: #f4f2ea;
+}
+#root .plan-impact h3,
+#root .plan-impact p,
+#root .plan-guide p {
+  margin: 0;
+}
+#root .impact-payout,
+#root .impact-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+#root .impact-rules {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#root .impact-payout > div,
+#root .impact-rules > div {
+  background: #171c19;
+  border: 1px solid #606a60;
+  padding: 8px;
+  border-radius: 8px;
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+#root .impact-payout strong {
+  font-size: clamp(17px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+#root .impact-payout span,
+#root .impact-rules span {
+  font-size: 14px;
+  color: #e3e5dc;
+}
+#root .impact-delta {
+  color: #d2f0c7;
+  font-weight: 700;
+}
+#root .payout-before-after {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: space-between;
+}
+#root .payout-before-after span {
+  font-size: 14px;
+}
+#root .proposal-payout-meter i {
+  transition: width 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+#root .plan-guide,
+#root .plan-compare-option,
+#root .rule-explainer,
+#root .current-control {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#root .rule-explainer,
+#root .plan-compare-option,
+#root .current-control {
+  border: 1px solid #797e70;
+  border-radius: 10px;
+  padding: 12px;
+}
+#root .plan-compare-option h3 {
+  margin: 0;
+}
+#root .plan-compare-option button {
+  min-height: 48px;
+}
+#root .plan-compare-option .share-legend {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .proposal-payout-meter i {
+    transition: none;
+  }
+}
+
+/* Always-visible history controls and a compact main editor action dock. */
+#root .player-shell .editor .compact-tools {
+  grid-template-columns:
+    minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 0.8fr)
+    minmax(0, 1.15fr);
+}
+#root .player-shell .editor .compact-tools button {
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+#root .tool-transport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 6px;
+}
+#root .handoff-note {
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid #a5e8c4;
+  padding: 8px 10px;
+}
+#root .contribution-cards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#root .contribution-cards > div {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid #828a7c;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#root .contribution-cards > div > span {
+  font-size: 14px;
+}
+#root .milestone-complete h2 {
+  animation: milestone-in 0.45s ease-out both;
+}
+@keyframes milestone-in {
+  from {
+    transform: translateY(5px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (min-width: 900px) {
+  #root .contribution-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .milestone-complete h2 {
+    animation: none;
+  }
+}
+
+#root .presenter-guide,
+#root .presenter-pace,
+#root .workshop-report,
+#root .report-rules {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+#root .presenter-pace progress {
+  width: 100%;
+}
+#root .workshop-report dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+#root .workshop-report dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  border-bottom: 1px solid #797e70;
+}
+#root .workshop-report dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+#root .report-rules > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid #797e70;
+  border-radius: 8px;
+}
+#root .report-rules > div > strong {
+  grid-column: 1/-1;
+}
+#root .pattern-mini .mix-playhead {
+  outline: 2px solid #ffe5b7;
+  outline-offset: -1px;
+}
+#root .pattern-mini .mix-playhead.on {
+  background: #ffad75;
+}
+
+#root .payout-comparison-bars {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+#root .payout-comparison-bars > div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+#root .payout-comparison-bars span {
+  font-size: 14px;
+}
+#root .payout-comparison-bars i {
+  display: block;
+  background: #171b18;
+  border: 1px solid #798779;
+  height: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+#root .payout-comparison-bars b {
+  display: block;
+  height: 100%;
+  background: #ffad75;
+  transition: width 0.4s ease;
+}
+#root .payout-comparison-bars > div:last-child b {
+  background: #a5e8c4;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .payout-comparison-bars b {
+    transition: none;
+  }
+}
+
+#root .workshop-report > p {
+  margin: 0;
+}
+#root .report-rules > div > span {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+#root .report-rules > div > span > strong {
+  font-size: 16px;
+}
+@media (min-width: 600px) {
+  #root .report-rules > div {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    align-items: center;
+  }
+  #root .report-rules > div > strong {
+    grid-column: auto;
+  }
+}

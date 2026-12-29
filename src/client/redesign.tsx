@@ -433,6 +433,79 @@ export function RedesignWorkspace({
         : "Private suggestion · only shared when you send it."}
     </p>
   );
+  const isOwner = (person: (typeof members)[number]) =>
+    studio.release?.ownerId
+      ? studio.release.ownerId === person.id
+      : person.roles.includes("publishing");
+  const personal = members.find((person) => person.id === view.me.playerId);
+  const impact = (p: Proposal) => {
+    if (!personal || !balancedShares(p.revenue) || !balancedShares(p.control))
+      return null;
+    const cents = largestRemainder(
+      example,
+      ROLES.map((role) => p.revenue[role]),
+    );
+    const before = isOwner(personal) ? example : 0;
+    const after = personal.roles.reduce(
+      (sum, role) => sum + cents[ROLES.indexOf(role)],
+      0,
+    );
+    const control = personal.roles.reduce(
+      (sum, role) => sum + p.control[role],
+      0,
+    );
+    const delta = after - before;
+    const credit = personal.roles.some((role) => p.credits.includes(role));
+    return (
+      <section className="plan-impact" aria-label="Your proposed outcome">
+        <h3>What changes for you?</h3>
+        <div className="impact-payout">
+          <div>
+            <span>Original payout</span>
+            <strong>{dollars(before)}</strong>
+          </div>
+          <span aria-hidden="true">→</span>
+          <div>
+            <span>Proposed payout</span>
+            <strong>{dollars(after)}</strong>
+          </div>
+        </div>
+        <p className="impact-delta" role="status">
+          {delta === 0
+            ? "Your payout stays the same."
+            : delta > 0
+              ? dollars(delta) + " more for you"
+              : dollars(-delta) + " less for you"}
+        </p>
+        <div className="impact-rules">
+          <div>
+            <span>Decision power</span>
+            <strong>
+              {isOwner(personal) ? "100%" : "0%"} → {pct(control)}
+            </strong>
+          </div>
+          <div>
+            <span>Public credit</span>
+            <strong>
+              {studio.release?.credit
+                ? studio.release.credit !== "publisher" || isOwner(personal)
+                  ? "Named → "
+                  : "Not named → "
+                : ""}
+              {credit ? "Named" : "Not named"}
+            </strong>
+          </div>
+        </div>
+        <p>
+          {p.control.common > 0
+            ? pct(p.control.common) +
+              " of decision power is shared with the community, not assigned to a single person."
+            : "Decision power is separate from money and credit."}{" "}
+          This is a proposal, not the final class result.
+        </p>
+      </section>
+    );
+  };
   const people = (p: Proposal) => {
     if (!balancedShares(p.revenue))
       return (
@@ -481,6 +554,18 @@ export function RedesignWorkspace({
                   <small>{pct(share)} of award</small>
                 </span>
                 <strong className="payout-amount">{dollars(amount)}</strong>
+                <div className="payout-before-after">
+                  <span>Before {dollars(isOwner(person) ? example : 0)}</span>
+                  <span>
+                    {amount === (isOwner(person) ? example : 0)
+                      ? "Unchanged"
+                      : amount > (isOwner(person) ? example : 0)
+                        ? "+" +
+                          dollars(amount - (isOwner(person) ? example : 0))
+                        : "−" +
+                          dollars((isOwner(person) ? example : 0) - amount)}
+                  </span>
+                </div>
                 <div className="proposal-payout-meter" aria-hidden="true">
                   <i style={{ width: `${share / 100}%` }} />
                 </div>
@@ -491,7 +576,7 @@ export function RedesignWorkspace({
       </div>
     );
   };
-  const quickPlan = (kind: "equal" | "creator" | "open") => {
+  const buildPlan = (kind: "equal" | "creator" | "open") => {
     let next = preset(
       kind === "equal" ? "people" : kind === "creator" ? "creator" : "roles",
       studio,
@@ -508,7 +593,7 @@ export function RedesignWorkspace({
       view,
       next,
     );
-    edit({
+    return {
       ...next,
       access:
         kind === "open"
@@ -518,7 +603,10 @@ export function RedesignWorkspace({
             : "attribution",
       credits: [...ROLES],
       community: true,
-    });
+    } satisfies Proposal;
+  };
+  const quickPlan = (kind: "equal" | "creator" | "open") => {
+    edit(buildPlan(kind));
     jump(facilitator ? "review" : "suggest");
   };
   const moneyOptions = [
@@ -729,15 +817,17 @@ export function RedesignWorkspace({
   );
   const summary = (p: Proposal) => (
     <>
-      {people(p)}
       <div className="simple-review-rules">
         <div>
-          <small>Decision power</small>
-          <strong>{selected(p, true)?.[1] || "Custom split"}</strong>
+          <small>Money</small>
+          <strong>{selected(p, false)?.[1] || "Custom split"}</strong>
         </div>
         <div>
-          <small>Reuse</small>
-          <strong>{accessLabels[p.access]}</strong>
+          <small>Decision power & reuse</small>
+          <strong>
+            {selected(p, true)?.[1] || "Custom split"} ·{" "}
+            {accessLabels[p.access]}
+          </strong>
         </div>
         <div>
           <small>Public credit</small>
@@ -751,6 +841,11 @@ export function RedesignWorkspace({
           </strong>
         </div>
       </div>
+      {impact(p)}
+      <details className="simple-plan-details">
+        <summary>See every teammate’s before and after payout</summary>
+        {people(p)}
+      </details>
       {p.rationale && (
         <p className="simple-reason">
           <strong>Why:</strong> {p.rationale}
@@ -783,14 +878,15 @@ export function RedesignWorkspace({
           ? "Private plan · share to start voting"
           : "Private suggestion · does not change the shared plan"}
       </p>
+      {steps(3)}
       {summary(draft)}
       <p className="simple-instruction">
         {facilitator
           ? "Happy with this plan? Share it below. To change a rule, choose a section."
           : "Happy with your suggestion? Send it below. To change a rule, choose a section."}
       </p>
-      {steps(3)}
       <TaskLink to="start">Choose another plan</TaskLink>
+      <TaskLink to="guide">Compare possible plans</TaskLink>
       <details className="simple-plan-details">
         <summary>What changed?</summary>
         <ChangeSummary before={r.draft} after={draft} />
@@ -872,6 +968,9 @@ export function RedesignWorkspace({
         </details>
       )}
       {summary(r.draft)}
+      {!r.submitted && (
+        <TaskLink to="guide">Understand the three rules</TaskLink>
+      )}
       {suggestionLink}
       {!r.submitted && (facilitator || r.draft.revision > 0) && (
         <div className="simple-review-footer-actions">
@@ -1003,8 +1102,103 @@ export function RedesignWorkspace({
                           </span>
                         </button>
                       </div>
+                      <TaskLink to="guide">
+                        Compare plans before choosing
+                      </TaskLink>
                       <TaskLink to="revenue">Build my own plan →</TaskLink>
                     </div>
+                  ),
+                },
+                {
+                  id: "guide",
+                  title: "Three rules, three different choices",
+                  content: (
+                    <div className="simple-plan-card plan-guide">
+                      <p>
+                        Same track and award. Change who benefits without
+                        changing the music.
+                      </p>
+                      <div className="rule-explainer">
+                        <strong>1 · Money</strong>
+                        <span>
+                          Who receives the studio’s earnings? Pay can be equal,
+                          role-based or custom.
+                        </span>
+                      </div>
+                      <div className="rule-explainer">
+                        <strong>2 · Control</strong>
+                        <span>
+                          Who gets a say when someone wants to use or change the
+                          track? Reuse rules decide whether permission is
+                          needed.
+                        </span>
+                      </div>
+                      <div className="rule-explainer">
+                        <strong>3 · Credit</strong>
+                        <span>
+                          Whose contribution is named publicly? Credit can be
+                          given even when someone earns $0.
+                        </span>
+                      </div>
+                      <h3>Compare complete plans</h3>
+                      <p>
+                        These previews do not change your draft. Choose one only
+                        if you want to use it.
+                      </p>
+                      {(["equal", "creator", "open"] as const).map((id) => {
+                        const plan = buildPlan(id);
+                        const amounts = largestRemainder(
+                          example,
+                          ROLES.map((role) => plan.revenue[role]),
+                        );
+                        const yours =
+                          personal?.roles.reduce(
+                            (sum, role) => sum + amounts[ROLES.indexOf(role)],
+                            0,
+                          ) ?? 0;
+                        return (
+                          <article key={id} className="plan-compare-option">
+                            <h3>
+                              {id === "equal"
+                                ? "Share equally"
+                                : id === "creator"
+                                  ? "Creator-led"
+                                  : "Open community"}
+                            </h3>
+                            <p>
+                              Your proposed payout:{" "}
+                              <strong>{dollars(yours)}</strong>
+                            </p>
+                            <p>
+                              {selected(plan, true)?.[1]} ·{" "}
+                              {accessLabels[plan.access]} · All roles credited
+                            </p>
+                            <ShareBars shares={plan.revenue} />
+                            <button onClick={() => quickPlan(id)}>
+                              {facilitator ? "Use" : "Suggest"}{" "}
+                              {id === "equal"
+                                ? "equal plan"
+                                : id === "creator"
+                                  ? "creator-led plan"
+                                  : "open plan"}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ),
+                  footer: (
+                    <TaskLink
+                      to={
+                        !facilitator && dirty
+                          ? "suggest"
+                          : facilitator && !r.draft.revision && !dirty
+                            ? "start"
+                            : "review"
+                      }
+                    >
+                      Back without changing my draft
+                    </TaskLink>
                   ),
                 },
                 {
@@ -1041,6 +1235,10 @@ export function RedesignWorkspace({
                         the reuse rule.
                       </p>
                       {options(true)}
+                      <div className="current-control">
+                        <strong>Decision power in your draft</strong>
+                        <ShareBars shares={draft.control} control />
+                      </div>
                       {reuse}
                       {custom(true)}
                     </div>
@@ -1062,6 +1260,17 @@ export function RedesignWorkspace({
                         earn $0.
                       </p>
                       {credit}
+                      <div className="rule-explainer">
+                        <strong>Public credit preview</strong>
+                        <span>
+                          {draft.credits.length
+                            ? draft.credits
+                                .map((role) => ROLE_NAMES[role])
+                                .join(" · ")
+                            : "No individual roles"}
+                          {draft.community ? " · Studio/community" : ""}
+                        </span>
+                      </div>
                     </div>
                   ),
                   footer: (
@@ -1436,6 +1645,40 @@ function AggregateModel({ view }: { view: RoomView }) {
     </section>
   );
 }
+function PayoutComparisonBars({
+  before,
+  after,
+  total,
+}: {
+  before: number;
+  after: number;
+  total: number;
+}) {
+  return (
+    <div className="payout-comparison-bars" aria-hidden="true">
+      <div>
+        <span>Before</span>
+        <i>
+          <b
+            style={{
+              width: (total ? Math.min(100, (before / total) * 100) : 0) + "%",
+            }}
+          />
+        </i>
+      </div>
+      <div>
+        <span>After</span>
+        <i>
+          <b
+            style={{
+              width: (total ? Math.min(100, (after / total) * 100) : 0) + "%",
+            }}
+          />
+        </i>
+      </div>
+    </div>
+  );
+}
 function Comparison({ view }: { view: RoomView }) {
   const me = view.players.find((p) => p.id === view.me.playerId);
   const [selected, setSelected] = useState(me?.studioId || "all");
@@ -1473,6 +1716,11 @@ function Comparison({ view }: { view: RoomView }) {
             {dollars(role === "publishing" ? shownTotal : 0)} →{" "}
             <strong>{dollars(roleAfter[i])}</strong>
           </p>
+          <PayoutComparisonBars
+            before={role === "publishing" ? shownTotal : 0}
+            after={roleAfter[i]}
+            total={shownTotal}
+          />
           <p>
             Control: {role === "publishing" ? "100%" : "0%"} →{" "}
             {pct(aggregate.control[role])} per studio
@@ -1562,6 +1810,11 @@ function Comparison({ view }: { view: RoomView }) {
                               <strong>{dollars(a.afterCents)}</strong>
                             </div>
                           </div>
+                          <PayoutComparisonBars
+                            before={a.beforeCents}
+                            after={a.afterCents}
+                            total={award(a.studioId)}
+                          />
                           <p
                             className={
                               a.afterCents > a.beforeCents

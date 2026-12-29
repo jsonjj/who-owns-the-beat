@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Preflight } from "./WorkshopExtras";
+import { Preflight, PresenterPace, WorkshopReport } from "./WorkshopExtras";
 import type { RoomView, Session, TrackKind } from "../shared/types";
 import { ROLE_NAMES } from "../shared/types";
 import { backend, downloadExport, request, type Send } from "./api";
@@ -493,6 +493,11 @@ export function HostControls({
                 {view.stage === "lobby" && (
                   <TaskLink to="preflight">Presenter checklist →</TaskLink>
                 )}
+                {view.stage === "ended" && (
+                  <TaskLink to="report" primary>
+                    View workshop summary →
+                  </TaskLink>
+                )}
                 {!["closing", "ended"].includes(view.stage) &&
                   (summary.some(
                     (s) => s.missing.length || s.disconnected.length,
@@ -565,6 +570,65 @@ export function HostControls({
                       stopAudio={stopAudio}
                     />
                   ),
+                },
+              ]
+            : []),
+          {
+            id: "presenter-script",
+            title: "Presenter guide",
+            description: "Current talking points, activity pace and next step",
+            content: (
+              <section className="panel presenter-guide">
+                <h3>{STAGE_NAMES[view.stage]}</h3>
+                <p>{prompts[view.stage]}</p>
+                <PresenterPace
+                  key={view.phaseEpoch}
+                  view={view}
+                  progress={progress}
+                />
+                {view.stage !== "ended" && (
+                  <div className="rule-explainer">
+                    <strong>When ready</strong>
+                    <span>
+                      {nextAction(view.stage)}. The normal workshop controls
+                      remain in charge; no activity advances automatically.
+                    </span>
+                  </div>
+                )}
+                {view.stage === "redesign" && (
+                  <div className="rule-explainer">
+                    <strong>Discussion prompt</strong>
+                    <span>
+                      Does making the melody mean someone should receive all the
+                      money or make every decision? Money, control and credit
+                      are separate choices.
+                    </span>
+                  </div>
+                )}
+                {view.stage === "ownership" && (
+                  <div className="rule-explainer">
+                    <strong>Discussion prompt</strong>
+                    <span>
+                      Compare who made the sound with who gets paid. Ask whether
+                      public recognition and control should follow the same
+                      rule.
+                    </span>
+                  </div>
+                )}
+                <TaskLink to="run" primary>
+                  Back to workshop controls
+                </TaskLink>
+              </section>
+            ),
+          },
+          ...(view.stage === "ended"
+            ? [
+                {
+                  id: "report",
+                  title: "Workshop summary",
+                  description:
+                    "Download an aggregate, privacy-preserving report",
+                  content: <WorkshopReport view={view} />,
                 },
               ]
             : []),

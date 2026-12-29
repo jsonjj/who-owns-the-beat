@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RoomView, StudioView, TrackKind } from "../shared/types";
-import { ROLE_NAMES } from "../shared/types";
+import { ROLE_NAMES, ROLES } from "../shared/types";
 import type { Send } from "./api";
 import { TrackEditor, RemixEditor, type Preview } from "./editors";
 import { Branding, Cover, Feedback, StudioMix } from "./stages";
@@ -135,8 +135,16 @@ export function PlayerWorkspace({
     bass: "Bass",
     harmony: "Chords",
   };
+  const handoff =
+    view.stage === "origin"
+      ? "Next, the production team builds drums, bass and chords around the original melody."
+      : view.stage === "production"
+        ? "Next, your Remixer uses the shared parts to arrange the final track."
+        : view.stage === "remix"
+          ? "Next, your Publisher uses the selected arrangement to release the track."
+          : "Next, the class hears and votes for the released tracks.";
   const task = done ? (
-    <div className="panel task-complete">
+    <div className="panel task-complete milestone-complete">
       <h2>
         {view.stage === "release" && studio.release && publisher
           ? "Published and locked"
@@ -165,6 +173,12 @@ export function PlayerWorkspace({
               ? "Your title and credits are saved. You can revise them now; the release is only locked during the publishing round. Wait for the host to advance."
               : "Your current task is complete. You can listen to your studio’s track or edit again until the host moves everyone to the next activity."}
         </p>
+      )}
+      {!practice && (
+        <div className="handoff-note">
+          <strong>Where your work goes next</strong>
+          <span>{handoff}</span>
+        </div>
       )}
       {!practice && (
         <div className="team-wait" role="status">
@@ -377,7 +391,13 @@ export function PlayerWorkspace({
                 {task}
               </div>
               {view.clock.paused && (
-                <StudioMix studio={studio} preview={preview} view={view} />
+                <StudioMix
+                  studio={studio}
+                  preview={preview}
+                  view={view}
+                  playhead={playhead}
+                  stop={stop}
+                />
               )}
             </>
           ),
@@ -437,7 +457,54 @@ export function PlayerWorkspace({
           id: "listen",
           title: "Listen to our track",
           description: "Hear the shared mix and individual parts",
-          content: <StudioMix studio={studio} preview={preview} view={view} />,
+          content: (
+            <>
+              <section
+                className="panel studio-contribution-overview"
+                aria-label="Studio contributions"
+              >
+                <h3>Who made each part?</h3>
+                <div className="contribution-cards">
+                  {ROLES.map((role) => {
+                    const person = view.players.find(
+                      (p) =>
+                        studio.members.includes(p.id) && p.roles.includes(role),
+                    );
+                    const shared =
+                      role === "publishing"
+                        ? !!studio.release
+                        : role === "remix"
+                          ? !!studio.history?.some(
+                              (h) =>
+                                h.role === "remix" &&
+                                h.action.startsWith("Selected candidate"),
+                            )
+                          : (studio.tracks?.[role]?.revision ?? 0) > 0;
+                    return (
+                      <div key={role}>
+                        <strong>{ROLE_NAMES[role]}</strong>
+                        <span>
+                          {person?.alias || "Not assigned"}
+                          {person?.id === me.id ? " (you)" : ""}
+                        </span>
+                        <span>{shared ? "Shared ✓" : "Not finalized"}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p>
+                  Only shared work appears here. Private drafts stay private.
+                </p>
+              </section>
+              <StudioMix
+                studio={studio}
+                preview={preview}
+                view={view}
+                playhead={playhead}
+                stop={stop}
+              />
+            </>
+          ),
         },
         ...(plannedRemix
           ? [

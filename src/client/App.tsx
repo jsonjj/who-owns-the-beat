@@ -704,6 +704,8 @@ function Room({
                         studio={studio}
                         preview={preview}
                         view={view}
+                        playhead={playhead}
+                        stop={stop}
                       />
                     </>
                   ),
@@ -895,7 +897,13 @@ function Room({
                       id: "listen",
                       title: "Listen again",
                       content: (
-                        <StudioMix studio={own} preview={preview} view={view} />
+                        <StudioMix
+                          studio={own}
+                          preview={preview}
+                          view={view}
+                          playhead={playhead}
+                          stop={stop}
+                        />
                       ),
                     },
                   ]

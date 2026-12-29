@@ -1603,10 +1603,14 @@ export function StudioMix({
   studio,
   preview,
   view,
+  playhead = -1,
+  stop,
 }: {
   studio: StudioView;
   preview: Preview;
   view?: RoomView;
+  playhead?: number;
+  stop?: () => void;
 }) {
   const [mute, setMute] = useState<string[]>([]);
   const [solo, setSolo] = useState<string | null>(null);
@@ -1643,11 +1647,18 @@ export function StudioMix({
         <button
           disabled={!music}
           onClick={() => {
-            setPlaying(true);
-            audition(mute, solo);
+            if (playing && playhead >= 0 && stop) {
+              stop();
+              setPlaying(false);
+            } else {
+              setPlaying(true);
+              audition(mute, solo);
+            }
           }}
         >
-          ▶ Preview working mix
+          {playing && playhead >= 0 && stop
+            ? "■ Stop mix preview"
+            : "▶ Preview working mix"}
         </button>
       </div>
       {music && (
@@ -1677,19 +1688,24 @@ export function StudioMix({
                 {Array.from({ length: 16 }, (_, step) => (
                   <i
                     key={step}
-                    className={
-                      track.notes.some(
-                        (note) =>
-                          note.step ===
-                          (kind === "drums"
-                            ? step * 2
-                            : kind === "harmony"
-                              ? Math.floor(step / 4)
-                              : step),
+                    className={[
+                      track.notes.some((note) =>
+                        kind === "drums"
+                          ? Math.floor(note.step / 2) === step
+                          : kind === "harmony"
+                            ? note.step === Math.floor(step / 4)
+                            : note.step === step,
                       )
                         ? "on"
-                        : ""
-                    }
+                        : "",
+                      playing &&
+                      playhead >= 0 &&
+                      Math.floor((playhead % 32) / 2) === step &&
+                      !mute.includes(kind) &&
+                      (!solo || solo === kind)
+                        ? "mix-playhead"
+                        : "",
+                    ].join(" ")}
                   />
                 ))}
               </div>

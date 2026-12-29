@@ -258,6 +258,17 @@ export function TrackEditor({
   const [undo, setUndo] = useState<Track[]>([]),
     [redo, setRedo] = useState<Track[]>([]);
   const [message, setMessage] = useState("");
+  const [haptics, setHaptics] = useState(() => {
+    try {
+      return localStorage.getItem("beat.haptics") === "yes";
+    } catch {
+      return false;
+    }
+  });
+  const vibrate = (duration: number) => {
+    if (haptics && typeof navigator.vibrate === "function")
+      navigator.vibrate(duration);
+  };
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(0);
   const [length, setLength] = useState(1),
@@ -321,6 +332,20 @@ export function TrackEditor({
     persist(next);
     setMessage("Local draft · Save only keeps you here.");
   };
+  const undoEdit = () => {
+    if (!undo.length || busy || view.clock.paused) return;
+    setRedo((values) => [...values.slice(-39), track]);
+    setUndo(undo.slice(0, -1));
+    persist(undo.at(-1)!);
+    setMessage("Undid the last edit. Save to apply.");
+  };
+  const redoEdit = () => {
+    if (!redo.length || busy || view.clock.paused) return;
+    setUndo((values) => [...values.slice(-39), track]);
+    setRedo(redo.slice(0, -1));
+    persist(redo.at(-1)!);
+    setMessage("Restored the edit. Save to apply.");
+  };
   const privateOnly = view.stage === "origin" && kind !== "melody";
   const edit = (step: number, pitch: number) => {
     const exists = track.notes.some(
@@ -331,6 +356,7 @@ export function TrackEditor({
     );
     if (!exists) notes.push({ step, pitch, length, velocity });
     change({ ...track, notes });
+    vibrate(12);
   };
   const preset = (name: string) => {
     const notes: Track["notes"] = [];
@@ -407,6 +433,7 @@ export function TrackEditor({
       };
       const ack = await send("track.save", payload, revision);
       if (ack.ok) {
+        vibrate(30);
         setDirty(false);
         clearPrivateDraft(key);
         clearPrivateDraft(legacyKey);
@@ -483,6 +510,37 @@ export function TrackEditor({
     <section
       className={`editor role-${kind}`}
       aria-label={`${ROLE_NAMES[kind]} editor`}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || busy || view.clock.paused) return;
+        const target = event.target as HTMLElement;
+        if (target.closest("input, textarea, select, [contenteditable=true]"))
+          return;
+        if (
+          !target.closest(
+            '[data-task-screen="edit"], [data-task-screen="tools"], [data-task-screen="sound"], .task-footer',
+          )
+        )
+          return;
+        const key = event.key.toLowerCase();
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          (key === "z" || key === "y")
+        ) {
+          event.preventDefault();
+          if (key === "y" || event.shiftKey) redoEdit();
+          else undoEdit();
+        } else if (
+          event.altKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          key === "p"
+        ) {
+          event.preventDefault();
+          if (playhead >= 0) stop();
+          else void audition();
+        }
+      }}
     >
       <TaskFlow
         label="Make your part"
@@ -688,14 +746,17 @@ export function TrackEditor({
                   </button>
                   <button
                     disabled={!undo.length}
-                    onClick={() => {
-                      setRedo([...redo, track]);
-                      const next = undo.at(-1)!;
-                      setUndo(undo.slice(0, -1));
-                      persist(next);
-                    }}
+                    onClick={undoEdit}
+                    title="Undo (Ctrl or Cmd + Z)"
                   >
                     Undo
+                  </button>
+                  <button
+                    disabled={!redo.length}
+                    onClick={redoEdit}
+                    title="Redo (Ctrl or Cmd + Shift + Z)"
+                  >
+                    Redo
                   </button>
                   <TaskLink to="tools">Edit tools</TaskLink>
                 </div>
@@ -822,8 +883,10 @@ export function TrackEditor({
                     ))}
                   </select>
                 </label>
-                <button onClick={() => void audition(true)}>
-                  ▶ Hear this sound
+                <button
+                  onClick={() => (playhead >= 0 ? stop() : void audition(true))}
+                >
+                  {playhead >= 0 ? "■ Stop preview" : "▶ Hear this sound"}
                 </button>
                 <label>
                   Track volume
@@ -848,6 +911,18 @@ export function TrackEditor({
             id: "tools",
             title: "More editing tools",
             description: "Copy, patterns, redo, note settings and private save",
+            footer: (
+              <div className="button-row tool-transport">
+                <button
+                  onClick={() => (playhead >= 0 ? stop() : void audition())}
+                >
+                  {playhead >= 0 ? "■ Stop" : "▶ Listen"}
+                </button>
+                <TaskLink to="edit" primary>
+                  Back to my part →
+                </TaskLink>
+              </div>
+            ),
             content: (
               <div className="panel">
                 <div className="button-row">
@@ -909,15 +984,7 @@ export function TrackEditor({
                         : "Copy second half to first"}
                     </button>
                   )}
-                  <button
-                    disabled={!redo.length}
-                    onClick={() => {
-                      setUndo([...undo, track]);
-                      const next = redo.at(-1)!;
-                      setRedo(redo.slice(0, -1));
-                      persist(next);
-                    }}
-                  >
+                  <button disabled={!redo.length} onClick={redoEdit}>
                     Redo
                   </button>
                   <button
@@ -990,9 +1057,33 @@ export function TrackEditor({
                     Restore last saved part
                   </button>
                 </div>
-                <TaskLink to="edit" primary>
-                  Back to my part →
-                </TaskLink>
+                {typeof navigator.vibrate === "function" && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={haptics}
+                      onChange={(e) => {
+                        setHaptics(e.target.checked);
+                        try {
+                          localStorage.setItem(
+                            "beat.haptics",
+                            e.target.checked ? "yes" : "no",
+                          );
+                        } catch {
+                          /* optional */
+                        }
+                      }}
+                    />{" "}
+                    Optional touch vibration
+                  </label>
+                )}
+                <details>
+                  <summary>Desktop keyboard shortcuts</summary>
+                  <p>
+                    Undo: Ctrl/Cmd + Z. Redo: Ctrl/Cmd + Shift + Z or Ctrl + Y.
+                    Listen or stop: Alt + P. Space activates the focused square.
+                  </p>
+                </details>
               </div>
             ),
           },

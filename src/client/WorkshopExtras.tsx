@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ROLE_NAMES,
   ROLES,
   type RoomView,
   type StudioView,
 } from "../shared/types";
-import { backend } from "./api";
+import { backend, downloadBlob } from "./api";
+import { estimateRemainingSeconds } from "./experience";
 import { joinInvitation } from "./invite";
 import { dollars } from "./redesign";
 
@@ -287,6 +288,153 @@ export function PersonalRecap({
         All money and rights are fictional. Your contribution is more than its
         payout.
       </p>
+    </section>
+  );
+}
+
+export function PresenterPace({
+  view,
+  progress,
+}: {
+  view: RoomView;
+  progress: { done: number; total: number; label: string } | null;
+}) {
+  const start = useRef({ done: progress?.done ?? 0, at: view.serverNow });
+  const remaining =
+    progress && !view.clock.paused
+      ? estimateRemainingSeconds(
+          progress.done,
+          progress.total,
+          start.current.done,
+          view.serverNow - start.current.at,
+        )
+      : null;
+  if (!progress || !progress.total) return null;
+  return (
+    <div className="presenter-pace">
+      <strong>
+        {progress.done}/{progress.total} {progress.label}
+      </strong>
+      <progress
+        value={progress.done}
+        max={progress.total}
+        aria-label="Activity completion"
+      />
+      <p>
+        {progress.done >= progress.total
+          ? "Everyone needed for this activity has completed it."
+          : view.clock.paused
+            ? "Activity paused; pace estimate suspended."
+            : remaining === null
+              ? "Waiting for enough completed work to estimate pace."
+              : "At the observed pace: about " +
+                (remaining < 60
+                  ? remaining + " sec"
+                  : Math.ceil(remaining / 60) + " min") +
+                " remaining. This is an estimate, not the timer."}
+      </p>
+    </div>
+  );
+}
+
+export function WorkshopReport({ view }: { view: RoomView }) {
+  const players = view.players.filter((p) => !p.spectator);
+  const awards = view.results ?? [];
+  const resolved = view.studios.filter((s) => s.redesign?.submitted).length;
+  const total = awards.reduce((sum, r) => sum + r.prizeCents, 0);
+  const rows = [
+    ["Participants", String(players.length)],
+    ["Studios", String(view.studios.length)],
+    [
+      "Releases published",
+      String(view.studios.filter((s) => s.release).length),
+    ],
+    ["Ballots received", String(view.ballotCount)],
+    [
+      "Studios receiving awards",
+      String(awards.filter((r) => r.prizeCents > 0).length),
+    ],
+    ["Fictional money awarded", dollars(total)],
+    ["Studio proposals submitted", String(resolved)],
+    [
+      "Excluded proposals",
+      String(view.studios.filter((s) => s.redesign?.excludedReason).length),
+    ],
+  ];
+  const model = view.aggregate;
+  const rules = model
+    ? ROLES.map((role) => [
+        ROLE_NAMES[role],
+        (model.revenue[role] / 100).toFixed(2) + "%",
+        (model.control[role] / 100).toFixed(2) + "%",
+        model.credits.includes(role) ? "Yes" : "No",
+      ])
+    : [];
+  const download = () => {
+    const text = [
+      "WHO OWNS THE BEAT — Workshop summary",
+      ...rows.map(([name, value]) => name + ": " + value),
+      "",
+      "Combined rules: money | decision power | public role credit",
+      ...rules.map((x) => x.join(" | ")),
+      ...(model
+        ? [
+            "Shared community decision power: " +
+              (model.control.common / 100).toFixed(2) +
+              "%",
+            "Community credit: " + (model.community ? "Yes" : "No"),
+          ]
+        : ["No combined rules available."]),
+      "",
+      "Aggregate classroom summary; no participant aliases, individual ballots, or private drafts.",
+    ].join("\n");
+    downloadBlob(
+      new Blob([text], { type: "text/plain;charset=utf-8" }),
+      "who-owns-the-beat-summary.txt",
+    );
+  };
+  return (
+    <section className="panel workshop-report">
+      <p>
+        Aggregate results only. No participant aliases, individual choices or
+        private drafts.
+      </p>
+      <button className="primary" onClick={download}>
+        Download workshop summary
+      </button>
+      <dl>
+        {rows.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {model && (
+        <>
+          <h3>Combined money, control and credit</h3>
+          <div className="report-rules">
+            {rules.map(([role, money, control, credit]) => (
+              <div key={role}>
+                <strong>{role}</strong>
+                <span>
+                  Money <strong>{money}</strong>
+                </span>
+                <span>
+                  Control <strong>{control}</strong>
+                </span>
+                <span>
+                  Credit <strong>{credit}</strong>
+                </span>
+              </div>
+            ))}
+          </div>
+          <p>
+            Community control: {(model.control.common / 100).toFixed(2)}% ·
+            Community credit: {model.community ? "Yes" : "No"}
+          </p>
+        </>
+      )}
     </section>
   );
 }

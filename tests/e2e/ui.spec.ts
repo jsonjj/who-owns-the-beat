@@ -354,6 +354,14 @@ test("phone sequencer keeps one task, accessible controls and recovered private 
   );
   await editor.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(note).toHaveAttribute("aria-pressed", before!);
+  await note.focus();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(note).toHaveAttribute(
+    "aria-pressed",
+    before === "true" ? "false" : "true",
+  );
+  await page.keyboard.press("Control+z");
+  await expect(note).toHaveAttribute("aria-pressed", before!);
   await openEditorTools(page);
   await auditContrast(page, "editor-tools", true);
   await expect(note).not.toBeVisible();
@@ -675,10 +683,27 @@ test("solo journey saves every part, publishes, redesigns, finishes and safely r
     page.getByRole("heading", { name: "Choose your studio’s plan" }),
   ).toBeVisible();
   await auditScreen(page, "solo-11-quick-plan");
+  await page
+    .getByRole("button", { name: "Compare plans before choosing" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Three rules, three different choices" }),
+  ).toBeVisible();
+  await expect(page.locator(".plan-compare-option:visible")).toHaveCount(3);
+  await auditScreen(page, "solo-redesign-plan-guide");
+  await page
+    .getByRole("button", { name: "Back without changing my draft" })
+    .click();
   await page.getByRole("button", { name: /Share equally/ }).click();
   await expect(
     page.getByText("Private plan · share to start voting"),
   ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Your proposed outcome" }),
+  ).toBeVisible();
+  await expect(page.locator(".impact-payout:visible")).toContainText(
+    "$1,500.00",
+  );
   await auditScreen(page, "solo-11-quick-review");
   await page.getByRole("button", { name: "1 Money" }).click();
   await expect(

@@ -32,6 +32,18 @@ Install Node 24, npm and cloudflared once, then run `npm run workshop` in this c
 
 The host page uses localhost; its participant QR points to the verified public HTTPS URL. Newly issued names can take time to resolve on some networks; test on a phone before sharing. The URL changes each time the quick tunnel restarts. Rehearse on the venue network and test from a phone on cellular data. Quick tunnels have no uptime guarantee; a named tunnel is preferable for a critical event. The launcher refuses to overwrite local Git changes or use an occupied port. If you have already rehearsed this specific build and want to skip the Git update, use `npm run workshop -- --no-update`. For automation, `--no-open` and `--no-copy` suppress browser and clipboard actions.
 
+## Rehearse with simulated classmates
+
+To practice hosting without organizing a real class, run:
+
+```bash
+npm run rehearsal
+```
+
+This builds the current app and opens a separate local Chromium presenter window with 15 simulated players in three five-person studios. Wait for the terminal to say the current activity is ready, then use the host buttons to advance at your pace. The simulated classmates make different original tracks, vote and submit proposals, while you operate the real presenter controls. No live room, public tunnel, private setup key, or participant data is used. Listen to releases yourself during the listening activity; the simulation does not control the host's speakers. Close the rehearsal window to stop; the temporary database is removed. For a different room size, e.g. `npm run rehearsal -- 6x5`. Install Chromium first with `npx playwright install chromium` if it is missing.
+
+The presenter guide includes current talking points and a rough activity pace estimate when enough progress has been observed. At the end, the Workshop summary downloads aggregate counts and combined policy decisions without individual ballots or student aliases.
+
 ## Development and verification
 
 ```bash

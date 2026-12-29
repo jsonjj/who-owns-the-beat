@@ -3,7 +3,8 @@
  * desktop and handset-sized ballots; no physical audio/network hardware is simulated.
  */
 import { io, type Socket } from "socket.io-client";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import type { Browser, Page } from "@playwright/test";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -135,6 +136,7 @@ async function scenario(
   studioCount: number,
   studioSize: number,
   browserCheck = false,
+  rehearsal?: "manual" | "check",
 ) {
   const directory = await mkdtemp(join(tmpdir(), "beat-load-"));
   const game = await createGameServer({
@@ -143,6 +145,12 @@ async function scenario(
   });
   const clients: Client[] = [],
     latencies: number[] = [];
+  let rehearsalBrowser: Browser | undefined;
+  let rehearsalPage: Page | undefined;
+  const closeRehearsal = () => {
+    void rehearsalBrowser?.close();
+  };
+  if (rehearsal) process.once("SIGINT", closeRehearsal);
   const baseline = process.memoryUsage().rss;
   let peak = baseline;
   const sample = setInterval(() => {
@@ -220,7 +228,9 @@ async function scenario(
     const session = await post(
         "/api/rooms",
         {
-          name: `Load ${studioCount} x ${studioSize}`,
+          name: rehearsal
+            ? "REHEARSAL • Simulated classroom"
+            : `Load ${studioCount} x ${studioSize}`,
           maxPlayers: studioCount * studioSize,
         },
         "load-test-only-secret",
@@ -248,8 +258,115 @@ async function scenario(
         }),
       ),
     );
+    if (rehearsal) {
+      const { chromium } = await import("@playwright/test");
+      rehearsalBrowser = await chromium.launch({
+        headless: rehearsal === "check",
+      });
+      const context = await rehearsalBrowser.newContext({
+        viewport: { width: 1280, height: 850 },
+      });
+      await context.addInitScript(
+        ({ session, url }) => {
+          localStorage.setItem("beat.session:" + url, JSON.stringify(session));
+          sessionStorage.setItem(
+            "beat.session:" + url,
+            JSON.stringify(session),
+          );
+        },
+        { session, url },
+      );
+      rehearsalPage = await context.newPage();
+      await rehearsalPage.goto(url + "/#/room/" + session.roomId);
+      await rehearsalPage.getByTestId("advance-phase").waitFor();
+      if (rehearsal === "check") {
+        await rehearsalPage
+          .getByRole("button", { name: "More host controls options" })
+          .click();
+        await rehearsalPage
+          .getByRole("button", { name: /Presenter guide/ })
+          .click();
+        await rehearsalPage
+          .getByRole("progressbar", { name: "Activity completion" })
+          .waitFor();
+        await rehearsalPage
+          .getByRole("button", { name: "Back to workshop controls" })
+          .click();
+      }
+      console.log(
+        "REHEARSAL: " +
+          participants.length +
+          " simulated participants in " +
+          studioCount +
+          " studios. Local-only temporary room. Use the host controls to advance and close the rehearsal browser to stop. No real workshop is affected.",
+      );
+    }
     const phase = async () => {
-      await command(host, "phase.next");
+      if (rehearsal && rehearsalPage) {
+        const previous = host.view().phaseEpoch;
+        const stage = host.view().stage;
+        if (stage === "orientation" || stage.endsWith("_briefing"))
+          await Promise.all(
+            participants.map((client) => command(client, "player.ack")),
+          );
+        else if (
+          ["lobby", "origin", "production", "remix", "release"].includes(stage)
+        )
+          await Promise.all(
+            participants.map((client) =>
+              command(client, "player.ready", {
+                ready: true,
+                expectedPhaseEpoch: previous,
+              }),
+            ),
+          );
+        console.log(
+          "REHEARSAL: " + stage + " ready. You control the next activity.",
+        );
+        const page = rehearsalPage;
+        if (page.isClosed()) throw new Error("Rehearsal browser closed");
+        // Subscribe before the host clicks, including in the automated browser validation.
+        const transition = new Promise<void>((resolve, reject) => {
+          const cleanup = () => {
+            host.socket.off("room:state", listener);
+            page.off("close", closed);
+            clearTimeout(timer);
+          };
+          const listener = (v: RoomView) => {
+            if (v.phaseEpoch !== previous) {
+              cleanup();
+              resolve();
+            }
+          };
+          const closed = () => {
+            cleanup();
+            reject(new Error("Rehearsal browser closed"));
+          };
+          const timer = setTimeout(
+            () => {
+              cleanup();
+              reject(
+                new Error(
+                  "Rehearsal timed out after 30 minutes without advancing",
+                ),
+              );
+            },
+            rehearsal === "check" ? 15000 : 1800000,
+          );
+          host.socket.on("room:state", listener);
+          page.once("close", closed);
+          if (host.view().phaseEpoch !== previous) {
+            cleanup();
+            resolve();
+          }
+        });
+        if (rehearsal === "check")
+          await Promise.all([
+            page.getByTestId("advance-phase").click(),
+            transition,
+          ]);
+        else await transition;
+      } else await command(host, "phase.next");
       const epoch = host.view().phaseEpoch;
       await Promise.all(
         participants.map(
@@ -291,13 +408,14 @@ async function scenario(
           .players.find((p) => p.id === c.session.playerId)
           ?.roles.includes(role as (typeof ROLES)[number]),
       )!;
-    const music = initialMusic(208);
+    const musicFor = (id: string) =>
+      initialMusic(rehearsal ? 208 + studios.indexOf(id) * 117 : 208);
     await Promise.all(
       studios.map((id) =>
         command(
           holder(id, "melody"),
           "track.save",
-          { kind: "melody", track: music.tracks.melody, share: true },
+          { kind: "melody", track: musicFor(id).tracks.melody, share: true },
           0,
         ),
       ),
@@ -310,7 +428,7 @@ async function scenario(
           command(
             holder(id, kind),
             "track.save",
-            { kind, track: music.tracks[kind], share: true },
+            { kind, track: musicFor(id).tracks[kind], share: true },
             kind === "melody" ? 1 : 0,
           ),
         ),
@@ -323,7 +441,7 @@ async function scenario(
         command(
           holder(id, "remix"),
           "arrangement.save",
-          { candidate: 0, arrangement: music.arrangement },
+          { candidate: 0, arrangement: musicFor(id).arrangement },
           0,
         ),
       ),
@@ -436,6 +554,57 @@ async function scenario(
       )
         throw new Error("Payout conservation failed");
     }
+    if (rehearsal && rehearsalPage) {
+      await rehearsalPage
+        .getByRole("button", { name: "View workshop summary →" })
+        .click();
+      await rehearsalPage
+        .getByRole("button", { name: "Download workshop summary" })
+        .waitFor();
+      if (rehearsal === "check") {
+        const download = rehearsalPage.waitForEvent("download");
+        await rehearsalPage
+          .getByRole("button", { name: "Download workshop summary" })
+          .click();
+        const saved = await download;
+        assert.equal(
+          saved.suggestedFilename(),
+          "who-owns-the-beat-summary.txt",
+        );
+        const path = await saved.path();
+        assert.ok(path);
+        const report = await readFile(path, "utf8");
+        assert.ok(report.includes("Participants: " + participants.length));
+        assert.ok(report.includes("Ballots received: " + participants.length));
+        assert.ok(report.includes("Combined rules:"));
+        assert.ok(
+          !report.includes("Synthetic "),
+          "Report leaked synthetic participant names",
+        );
+        await mkdir("test-results/rehearsal", { recursive: true });
+        await rehearsalPage.screenshot({
+          path: "test-results/rehearsal/report-desktop.png",
+          fullPage: true,
+        });
+        await rehearsalPage.setViewportSize({ width: 320, height: 700 });
+        assert.ok(
+          await rehearsalPage.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth <= 1,
+          ),
+          "Report overflows small phone",
+        );
+        await rehearsalPage.screenshot({
+          path: "test-results/rehearsal/report-mobile.png",
+          fullPage: true,
+        });
+      } else {
+        console.log(
+          "REHEARSAL COMPLETE. Review the summary, then close the browser.",
+        );
+        if (!rehearsalPage.isClosed())
+          await rehearsalPage.waitForEvent("close", { timeout: 0 });
+      }
+    }
     peak = Math.max(peak, process.memoryUsage().rss);
     latencies.sort((a, b) => a - b);
     const percentile = (p: number) =>
@@ -467,6 +636,8 @@ async function scenario(
       disconnected: participants.filter((c) => !c.socket.connected).length,
     };
   } finally {
+    process.off("SIGINT", closeRehearsal);
+    await rehearsalBrowser?.close().catch(() => {});
     clearInterval(sample);
     clients.forEach((c) => c.socket.disconnect());
     await game.close();
@@ -475,10 +646,25 @@ async function scenario(
 }
 try {
   const browserCheck = process.argv.includes("--browser");
-  const profiles = process.argv.slice(2).filter((arg) => arg !== "--browser");
+  const rehearsal = process.argv.includes("--rehearsal")
+    ? "manual"
+    : process.argv.includes("--rehearsal-check")
+      ? "check"
+      : undefined;
+  const profiles = process.argv
+    .slice(2)
+    .filter(
+      (arg) => !["--browser", "--rehearsal", "--rehearsal-check"].includes(arg),
+    );
+  if (rehearsal && (profiles.length > 1 || browserCheck))
+    throw new Error(
+      "Rehearsal uses one profile and the presenter browser only",
+    );
   for (const profile of profiles.length
     ? profiles
-    : ["6x5", "10x6", "15x4", "15x6"]) {
+    : rehearsal
+      ? ["3x5"]
+      : ["6x5", "10x6", "15x4", "15x6"]) {
     const match = /^(\d+)x([4-6])$/.exec(profile);
     if (
       !match ||
@@ -490,7 +676,12 @@ try {
       );
     console.log(
       JSON.stringify(
-        await scenario(Number(match[1]), Number(match[2]), browserCheck),
+        await scenario(
+          Number(match[1]),
+          Number(match[2]),
+          browserCheck,
+          rehearsal,
+        ),
       ),
     );
   }

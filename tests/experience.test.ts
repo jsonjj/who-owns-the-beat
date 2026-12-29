@@ -6,6 +6,7 @@ import {
   chooseRank,
   rebalance,
   beatPage,
+  estimateRemainingSeconds,
 } from "../src/client/experience";
 
 describe("clear next steps", () => {
@@ -94,4 +95,12 @@ it("gives each role an actionable instruction for the current activity", () => {
 
 it("omits inapplicable solo ballots while keeping charts before the ownership reveal", () => {
   expect(practiceSteps("listening")).toBe(4);
+});
+
+it("only estimates remaining time from sufficient observed progress", () => {
+  expect(estimateRemainingSeconds(4, 10, 0, 20000)).toBe(30);
+  expect(estimateRemainingSeconds(1, 10, 0, 20000)).toBeNull();
+  expect(estimateRemainingSeconds(10, 10, 0, 20000)).toBeNull();
+  expect(estimateRemainingSeconds(5, 10, 0, 100)).toBeNull();
+  expect(estimateRemainingSeconds(1, 10, 3, 20000)).toBeNull();
 });

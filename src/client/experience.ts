@@ -151,3 +151,19 @@ export function playerObjective(stage: Stage, roles: Role[]): string | null {
       : "Listen to your finished track. Ask for credit if you need to.";
   return null;
 }
+
+/** Estimate at the observed pace, not the configured countdown. Omit noisy samples. */
+export function estimateRemainingSeconds(
+  done: number,
+  total: number,
+  startDone: number,
+  elapsedMs: number,
+): number | null {
+  const completed = done - startDone;
+  if (total <= done || completed < 2 || elapsedMs < 5000 || elapsedMs > 600000)
+    return null;
+  const seconds = ((total - done) * elapsedMs) / completed / 1000;
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= 1800
+    ? Math.ceil(seconds)
+    : null;
+}
